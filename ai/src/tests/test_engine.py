@@ -1,0 +1,258 @@
+# tests/test_engine.py
+"""引擎端到端（假模型 + 假 doo + 真 Redis/检查点）：确认流程、拒绝、取消、旧接口渲染。
+
+需要可用的 Redis（含 RedisJSON / RediSearch），在插件容器内运行：
+    PYTHONPATH=/app pytest tests/test_engine.py
+"""
+
+import asyncio
+import json
+import os
+import stat
+import textwrap
+import uuid
+from types import SimpleNamespace
+from typing import Any, List
+
+import pytest
+import pytest_asyncio
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+
+
+
+
+class ScriptedModel(BaseChatModel):
+    """按脚本依次返回消息的假模型。"""
+
+    script: List[Any]
+    calls: List[Any] = []
+
+    @property
+    def _llm_type(self) -> str:
+        return "scripted"
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.calls.append(messages)
+        item = self.script.pop(0) if self.script else AIMessage(content="（脚本已用完）")
+        return ChatResult(generations=[ChatGeneration(message=item)])
+
+
+FAKE_DOO = textwrap.dedent("""\
+    #!/bin/sh
+    echo "$@" >> "$DOO_LOG"
+    case "$*" in
+      "meta --json")
+        echo '{"ok":true,"data":{"commands":[{"command":"task delete","short":"删除任务","risk":"danger"},{"command":"task list","short":"任务列表","risk":"read"}]}}' ;;
+      *"task delete"*"--yes"*)
+        echo '{"ok":true,"data":{"deleted":[5]}}' ;;
+      *"task delete"*)
+        echo '{"ok":false,"code":"needs_confirm","message":"需要确认","confirm":{"summary":"删除任务 #5","command":"task delete","risk":"danger","targets":[{"type":"task","id":5}]}}'
+        exit 4 ;;
+      *)
+        echo '{"ok":true,"data":[]}' ;;
+    esac
+""")
+
+
+@pytest_asyncio.fixture
+async def env(tmp_path, monkeypatch):
+    from engine import agent as agent_mod
+    from engine import doo as doo_mod
+    from helper.lifespan import _init_checkpointer
+    from helper.redis import RedisManager
+
+    doo_bin = tmp_path / "doo"
+    doo_bin.write_text(FAKE_DOO)
+    doo_bin.chmod(doo_bin.stat().st_mode | stat.S_IEXEC)
+    log = tmp_path / "doo.log"
+    monkeypatch.setattr(doo_mod, "DOO_BIN", str(doo_bin))
+    monkeypatch.setattr(doo_mod, "_meta", None)
+    real_env = doo_mod.DooTool._env
+    monkeypatch.setattr(doo_mod.DooTool, "_env", lambda self: {**real_env(self), "DOO_LOG": str(log)})
+
+    holder = {}
+    monkeypatch.setattr(agent_mod, "_model", lambda cfg: holder["model"])
+
+    async def no_mcp(*a, **k):
+        return []
+    monkeypatch.setattr("helper.mcp.load_mcp_tools_for_model", no_mcp)
+
+    RedisManager._instance = None
+    redis_manager = RedisManager()
+    state = SimpleNamespace(redis_manager=redis_manager, checkpointer=await _init_checkpointer(), kb_loaded=False)
+    app = SimpleNamespace(state=state)
+    yield SimpleNamespace(app=app, holder=holder, log=log)
+    await redis_manager.client.aclose()
+    RedisManager._instance = None
+
+
+def payload(**extra):
+    base = {
+        "thread_id": f"test:{uuid.uuid4().hex}",
+        "kind": "chat",
+        "tier": "deep",
+        "model": {"type": "openai", "name": "scripted-test"},
+        "user": {"userid": 990001, "token": "test-token", "nickname": "测试"},
+        "input": {"text": "删掉任务 5"},
+    }
+    base.update(extra)
+    return base
+
+
+async def wait_status(app, run_id, statuses, timeout=20.0):
+    from engine.store import RunStore
+    rs = RunStore(app.state.redis_manager.client)
+    deadline = asyncio.get_event_loop().time() + timeout
+    while asyncio.get_event_loop().time() < deadline:
+        run = await rs.get(run_id)
+        if run and run["status"] in statuses:
+            await asyncio.sleep(0.2)  # 让锁释放
+            return run
+        await asyncio.sleep(0.1)
+    raise AssertionError(f"run {run_id} 未在 {timeout}s 内进入 {statuses}，当前 {run and run['status']}")
+
+
+def delete_call(call_id="call_del"):
+    return AIMessage(content="", tool_calls=[{"id": call_id, "name": "doo", "args": {"args": ["task", "delete", "5", "--yes"]}}])
+
+
+@pytest.mark.asyncio
+async def test_confirm_approve_flow(env):
+    from engine.api import create_run, decide
+    from engine.events import EventLog
+
+    env.holder["model"] = ScriptedModel(script=[delete_call(), AIMessage(content="已删除任务 5。")])
+    run = await create_run(env.app, payload())
+    waiting = await wait_status(env.app, run["id"], {"waiting_confirm", "error", "done"})
+    assert waiting["status"] == "waiting_confirm", waiting.get("error")
+    # 模型自带的 --yes 被剥掉，doo 只执行了不带 --yes 的预检
+    calls = env.log.read_text().splitlines()
+    assert any(c.startswith("task delete 5 --json") for c in calls)
+    assert not any("--yes" in c for c in calls)
+    confirm = [p for p in waiting["parts"] if p["type"] == "confirm"]
+    assert confirm and confirm[0]["summary"] == "删除任务 #5" and confirm[0]["status"] == "pending"
+
+    result = await decide(env.app, run["id"], {"call_del": "approved"}, by=990001)
+    assert result == {"resumed": True}
+    done = await wait_status(env.app, run["id"], {"done", "error"})
+    assert done["status"] == "done", done.get("error")
+    assert any("task delete 5 --yes --json" in c for c in env.log.read_text().splitlines())
+
+    types = [p["type"] for p in done["parts"]]
+    assert types.count("tool") == 1
+    tool = next(p for p in done["parts"] if p["type"] == "tool")
+    assert tool["status"] == "done" and tool["title"] == "删除任务" and tool["risk"] == "danger"
+    assert next(p for p in done["parts"] if p["type"] == "confirm")["status"] == "approved"
+    assert done["parts"][-1] == {"type": "text", "id": done["parts"][-1]["id"], "text": "已删除任务 5。"}
+    assert any(a.get("command") == "task delete" and a.get("ok") for a in done["actions"])
+
+    events = await EventLog(env.app.state.redis_manager.client, run["id"]).all()
+    kinds = [e["type"] for e in events]
+    assert kinds[0] == "RUN_STARTED" and kinds[-1] == "RUN_FINISHED"
+    assert kinds.count("RUN_FINISHED") == 2  # interrupt + success
+
+
+@pytest.mark.asyncio
+async def test_confirm_reject_flow(env):
+    from engine.api import create_run, decide
+
+    model = ScriptedModel(script=[delete_call(), AIMessage(content="好的，已取消。")])
+    env.holder["model"] = model
+    run = await create_run(env.app, payload())
+    await wait_status(env.app, run["id"], {"waiting_confirm"})
+    await decide(env.app, run["id"], {"call_del": "rejected"})
+    done = await wait_status(env.app, run["id"], {"done", "error"})
+    assert done["status"] == "done"
+    assert not any("--yes" in c for c in env.log.read_text().splitlines())
+    # 拒绝作为工具结果交还模型
+    last_input = model.calls[-1]
+    assert "用户拒绝了该操作" in str(last_input[-1].content)
+    assert next(p for p in done["parts"] if p["type"] == "confirm")["status"] == "rejected"
+
+
+@pytest.mark.asyncio
+async def test_follow_up_uses_checkpoint(env):
+    from engine.api import create_run
+
+    p = payload(input={"text": "你好"})
+    model = ScriptedModel(script=[AIMessage(content="你好！"), AIMessage(content="第二轮")])
+    env.holder["model"] = model
+    run = await create_run(env.app, p)
+    await wait_status(env.app, run["id"], {"done"})
+    p2 = {**p, "input": {"text": "还记得吗"}, "history": [{"role": "user", "content": "不应被使用"}]}
+    run2 = await create_run(env.app, p2)
+    await wait_status(env.app, run2["id"], {"done"})
+    texts = [str(m.content) for m in model.calls[-1]]
+    assert any("你好！" == t for t in texts)
+    assert not any("不应被使用" in t for t in texts)
+
+
+@pytest.mark.asyncio
+async def test_cancel_while_waiting(env):
+    from engine.api import cancel_run, create_run
+
+    env.holder["model"] = ScriptedModel(script=[delete_call()])
+    run = await create_run(env.app, payload())
+    await wait_status(env.app, run["id"], {"waiting_confirm"})
+    assert await cancel_run(env.app, run["id"]) is True
+    done = await wait_status(env.app, run["id"], {"cancelled"})
+    assert next(p for p in done["parts"] if p["type"] == "confirm")["status"] == "rejected"
+
+
+@pytest.mark.asyncio
+async def test_capability_error(env, monkeypatch):
+    from engine import agent as agent_mod
+    from engine.api import create_run
+
+    monkeypatch.setattr(agent_mod, "model_capability", lambda t, n: {"tools": True, "vision": False})
+    env.holder["model"] = ScriptedModel(script=[])
+    run = await create_run(env.app, payload(input={"text": "看图", "images": ["data:image/png;base64,AAAA"]}))
+    done = await wait_status(env.app, run["id"], {"error", "done"})
+    assert done["status"] == "error" and "不支持图片" in done["error"]
+
+
+@pytest.mark.asyncio
+async def test_legacy_sse_renders_markdown(env):
+    from engine.api import create_run
+    from engine.legacy import legacy_sse
+
+    env.holder["model"] = ScriptedModel(script=[AIMessage(content="**完成**")])
+    run = await create_run(env.app, payload(input={"text": "hi"}))
+    await wait_status(env.app, run["id"], {"done"})
+    out = [chunk async for chunk in legacy_sse(env.app.state.redis_manager.client, run["id"], "1")]
+    assert out[0].startswith("id: 1\nevent: replace")
+    assert json.loads(out[0].split("data: ", 1)[1])["content"] == "**完成**"
+    assert "event: done" in out[-1]
+
+
+def test_render_markdown_fallback():
+    from engine.events import render_markdown
+
+    md = render_markdown([
+        {"type": "reasoning", "text": "想想"},
+        {"type": "tool", "title": "删除任务", "name": "doo"},
+        {"type": "confirm", "status": "pending", "summary": "删除任务 #5"},
+        {"type": "text", "text": "好了"},
+    ])
+    assert "::: reasoning\n想想\n:::" in md
+    assert "<tool-use>Tool: 删除任务</tool-use>" in md
+    assert "需要确认：删除任务 #5，请在新版客户端中操作" in md
+    assert md.endswith("好了")
+
+
+def test_describe_longest_prefix():
+    from engine.doo import describe
+
+    meta = {"task": {"title": "任务", "risk": "read"}, "task delete": {"title": "删除任务", "risk": "danger"}}
+    assert describe(["task", "delete", "5", "--json"], meta) == ("task delete", "删除任务", "danger")
+    assert describe(["task", "--help"], meta) == ("task", "任务", "read")
+    assert describe(["nope", "x"], meta) == ("nope x", "nope x", "write")
+
+
+if os.environ.get("REDIS_HOST") is None:  # 本地无 Redis 时跳过需要 Redis 的用例
+    pytestmark = [pytest.mark.skip(reason="需要 Redis")]

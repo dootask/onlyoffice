@@ -1,0 +1,158 @@
+"""按档位组装 Agent。
+
+- deep：create_deep_agent（规划、虚拟文件空间转存大结果、自动压缩、子 Agent），工具 = doo + 帮助文档 + 外部 MCP
+- compose：单次模型调用，不开放工具，无检查点
+"""
+
+import logging
+from typing import Any, Dict, List, Optional, Tuple
+
+from langchain.agents import create_agent
+from langchain.agents.middleware import TodoListMiddleware, ToolCallLimitMiddleware
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+
+from helper.config import DEFAULT_MODELS, MAIN_SERVER_URL
+from helper.image import load_image
+from helper.utils import get_model_instance
+
+from .doo import DooTool
+from .prompts import build_system_prompt, page_context_text
+
+logger = logging.getLogger("ai")
+
+TOOL_CALL_RUN_LIMIT = 30
+
+
+class CapabilityError(Exception):
+    """模型不具备所需能力（不做降级，直接提示用户换模型）。"""
+
+
+def model_capability(model_type: str, model_name: str) -> Dict[str, bool]:
+    """查插件模型表；不在表里的自定义模型视为支持，交由模型接口自行报错。"""
+    for item in DEFAULT_MODELS.get(model_type) or []:
+        if item.get("id") == model_name:
+            return {"tools": item.get("support_mcp", True) is not False, "vision": item.get("support_vision", True) is not False}
+    return {"tools": True, "vision": True}
+
+
+def _model(cfg: Dict[str, Any]):
+    return get_model_instance(
+        model_type=cfg["type"],
+        model_name=cfg["name"],
+        api_key=cfg.get("api_key"),
+        base_url=cfg.get("base_url"),
+        agency=cfg.get("agency"),
+        temperature=float(cfg.get("temperature", 0.7)),
+        max_tokens=int(cfg.get("max_tokens") or 0),
+        thinking=int(cfg.get("thinking") or 0),
+        thinking_effort=cfg.get("thinking_effort"),
+        streaming=True,
+    )
+
+
+async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
+    user = payload.get("user") or {}
+    kind = payload.get("kind") or "chat"
+    tools: List[Any] = [DooTool(
+        token=user.get("token") or "",
+        session_fd=int(payload.get("fd") or 0) if kind == "chat" else 0,  # 聊天机器人无浏览器会话
+        server=MAIN_SERVER_URL,
+    )]
+    if rag_enabled:
+        from helper.tools import SearchHelpDocsTool
+        tools.append(SearchHelpDocsTool(log_context={
+            "server_url": MAIN_SERVER_URL,
+            "token": user.get("token") or "",
+            "dialog_id": (payload.get("bot") or {}).get("dialog_id", 0),
+            "context_key": payload.get("thread_id", ""),
+            "source": "bot" if kind == "bot" else "assistant",
+        }))
+    # 管理员自接的外部 MCP 服务器
+    try:
+        from helper.mcp import load_mcp_tools_for_model
+        tools.extend(await load_mcp_tools_for_model(payload["model"]["name"]))
+    except Exception as e:  # noqa: BLE001
+        logger.warning("外部 MCP 工具加载失败：%s", e)
+    return tools
+
+
+def build_agent(payload: Dict[str, Any], tools: List[Any], *, checkpointer, rag_enabled: bool):
+    tier = payload.get("tier") or "deep"
+    model = _model(payload["model"])
+    system_prompt = build_system_prompt(payload, rag_enabled=rag_enabled and tier != "compose")
+    if tier == "compose":
+        return create_agent(model, [], system_prompt=system_prompt)
+
+    from deepagents import create_deep_agent
+    return create_deep_agent(
+        model,
+        tools,
+        system_prompt=system_prompt,
+        middleware=[
+            TodoListMiddleware(),
+            ToolCallLimitMiddleware(run_limit=TOOL_CALL_RUN_LIMIT),
+        ],
+        checkpointer=checkpointer,
+    )
+
+
+async def prepare(payload: Dict[str, Any], *, checkpointer, rag_enabled: bool) -> Tuple[Any, Dict[str, Any]]:
+    """校验能力并组装 Agent，返回 (graph, config)。"""
+    tier = payload.get("tier") or "deep"
+    cfg = payload["model"]
+    cap = model_capability(cfg["type"], cfg["name"])
+    if tier != "compose" and not cap["tools"]:
+        raise CapabilityError("当前模型不支持工具调用，无法使用 AI 助手，请换用其他模型")
+    if (payload.get("input") or {}).get("images") and not cap["vision"]:
+        raise CapabilityError("当前模型不支持图片，请换用其他模型")
+
+    tools = await _tools(payload, rag_enabled) if tier != "compose" else []
+    graph = build_agent(payload, tools, checkpointer=checkpointer if tier != "compose" else None, rag_enabled=rag_enabled)
+    config = {"configurable": {"thread_id": payload["thread_id"]}, "recursion_limit": 200}
+    return graph, config
+
+
+def _history_messages(history: Optional[List[Dict[str, Any]]]) -> List[BaseMessage]:
+    out: List[BaseMessage] = []
+    for item in history or []:
+        content = item.get("content") if isinstance(item, dict) else None
+        if not content:
+            continue
+        if item.get("role") == "assistant":
+            out.append(AIMessage(content=content))
+        else:
+            out.append(HumanMessage(content=content))
+    return out
+
+
+async def build_input(payload: Dict[str, Any], graph, config: Dict[str, Any], *, checkpointer) -> Dict[str, Any]:
+    """本轮输入。线程没有检查点（新会话、旧会话迁移、检查点过期）时用主程序给的历史播种。"""
+    tier = payload.get("tier") or "deep"
+    inp = payload.get("input") or {}
+    text = inp.get("text") or ""
+    page = page_context_text(payload.get("page_context"))
+    if page:
+        text = f"{page}\n\n{text}"
+
+    content: Any = text
+    images = inp.get("images") or []
+    if images:
+        token = (payload.get("user") or {}).get("token") or ""
+        blocks: List[Dict[str, Any]] = [{"type": "text", "text": text}] if text else []
+        for src in images[:10]:
+            url = await load_image(src, token)
+            if url:
+                blocks.append({"type": "image_url", "image_url": {"url": url}})
+        content = blocks
+
+    messages: List[BaseMessage] = []
+    seeded = False
+    if tier != "compose" and checkpointer is not None:
+        if payload.get("reset"):
+            await checkpointer.adelete_thread(payload["thread_id"])
+        state = await graph.aget_state(config)
+        seeded = bool(state and state.values.get("messages"))
+    if not seeded:
+        messages.extend(_history_messages(payload.get("history")))
+    messages.append(HumanMessage(content=content))
+    return {"messages": messages}

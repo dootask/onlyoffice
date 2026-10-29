@@ -165,19 +165,8 @@ def _load_custom_mcp_config(mcp_entry: Dict[str, object], server_key: str) -> Op
 
 async def load_mcp_tools_for_model(
     model_name: str,
-    *,
-    token_candidates: List[Optional[str]],
-    redis_manager: Optional[Any] = None,
-    rag_log_context: Optional[Dict[str, Any]] = None,
-    doo_enabled: bool = False,
-    doo_session_fd: Optional[int] = None,
-    doo_token: Optional[str] = None,
 ) -> List[object]:
-    """加载自定义 MCP 工具 + 内置工具 + doo 工具。
-
-    DooTask 内置 MCP（原 29 个工具）已退役，改由 DooTool 经 doo CLI 承担；
-    这里只处理用户自接的外部自定义 MCP 服务器。
-    """
+    """加载管理员自接的外部 MCP 工具（DooTask 自身能力由引擎的 doo 工具承担）。"""
     try:
         config_data = load_mcp_config_data(fallback_empty=True)
     except MCPConfigError:
@@ -217,18 +206,4 @@ async def load_mcp_tools_for_model(
             logger.error("Failed to load MCP tools: %s", exc)
             mcp_tools = []
 
-    # Load built-in tools if redis_manager provided
-    builtin_tools = []
-    if redis_manager is not None:
-        from helper.tools import load_builtin_tools
-        builtin_tools = load_builtin_tools(redis_manager, log_context=rag_log_context)
-
-    # doo 执行工具：仅 AI 助手路径（doo_enabled）装载，聊天机器人路径不挂
-    doo_tools = []
-    if doo_enabled:
-        from helper.doo_tool import DooTool
-        doo_tools = [DooTool(token=doo_token or "", session_fd=int(doo_session_fd or 0))]
-
-    # Combine and wrap all tools
-    all_tools = list(mcp_tools) + builtin_tools + doo_tools
-    return [_wrap_tool_with_error_handling(tool) for tool in all_tools]
+    return [_wrap_tool_with_error_handling(tool) for tool in mcp_tools]

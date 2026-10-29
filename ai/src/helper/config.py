@@ -33,11 +33,6 @@ APP_KEY = os.environ.get("APP_KEY", "")
 MCP_CONFIG_PATH = BASE_DIR / "config" / "mcp-config.json"
 
 # Vision 配置文件路径
-VISION_CONFIG_PATH = BASE_DIR / "config" / "vision-config.json"
-VISION_DATA_DIR = BASE_DIR / "data" / "vision"
-VISION_PREVIEW_URL_PREFIX = "http://nginx/ai/vision/preview"
-VISION_CLEANUP_DAYS = 7
-VISION_CLEANUP_INTERVAL = 86400  # 24 hours in seconds
 
 # LangChain 思考标记正则
 THINK_START_PATTERN = re.compile(r'<think>\s*')

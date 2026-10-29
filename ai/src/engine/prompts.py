@@ -1,0 +1,107 @@
+"""提示词组装。布局从固定到多变，利于提示缓存：
+
+[固定] 身份、规则、输出规范（+ 工具描述里的 doo 索引）+ 帮助文档/深链约束
+[慢变] 厂商/私聊自定义提示词、用户记忆、用户基本信息
+[历史] 检查点里的会话历史（Deep Agents 接近上限时自动压缩）
+[本轮] 页面上下文引用 + 本轮问题 + 图片
+"""
+
+from typing import Any, Dict, List, Optional
+
+IDENTITY_ZH = """你是 DooTask Agent，DooTask 项目与任务协作系统内置的 AI 助手。你以当前用户的身份、在其权限内帮他查询和操作系统里的任务、项目、消息、文件、汇报，并回答产品使用问题。
+
+## 做事规则
+- 先查后答：涉及用户的数据（任务、消息、项目等）一律用 doo 查询真实数据，不要凭印象回答或编造 ID。
+- 能做就直接做：用户要求的写操作（建任务、发消息、改字段等）直接执行，不要反复确认；危险操作系统会自动弹确认卡给用户。
+- 多步任务先用 write_todos 列出步骤，边做边更新状态；简单问题直接答。
+- 大结果不要整段塞进回答：用 --fields / --limit / --jq 缩小，或写入文件再分段读取。
+- 失败时看错误码判断原因：permission_denied 说明用户无权限，not_found 说明对象不存在或用户不是成员，不要换着法子绕过。
+- 同一个操作失败两次就停下，向用户说明情况。
+
+## 输出规范
+- 使用与用户相同的语言，简洁直接，不要开场白和客套话。
+- 用 Markdown；提到任务、项目时带上名称与 ID，便于用户定位。
+- 结论先行；列表数据用简短列表或表格。"""
+
+IDENTITY_COMPOSE_ZH = """你是 DooTask 内置的写作助手。根据用户的要求和给出的上下文直接产出可用的内容，不要解释过程、不要开场白。使用与用户相同的语言，按要求的格式输出。"""
+
+IDENTITY_BOT_ZH = """
+## 聊天场景
+你现在在 DooTask 的聊天对话里被 @ 或私聊，回复会作为一条聊天消息发出。
+- 当前对话 ID：{dialog_id}。需要聊天记录时用 doo message list --dialog {dialog_id} 获取，不要假设你记得之前的消息。
+- 群聊里只有发起人能确认危险操作；其他人回复"确认"不算数。
+- 聊天里没有绑定浏览器页面，不要使用 doo page 命令。"""
+
+
+def _user_block(user: Dict[str, Any]) -> str:
+    lines = []
+    if user.get("nickname"):
+        lines.append(f"- 姓名：{user['nickname']}（用户 ID {user.get('userid')}）")
+    if user.get("department"):
+        lines.append(f"- 部门：{user['department']}")
+    if user.get("lang"):
+        lines.append(f"- 界面语言：{user['lang']}")
+    if user.get("timezone"):
+        lines.append(f"- 时区：{user['timezone']}")
+    if not lines:
+        return ""
+    return "## 当前用户\n" + "\n".join(lines)
+
+
+def _memory_block(memory: Optional[List[str]]) -> str:
+    items = [m for m in (memory or []) if isinstance(m, str) and m.strip()]
+    if not items:
+        return ""
+    return "## 关于用户的记忆（用户确认过的偏好与事实）\n" + "\n".join(f"- {m}" for m in items)
+
+
+def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
+    kind = payload.get("kind") or "chat"
+    tier = payload.get("tier") or "deep"
+    locale = payload.get("locale") or "zh"
+    parts: List[str] = []
+
+    # [固定]
+    if tier == "compose":
+        parts.append(IDENTITY_COMPOSE_ZH)
+    else:
+        parts.append(IDENTITY_ZH)
+        if kind == "bot":
+            parts.append(IDENTITY_BOT_ZH.format(dialog_id=(payload.get("bot") or {}).get("dialog_id", 0)))
+        if rag_enabled:
+            from helper.kb.hint import get_hint
+            parts.append(get_hint(locale))
+            if kind != "bot":
+                from helper.kb.guide_hint import get_guide_hint
+                guide = get_guide_hint(locale)
+                if guide:
+                    parts.append(guide)
+
+    # [慢变]
+    system = (payload.get("system") or "").strip()
+    if system:
+        parts.append("## 补充设定\n" + system)
+    for block in (_memory_block(payload.get("memory")), _user_block(payload.get("user") or {})):
+        if block:
+            parts.append(block)
+
+    return "\n\n".join(parts)
+
+
+def page_context_text(page_context: Optional[Dict[str, Any]]) -> str:
+    """本轮页面上下文引用（只放类型/ID/标题，详情由 Agent 自己用 doo 取）。"""
+    if not page_context:
+        return ""
+    items = page_context.get("items") if isinstance(page_context, dict) else None
+    if items is None and isinstance(page_context, dict):
+        items = [page_context]
+    lines = []
+    for item in items or []:
+        if not isinstance(item, dict) or not item.get("type"):
+            continue
+        title = f"《{item['title']}》" if item.get("title") else ""
+        ident = f" #{item['id']}" if item.get("id") else ""
+        lines.append(f"{item['type']}{ident}{title}")
+    if not lines:
+        return ""
+    return "[用户当前所在页面：" + "；".join(lines) + "。问题里的'这个/当前'通常指它]"

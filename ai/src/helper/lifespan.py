@@ -10,22 +10,30 @@ from fastapi.concurrency import asynccontextmanager
 
 # 本地模块导入
 from helper.redis import RedisManager
-from helper.config import VISION_CLEANUP_INTERVAL
-from helper.vision import cleanup_old_images, ensure_default_vision_config
 
 # 日志配置
 logger = logging.getLogger("ai")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
-async def periodic_vision_cleanup(interval: int = VISION_CLEANUP_INTERVAL) -> None:
-    """Periodically cleanup old vision images."""
-    # Run once at startup
-    cleanup_old_images()
-    # Then run periodically
-    while True:
-        await asyncio.sleep(interval)
-        cleanup_old_images()
+async def _init_checkpointer():
+    """LangGraph 检查点存 Redis（需 RedisJSON / RediSearch 模块）；独立连接，不解码响应。"""
+    import redis.asyncio as aioredis
+    from langgraph.checkpoint.redis.aio import AsyncRedisSaver
+
+    password = os.environ.get('REDIS_PASSWORD', '').strip()
+    if password.lower() in ('', 'null', 'none'):
+        password = None
+    client = aioredis.Redis(
+        host=os.environ.get('REDIS_HOST', 'localhost'),
+        port=int(os.environ.get('REDIS_PORT', 6379)),
+        db=int(os.environ.get('REDIS_DB', 0)),
+        password=password,
+    )
+    # 会话检查点保留 30 天，读取时续期
+    saver = AsyncRedisSaver(redis_client=client, ttl={"default_ttl": 30 * 24 * 60, "refresh_on_read": True})
+    await saver.asetup()
+    return saver
 
 
 _INGEST_LOCK_PATH = "/tmp/ai_kb_ingest.lock"
@@ -168,15 +176,16 @@ async def _init_kb(app: FastAPI) -> None:
 @asynccontextmanager
 async def lifespan_context(app: FastAPI):
     """FastAPI 生命周期钩子，负责启动/停止 Redis 和周期任务。"""
-    vision_task = None
     kb_task = None
+    sweep_task = None
     try:
-        # Ensure default vision config exists
-        ensure_default_vision_config()
-
-        vision_task = asyncio.create_task(periodic_vision_cleanup())
         redis_manager = RedisManager()
         app.state.redis_manager = redis_manager
+
+        # Agent 引擎：LangGraph 检查点（Redis）+ 等待确认超时扫描
+        from engine.api import sweep_expired
+        app.state.checkpointer = await _init_checkpointer()
+        sweep_task = asyncio.create_task(sweep_expired(app))
 
         # ai-kb / RAG 初始化放后台执行：embedding probe 可能慢/重试（默认 30s×4 次），
         # 绝不能阻塞服务就绪，否则 /health 长时间不可用、容器迟迟不 healthy。
@@ -190,7 +199,7 @@ async def lifespan_context(app: FastAPI):
     try:
         yield
     finally:
-        for task in [vision_task, kb_task]:
+        for task in [kb_task, sweep_task]:
             if task is not None:
                 task.cancel()
                 try:
