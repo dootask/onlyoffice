@@ -1,6 +1,6 @@
 """按档位组装 Agent。
 
-- deep：create_deep_agent（规划、虚拟文件空间转存大结果、自动压缩、子 Agent），工具 = doo + 帮助文档 + 外部 MCP
+- deep：create_deep_agent（规划、虚拟文件空间转存大结果、自动压缩、子 Agent），工具 = doo + 结果卡片 + 帮助文档 + 外部 MCP
 - compose：单次模型调用，不开放工具，无检查点
 """
 
@@ -15,6 +15,7 @@ from helper.config import DEFAULT_MODELS, MAIN_SERVER_URL
 from helper.image import load_image
 from helper.utils import get_model_instance
 
+from .cards import ShowCardTool
 from .doo import DooTool
 from .prompts import build_system_prompt, page_context_text
 
@@ -57,7 +58,7 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
         token=user.get("token") or "",
         session_fd=int(payload.get("fd") or 0) if kind == "chat" else 0,  # 聊天机器人无浏览器会话
         server=MAIN_SERVER_URL,
-    )]
+    ), ShowCardTool()]
     if rag_enabled:
         from helper.tools import SearchHelpDocsTool
         tools.append(SearchHelpDocsTool(log_context={

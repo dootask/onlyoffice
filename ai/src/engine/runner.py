@@ -184,9 +184,14 @@ class Segment:
                 await self.close_open()
                 await self.emit(ev.STATE_SNAPSHOT, snapshot={"todos": value["todos"]})
 
-    def on_custom(self, chunk: Any) -> None:
-        if isinstance(chunk, dict) and chunk.get("dootask_action"):
+    async def on_custom(self, chunk: Any) -> None:
+        if not isinstance(chunk, dict):
+            return
+        if chunk.get("dootask_action"):
             self.actions.append({**chunk["dootask_action"], "at": int(time.time())})
+        if chunk.get("dootask_card"):
+            await self.close_open()
+            await self.emit(ev.CUSTOM, name=ev.CUSTOM_CARD, value=chunk["dootask_card"])
 
 
 def _tool_text(content: Any) -> str:
@@ -204,7 +209,7 @@ def _tool_title(call: Dict[str, Any], meta) -> tuple:
         _, title, risk = describe(args["args"], meta)
         return title, risk
     titles = {
-        "search_help_docs": "检索帮助文档", "write_todos": "更新计划", "task": "子任务",
+        "search_help_docs": "检索帮助文档", "show_card": "展示结果卡片", "write_todos": "更新计划", "task": "子任务",
         "read_file": "读取暂存结果", "write_file": "暂存结果", "edit_file": "编辑暂存结果",
         "ls": "查看暂存区", "glob": "查找暂存结果", "grep": "搜索暂存结果",
     }
@@ -271,7 +276,7 @@ async def _stream(app, rs: st.RunStore, seg: Segment, payload: Dict[str, Any], r
             elif mode == "updates":
                 await seg.on_update(chunk)
             elif mode == "custom":
-                seg.on_custom(chunk)
+                await seg.on_custom(chunk)
         await seg.close_open()
 
     budget = max(st.RUN_ACTIVE_LIMIT - int(seg.run.get("active_ms") or 0) / 1000, 5)

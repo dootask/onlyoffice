@@ -230,6 +230,22 @@ async def test_legacy_sse_renders_markdown(env):
     assert "event: done" in out[-1]
 
 
+@pytest.mark.asyncio
+async def test_card_in_run_parts(env):
+    from engine.api import create_run
+
+    card_call = AIMessage(content="", tool_calls=[{"id": "call_card", "name": "show_card",
+                                                   "args": {"card": "task_list", "tasks": [{"id": 5, "name": "写周报"}]}}])
+    env.holder["model"] = ScriptedModel(script=[card_call, AIMessage(content="找到 1 个任务。")])
+    run = await create_run(env.app, payload(input={"text": "我的任务"}))
+    done = await wait_status(env.app, run["id"], {"done", "error"})
+    assert done["status"] == "done", done.get("error")
+    card = next(p for p in done["parts"] if p["type"] == "card")
+    assert card["id"] == "call_card" and card["data"]["tasks"][0]["id"] == 5
+    tool = next(p for p in done["parts"] if p["type"] == "tool")
+    assert tool["title"] == "展示结果卡片"
+
+
 def test_render_markdown_fallback():
     from engine.events import render_markdown
 
@@ -243,6 +259,32 @@ def test_render_markdown_fallback():
     assert "<tool-use>Tool: 删除任务</tool-use>" in md
     assert "需要确认：删除任务 #5，请在新版客户端中操作" in md
     assert md.endswith("好了")
+
+
+@pytest.mark.asyncio
+async def test_show_card_emits_card_part():
+    from engine.cards import ShowCardTool, build_card
+    from engine.events import PartsBuilder, render_markdown
+
+    value = build_card({"card": "task_list", "title": "我的任务", "tasks": [{"id": 5, "name": "写周报"}, {"id": 0, "name": "x"}]}, "c1")
+    assert value["data"]["tasks"] == [{"id": 5, "name": "写周报"}]
+    builder = PartsBuilder()
+    builder.apply({"type": "CUSTOM", "name": "dootask.card", "value": value})
+    assert builder.parts[0]["type"] == "card" and builder.parts[0]["card"] == "task_list"
+    assert "- 写周报 (#5)" in render_markdown(builder.parts)
+
+    preview = build_card({"card": "batch_preview", "project_id": 3, "project_name": "官网",
+                          "items": [{"name": "设计", "end_at": "2026-11-01 18:00", "owner": [1, 0]}, {"name": " "}]}, "c2")
+    assert preview["data"]["items"] == [{"name": "设计", "owner": [1], "end_at": "2026-11-01 18:00"}]
+    assert "项目「官网」" in preview["fallback"]
+
+    with pytest.raises(ValueError):
+        build_card({"card": "batch_preview", "items": [{"name": "a"}]}, "c3")
+    # 参数错误时返回给模型而不是抛出
+    out = await ShowCardTool().ainvoke({"name": "show_card", "args": {"card": "task_list", "tasks": []}, "id": "c9", "type": "tool_call"})
+    assert "卡片参数错误" in out.content
+    out = await ShowCardTool().ainvoke({"name": "show_card", "args": {"card": "task_list", "tasks": [{"id": 7, "name": "a"}]}, "id": "c10", "type": "tool_call"})
+    assert out.content == "卡片已展示给用户。"
 
 
 def test_describe_longest_prefix():
