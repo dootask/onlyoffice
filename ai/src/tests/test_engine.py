@@ -250,13 +250,13 @@ async def test_card_in_run_parts(env):
     from engine.api import create_run
 
     card_call = AIMessage(content="", tool_calls=[{"id": "call_card", "name": "show_card",
-                                                   "args": {"card": "task_list", "tasks": [{"id": 5, "name": "写周报"}]}}])
+                                                   "args": {"card": "batch_preview", "project_id": 3, "items": [{"name": "写周报"}]}}])
     env.holder["model"] = ScriptedModel(script=[card_call, AIMessage(content="找到 1 个任务。")])
     run = await create_run(env.app, payload(input={"text": "我的任务"}))
     done = await wait_status(env.app, run["id"], {"done", "error"})
     assert done["status"] == "done", done.get("error")
     card = next(p for p in done["parts"] if p["type"] == "card")
-    assert card["id"] == "call_card" and card["data"]["tasks"][0]["id"] == 5
+    assert card["id"] == "call_card" and card["data"]["items"][0]["name"] == "写周报"
     tool = next(p for p in done["parts"] if p["type"] == "tool")
     assert tool["title"] == "展示结果卡片"
 
@@ -283,13 +283,15 @@ async def test_show_card_emits_card_part():
     from engine.cards import ShowCardTool, build_card
     from engine.events import PartsBuilder, render_markdown
 
-    value = build_card({"card": "task_list", "title": "我的任务", "tasks": [{"id": 5, "name": "写周报"}, {"id": 0, "name": "x"}]}, "c1")
-    assert value["data"]["tasks"] == [{"id": 5, "name": "写周报"}]
+    value = build_card({"card": "batch_preview", "title": "拆解", "project_id": 3, "items": [{"name": "写周报"}]}, "c1")
     builder = PartsBuilder()
     content = {k: v for k, v in value.items() if k != "id"}
     builder.apply({"type": "ACTIVITY_SNAPSHOT", "messageId": value["id"], "activityType": "dootask.card", "content": content})
-    assert builder.parts[0]["type"] == "card" and builder.parts[0]["card"] == "task_list"
-    assert "- 写周报 (#5)" in render_markdown(builder.parts)
+    assert builder.parts[0]["type"] == "card" and builder.parts[0]["card"] == "batch_preview" and builder.parts[0]["id"] == "c1"
+    assert "- 写周报" in render_markdown(builder.parts)
+    # 任务列表不再走卡片
+    with pytest.raises(ValueError):
+        build_card({"card": "task_list", "tasks": [{"id": 5, "name": "写周报"}]}, "c0")
 
     preview = build_card({"card": "batch_preview", "project_id": 3, "project_name": "官网",
                           "items": [{"name": "设计", "end_at": "2026-11-01 18:00", "owner": [1, 0]}, {"name": " "}]}, "c2")
@@ -299,9 +301,9 @@ async def test_show_card_emits_card_part():
     with pytest.raises(ValueError):
         build_card({"card": "batch_preview", "items": [{"name": "a"}]}, "c3")
     # 参数错误时返回给模型而不是抛出
-    out = await ShowCardTool().ainvoke({"name": "show_card", "args": {"card": "task_list", "tasks": []}, "id": "c9", "type": "tool_call"})
+    out = await ShowCardTool().ainvoke({"name": "show_card", "args": {"card": "batch_preview", "project_id": 3, "items": []}, "id": "c9", "type": "tool_call"})
     assert "卡片参数错误" in out.content
-    out = await ShowCardTool().ainvoke({"name": "show_card", "args": {"card": "task_list", "tasks": [{"id": 7, "name": "a"}]}, "id": "c10", "type": "tool_call"})
+    out = await ShowCardTool().ainvoke({"name": "show_card", "args": {"card": "batch_preview", "project_id": 3, "items": [{"name": "a"}]}, "id": "c10", "type": "tool_call"})
     assert out.content.startswith("卡片已展示给用户。")
 
 
