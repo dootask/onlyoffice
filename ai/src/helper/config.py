@@ -32,8 +32,6 @@ APP_KEY = os.environ.get("APP_KEY", "")
 # 自定义 MCP 配置文件路径（用户自接的外部 MCP 服务器）
 MCP_CONFIG_PATH = BASE_DIR / "config" / "mcp-config.json"
 
-# Vision 配置文件路径
-
 # LangChain 思考标记正则
 THINK_START_PATTERN = re.compile(r'<think>\s*')
 THINK_END_PATTERN = re.compile(r'\s*</think>')

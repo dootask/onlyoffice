@@ -83,6 +83,7 @@ RUN chmod 0755 /usr/local/bin/doo
 # 复制项目文件
 COPY main.py .
 COPY helper/ helper/
+COPY engine/ engine/
 COPY static/ static/
 COPY --from=ui-builder /ui/dist ./static/ui
 COPY requirements.txt .
