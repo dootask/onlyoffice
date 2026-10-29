@@ -102,7 +102,8 @@ async def runs_get(request: Request, run_id: str, authorization: str = Header(de
     run = await _store(request).get(run_id)
     if run is None:
         return _err("not_found", "Run 不存在或已过期", 404)
-    return {"ok": True, "data": result_of(run)}
+    # stream_token 仅回给主程序（插件密钥鉴权），用于刷新页面后重新订阅事件流
+    return {"ok": True, "data": {**result_of(run), "stream_token": run.get("stream_token", "")}}
 
 
 @router.get("/runs/{run_id}/events")

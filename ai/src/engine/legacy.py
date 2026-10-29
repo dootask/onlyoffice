@@ -175,6 +175,11 @@ async def chat(request: Request):
         "bot": {"dialog_id": dialog_id, "update_id": send_id, "server_url": server_url,
                 "version": version, "token": token},
     }
+    if extras.get("callback_url"):
+        # 新版主程序：结果 parts 回调写入聊天消息，供新客户端渲染步骤、确认卡
+        payload["callback"] = {"url": extras["callback_url"], "meta": {
+            "type": "bot", "dialog_id": dialog_id, "msg_id": send_id, "initiator": msg_uid, "bot_uid": bot_uid,
+        }}
     stream_key = _rand(8)
     try:
         run = await create_run(request.app, _normalize_bot(payload))
@@ -187,7 +192,7 @@ async def chat(request: Request):
     asyncio.create_task(request_client.call({
         "userid": msg_uid, "stream_url": f"/stream/{send_id}/{stream_key}", "source": "ai",
     }, action="stream"))
-    return JSONResponse(content={"code": 200, "data": {"id": send_id, "key": stream_key}}, status_code=200)
+    return JSONResponse(content={"code": 200, "data": {"id": send_id, "key": stream_key, "run_id": run["id"]}}, status_code=200)
 
 
 def _normalize_bot(payload: Dict[str, Any]) -> Dict[str, Any]:

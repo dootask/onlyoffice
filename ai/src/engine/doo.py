@@ -223,7 +223,8 @@ class DooTool(BaseTool):
             from langgraph.types import interrupt
             decision = interrupt({"dootask_confirm": request})
             approved = isinstance(decision, dict) and decision.get("approved") is True
-            artifact["confirm"] = {**request, "status": "approved" if approved else (decision or {}).get("status", "rejected")}
+            artifact["confirm"] = {**request, "status": "approved" if approved else (decision or {}).get("status", "rejected"),
+                                   "by": (decision or {}).get("by") if isinstance(decision, dict) else None}
             if not approved:
                 reason = "确认已过期" if artifact["confirm"]["status"] == "expired" else "用户拒绝了该操作"
                 _report({**artifact, "ok": False, "code": "rejected"})
@@ -232,6 +233,10 @@ class DooTool(BaseTool):
 
         artifact["ok"] = bool(env.get("ok"))
         artifact["code"] = env.get("code")
+        if not env.get("ok"):
+            artifact["message"] = str(env.get("message") or "")[:500]
+        if env.get("undo"):
+            artifact["undo"] = env["undo"]
         if risk != "read" and "--dry-run" not in argv:
             _report({**artifact, "args": args})
 
