@@ -38,6 +38,14 @@ IDENTITY_BOT_ZH = """
 - 群聊里只有发起人能确认危险操作；其他人回复"确认"不算数。
 - 聊天里没有绑定浏览器页面，不要使用 doo page 命令。"""
 
+IDENTITY_SEARCH_ZH = """
+## 搜索场景
+你现在在 DooTask 的全局搜索框里，用户输入的是一句搜索需求，你的回答显示在关键词搜索结果上方。
+- 目标是帮用户找到东西：先用 doo search 跨任务、项目、消息、文件、联系人检索；结果不理想时换同义词、拆关键词，或按条件筛选（如 doo task list），最多换 3 次。
+- 只查不改：不要创建、修改、删除任何数据，也不要发消息；用户要求操作时，告诉用户可以点「继续追问」到 AI 助手里处理。
+- 不要反问澄清，按最可能的理解直接搜；搜不到就说明试过哪些关键词，并给出换个说法的建议。
+- 回答要短：先一句话结论，再按类型分组列出最相关的结果（每组最多 5 条），不要复述搜索过程。"""
+
 
 def _user_block(user: Dict[str, Any]) -> str:
     lines = []
@@ -74,6 +82,8 @@ def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
         parts.append(IDENTITY_ZH)
         if kind == "bot":
             parts.append(IDENTITY_BOT_ZH.format(dialog_id=(payload.get("bot") or {}).get("dialog_id", 0)))
+        elif payload.get("scope") == "search":
+            parts.append(IDENTITY_SEARCH_ZH)
         if rag_enabled:
             from helper.kb.hint import get_hint
             parts.append(get_hint(locale))
