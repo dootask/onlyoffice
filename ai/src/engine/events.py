@@ -263,16 +263,20 @@ _CONFIRM_STATUS_TEXT = {
 _HIDDEN_TOOLS = {"show_card"}
 
 
-def render_markdown(parts: List[Dict[str, Any]]) -> str:
-    """parts → Markdown（旧客户端 /stream、聊天消息纯文本、搜索、通知、转发用）。
+def render_markdown(parts: List[Dict[str, Any]], final: bool = False) -> str:
+    """parts → Markdown 降级文本。
 
-    推理块与工具行沿用旧版格式（::: reasoning / <tool-use>），旧客户端可照常折叠显示。
+    - 生成过程（旧客户端 /stream）：推理块与工具行沿用旧版格式（::: reasoning / <tool-use>），旧客户端照常折叠显示
+    - final=True（最终写回的正文，供搜索、通知、转发、旧客户端看结果）：只留正文、卡片降级内容与确认结果，
+      不含推理、工具行与计划
     """
     out: List[str] = []
     for part in parts:
         ptype = part.get("type")
         if ptype == "text":
             out.append(part.get("text", ""))
+        elif final and ptype in ("reasoning", "tool", "step"):
+            continue
         elif ptype == "reasoning":
             if part.get("text"):
                 out.append(f"::: reasoning\n{part['text']}\n:::\n\n")

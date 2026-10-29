@@ -264,18 +264,22 @@ async def test_card_in_run_parts(env):
 def test_render_markdown_fallback():
     from engine.events import render_markdown
 
-    md = render_markdown([
+    parts = [
         {"type": "reasoning", "text": "想想"},
         {"type": "tool", "title": "删除任务", "name": "doo"},
         {"type": "tool", "title": "展示结果卡片", "name": "show_card"},
-        {"type": "confirm", "status": "pending", "summary": "删除任务 #5"},
+        {"type": "step", "items": [{"content": "查询", "status": "completed"}]},
+        {"type": "confirm", "status": "approved", "summary": "删除任务 #5"},
         {"type": "text", "text": "好了"},
-    ])
+    ]
+    md = render_markdown(parts)
     assert "::: reasoning\n想想\n:::" in md
     assert "<tool-use>Tool: 删除任务</tool-use>" in md
     assert "展示结果卡片" not in md
-    assert "需要确认：删除任务 #5，请在新版客户端中操作" in md
+    assert "已确认：删除任务 #5" in md
     assert md.endswith("好了")
+    # 最终正文不含推理、工具行与计划
+    assert render_markdown(parts, final=True) == "> 已确认：删除任务 #5\n\n好了"
 
 
 @pytest.mark.asyncio

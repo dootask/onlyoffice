@@ -382,7 +382,7 @@ def result_of(run: Dict[str, Any]) -> Dict[str, Any]:
         "thread_id": run["payload"].get("thread_id"),
         "status": run["status"],
         "parts": parts,
-        "text": render_markdown(parts),
+        "text": render_markdown(parts, final=True),
         "usage": run.get("usage") or {},
         "model": (run["payload"].get("model") or {}).get("name"),
         "actions": run.get("actions") or [],
