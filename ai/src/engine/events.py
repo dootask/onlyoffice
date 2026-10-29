@@ -184,6 +184,7 @@ class PartsBuilder:
             self.parts.append({
                 "type": "tool", "id": event["toolCallId"], "name": event.get("toolCallName", ""),
                 "title": event.get("toolCallName", ""), "args": "", "status": "running",
+                "started_at": event.get("timestamp"),
             })
         elif t == TOOL_CALL_ARGS:
             part = self._find("tool", "id", event["toolCallId"])
