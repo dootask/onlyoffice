@@ -1,12 +1,17 @@
 """AG-UI 事件：构造、Redis Streams 事件日志、parts 归约与 Markdown 降级渲染。
 
-事件类型对齐 AG-UI（字段 camelCase）。DooTask 扩展走 CUSTOM，name 见 CUSTOM_* 常量。
+事件类型与字段对齐 AG-UI（docs.ag-ui.com，字段 camelCase），非规范字段一律放 metadata：
+- 确认 = interrupt：RUN_FINISHED.outcome = {type: interrupt, interrupts: [...]}；恢复是新的一段，
+  RUN_STARTED.input.resume 带上各确认项的结果；取消 = RUN_ERROR(code=cancelled)
+- 计划、卡片 = ACTIVITY_SNAPSHOT（activityType: plan / dootask.card），在时间线固定位置原地更新
+- 仅页面操作等 DooTask 自有扩展走 CUSTOM
 parts 是前后端共用的消息内容契约（主程序 ai_messages.parts / 聊天 AI 消息），
 本模块的 PartsBuilder 与前端协议客户端的归约逻辑一一对应，改动须同步。
 """
 
 import json
 import time
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 # ---- AG-UI 事件类型 ----
@@ -29,16 +34,24 @@ STEP_STARTED = "STEP_STARTED"
 STEP_FINISHED = "STEP_FINISHED"
 STATE_SNAPSHOT = "STATE_SNAPSHOT"
 STATE_DELTA = "STATE_DELTA"
+ACTIVITY_SNAPSHOT = "ACTIVITY_SNAPSHOT"
 CUSTOM = "CUSTOM"
 
 TERMINAL_EVENTS = (RUN_FINISHED, RUN_ERROR)
 
-# ---- CUSTOM 扩展名 ----
-CUSTOM_CONFIRM_REQUEST = "dootask.confirm_request"    # 危险操作待确认
-CUSTOM_CONFIRM_RESOLVED = "dootask.confirm_resolved"  # 确认结果（approved / rejected / expired）
-CUSTOM_CARD = "dootask.card"                          # 结果卡片（A2UI）
+# ---- ACTIVITY 类型 / CUSTOM 扩展名 ----
+ACTIVITY_PLAN = "plan"                                # 计划（Deep Agents 待办清单）
+ACTIVITY_CARD = "dootask.card"                        # 结果卡片（DooTask 卡片目录）
 CUSTOM_PAGE_ACTION = "dootask.page_action"            # 页面操作请求
-CUSTOM_RUN_STATUS = "dootask.run_status"              # Run 状态变化（cancelled 等补充信息）
+
+ERROR_CANCELLED = "cancelled"                         # RUN_ERROR.code：用户停止
+
+# 确认的应答格式（interrupt.responseSchema）
+CONFIRM_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {"approved": {"type": "boolean"}},
+    "required": ["approved"],
+}
 
 EVENT_TTL = 86400          # 事件流保留 24 小时
 EVENT_MAXLEN = 20000       # 单个 Run 事件条数上限（近似裁剪）
@@ -48,7 +61,47 @@ TOOL_RESULT_PREVIEW = 600  # parts 中工具结果摘要长度
 def make_event(event_type: str, **fields) -> Dict[str, Any]:
     event = {"type": event_type, "timestamp": int(time.time() * 1000)}
     event.update({k: v for k, v in fields.items() if v is not None})
+    if isinstance(event.get("metadata"), dict):
+        event["metadata"] = {k: v for k, v in event["metadata"].items() if v is not None} or None
+        if event["metadata"] is None:
+            del event["metadata"]
     return event
+
+
+def _iso(ts: int) -> str:
+    return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _epoch(value: Any) -> int:
+    try:
+        return int(datetime.strptime(str(value), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp())
+    except ValueError:
+        return 0
+
+
+def interrupt_of(confirm: Dict[str, Any]) -> Dict[str, Any]:
+    """待确认项 → AG-UI interrupt（id 即工具调用 id）。"""
+    return {
+        "id": confirm["id"],
+        "reason": "confirmation",
+        "message": confirm.get("summary") or "",
+        "toolCallId": confirm["id"],
+        "responseSchema": CONFIRM_RESPONSE_SCHEMA,
+        "expiresAt": _iso(confirm["expires_at"]) if confirm.get("expires_at") else None,
+        "metadata": {"command": confirm.get("command"), "risk": confirm.get("risk"), "targets": confirm.get("targets") or []},
+    }
+
+
+def resume_of(confirm_id: str, decision: Dict[str, Any]) -> Dict[str, Any]:
+    """确认结果 → AG-UI resume 项。status：approved / rejected / expired / cancelled。"""
+    status = decision.get("status") or "rejected"
+    if status == "cancelled":
+        return {"interruptId": confirm_id, "status": "cancelled"}
+    return {
+        "interruptId": confirm_id, "status": "resolved",
+        "payload": {"approved": status == "approved"},
+        "metadata": {k: v for k, v in {"status": status, "by": decision.get("by")}.items() if v},
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -114,8 +167,13 @@ class PartsBuilder:
                 part = {"type": "text", "id": event["messageId"], "text": ""}
                 self.parts.append(part)
             part["text"] += event.get("delta", "")
-        elif t == REASONING_MESSAGE_START:
-            self.parts.append({"type": "reasoning", "id": event["messageId"], "text": ""})
+        elif t == REASONING_START:
+            self.parts.append({"type": "reasoning", "id": event["messageId"], "text": "",
+                               "started_at": event.get("timestamp")})
+        elif t == REASONING_END:
+            part = self._find("reasoning", "id", event["messageId"])
+            if part is not None:
+                part["ended_at"] = event.get("timestamp")
         elif t == REASONING_MESSAGE_CONTENT:
             part = self._find("reasoning", "id", event["messageId"])
             if part is None:
@@ -125,7 +183,7 @@ class PartsBuilder:
         elif t == TOOL_CALL_START:
             self.parts.append({
                 "type": "tool", "id": event["toolCallId"], "name": event.get("toolCallName", ""),
-                "title": event.get("title") or event.get("toolCallName", ""), "args": "", "status": "running",
+                "title": event.get("toolCallName", ""), "args": "", "status": "running",
             })
         elif t == TOOL_CALL_ARGS:
             part = self._find("tool", "id", event["toolCallId"])
@@ -133,41 +191,60 @@ class PartsBuilder:
                 part["args"] += event.get("delta", "")
         elif t == TOOL_CALL_END:
             part = self._find("tool", "id", event["toolCallId"])
-            if part is not None and event.get("title"):
-                part["title"] = event["title"]
-            if part is not None and event.get("risk"):
-                part["risk"] = event["risk"]
+            meta = event.get("metadata") or {}
+            if part is not None and meta.get("title"):
+                part["title"] = meta["title"]
+            if part is not None and meta.get("risk"):
+                part["risk"] = meta["risk"]
         elif t == TOOL_CALL_RESULT:
             part = self._find("tool", "id", event["toolCallId"])
             if part is not None:
-                part["status"] = "error" if event.get("error") else "done"
+                part["status"] = "error" if (event.get("metadata") or {}).get("error") else "done"
                 content = event.get("content") or ""
                 part["result"] = content[:TOOL_RESULT_PREVIEW]
-        elif t == STATE_SNAPSHOT:
-            todos = (event.get("snapshot") or {}).get("todos")
-            if todos is not None:
-                part = self._find("step", "type", "step")
+        elif t == ACTIVITY_SNAPSHOT:
+            content = event.get("content") or {}
+            if event.get("activityType") == ACTIVITY_PLAN:
+                part = self._find("step", "id", event["messageId"])
                 if part is None:
-                    self.parts.append({"type": "step", "items": todos})
+                    self.parts.append({"type": "step", "id": event["messageId"], "items": content.get("todos") or []})
                 else:
-                    part["items"] = todos
-        elif t == CUSTOM:
-            name, value = event.get("name"), event.get("value") or {}
-            if name == CUSTOM_CONFIRM_REQUEST:
-                self.parts.append({"type": "confirm", "status": "pending", **value})
-            elif name == CUSTOM_CONFIRM_RESOLVED:
-                part = self._find("confirm", "id", value.get("id"))
-                if part is not None:
-                    part["status"] = value.get("status", "rejected")
-                    if value.get("by"):
-                        part["by"] = value["by"]
-            elif name == CUSTOM_CARD:
-                self.parts.append({"type": "card", **value})
-        elif t == RUN_FINISHED or t == RUN_ERROR:
+                    part["items"] = content.get("todos") or []
+            elif event.get("activityType") == ACTIVITY_CARD:
+                part = self._find("card", "id", event["messageId"])
+                if part is None:
+                    self.parts.append({"type": "card", **content, "id": event["messageId"]})
+                else:
+                    part.update(content)
+        elif t == RUN_STARTED:
+            for item in ((event.get("input") or {}).get("resume") or []):
+                part = self._find("confirm", "id", item.get("interruptId"))
+                if part is None:
+                    continue
+                meta = item.get("metadata") or {}
+                if item.get("status") == "cancelled":
+                    part["status"] = "rejected"
+                else:
+                    part["status"] = meta.get("status") or ("approved" if (item.get("payload") or {}).get("approved") else "rejected")
+                if meta.get("by"):
+                    part["by"] = meta["by"]
+        elif t == RUN_FINISHED:
+            outcome = event.get("outcome") or {}
+            if outcome.get("type") == "interrupt":
+                for item in outcome.get("interrupts") or []:
+                    if item.get("reason") != "confirmation" or self._find("confirm", "id", item.get("id")):
+                        continue
+                    meta = item.get("metadata") or {}
+                    self.parts.append({
+                        "type": "confirm", "id": item["id"], "status": "pending", "summary": item.get("message") or "",
+                        "command": meta.get("command"), "risk": meta.get("risk"), "targets": meta.get("targets") or [],
+                        "expires_at": _epoch(item.get("expiresAt")) if item.get("expiresAt") else None,
+                    })
+        elif t == RUN_ERROR:
             # 收尾：仍在 running 的工具标为中断
             for part in self.parts:
                 if part.get("type") == "tool" and part.get("status") == "running":
-                    part["status"] = "error" if t == RUN_ERROR else part["status"]
+                    part["status"] = "error"
 
     def text(self) -> str:
         """仅正文（用于标题生成、搜索等）。"""

@@ -160,12 +160,14 @@ async def cancel_run(app, run_id: str) -> Optional[bool]:
     if run["status"] == st.WAITING_CONFIRM and await rs.acquire(run_id):
         # 等待确认中：直接收尾（悬空的工具调用由 Deep Agents 在下一轮自动补齐）
         try:
-            from .runner import Segment
+            from .runner import Segment, next_segment
+            seg_id, parent = await next_segment(rs, run)
             seg = Segment(rs.client, run)
-            for item in run.get("pending_confirms") or []:
-                await seg.emit(ev.CUSTOM, name=ev.CUSTOM_CONFIRM_RESOLVED, value={"id": item["id"], "status": "rejected"})
-            await seg.emit(ev.CUSTOM, name=ev.CUSTOM_RUN_STATUS, value={"status": "cancelled"})
-            await seg.emit(ev.RUN_FINISHED, threadId=run["payload"]["thread_id"], runId=run_id, outcome="cancelled")
+            thread_id = run["payload"]["thread_id"]
+            items = [ev.resume_of(item["id"], {"status": "cancelled"}) for item in run.get("pending_confirms") or []]
+            await seg.emit(ev.RUN_STARTED, threadId=thread_id, runId=seg_id, parentRunId=parent,
+                           input={"threadId": thread_id, "runId": seg_id, "resume": items})
+            await seg.emit(ev.RUN_ERROR, message="已停止", code=ev.ERROR_CANCELLED)
             await rs.unmark_waiting(run_id)
             run = await rs.update(run_id, status=st.CANCELLED, parts=seg.parts.parts, pending_confirms=[])
             await notify(app, run)
@@ -182,8 +184,15 @@ async def runs_resume(request: Request, run_id: str, authorization: str = Header
         body = await request.json()
     except json.JSONDecodeError:
         return _err("invalid_args", "请求体不是 JSON")
-    status = "approved" if body.get("approved") is True else "rejected"
-    result = await decide(request.app, run_id, {body.get("confirm_id"): status}, by=body.get("by"))
+    # AG-UI resume：[{interruptId, status: resolved|cancelled, payload: {approved}}]
+    decisions = {}
+    for item in body.get("resume") or []:
+        if isinstance(item, dict) and item.get("interruptId"):
+            approved = item.get("status") == "resolved" and (item.get("payload") or {}).get("approved") is True
+            decisions[item["interruptId"]] = "approved" if approved else "rejected"
+    if not decisions:
+        return _err("invalid_args", "缺少 resume")
+    result = await decide(request.app, run_id, decisions, by=body.get("by"))
     if isinstance(result, str):
         return _err("invalid_state", result, 409)
     return {"ok": True, "data": result}

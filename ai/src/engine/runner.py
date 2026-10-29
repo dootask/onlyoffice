@@ -30,6 +30,20 @@ CANCEL_POLL = 1.0
 CALLBACK_TIMEOUT = 15
 
 
+def segment_run_id(run: Dict[str, Any]) -> str:
+    """当前段在 AG-UI 里的 runId：首段即 Run ID，确认恢复后的各段为 "{Run ID}.{序号}"。"""
+    index = int(run.get("segment") or 0)
+    return run["id"] if index == 0 else f"{run['id']}.{index}"
+
+
+async def next_segment(rs: st.RunStore, run: Dict[str, Any], **fields) -> tuple:
+    """进入新的一段（确认恢复 / 等待中取消），返回 (新 runId, 上一段 runId)。"""
+    parent = segment_run_id(run)
+    run["segment"] = int(run.get("segment") or 0) + 1
+    await rs.update(run["id"], segment=run["segment"], **fields)
+    return segment_run_id(run), parent
+
+
 def agent_key() -> str:
     """主程序与插件之间的派生密钥（插件密钥鉴权）。"""
     return hashlib.sha256(f"{APP_KEY}:agent".encode()).hexdigest()
@@ -110,7 +124,7 @@ class Segment:
                 await self.emit(ev.TEXT_MESSAGE_START, messageId=mid, role="assistant")
             else:
                 await self.emit(ev.REASONING_START, messageId=mid)
-                await self.emit(ev.REASONING_MESSAGE_START, messageId=mid, role="assistant")
+                await self.emit(ev.REASONING_MESSAGE_START, messageId=mid, role="reasoning")
             self._open = (kind, mid)
         self._buf += delta
         if time.monotonic() - self._last_flush >= FLUSH_INTERVAL:
@@ -157,7 +171,7 @@ class Segment:
                                 delta=json.dumps(call.get("args") or {}, ensure_ascii=False))
             title, risk = _tool_title(call, meta)
             self._tools_ended.add(call_id)
-            await self.emit(ev.TOOL_CALL_END, toolCallId=call_id, title=title, risk=risk)
+            await self.emit(ev.TOOL_CALL_END, toolCallId=call_id, metadata={"title": title, "risk": risk})
 
     async def on_update(self, update: Dict[str, Any]) -> None:
         for node, value in (update or {}).items():
@@ -178,11 +192,13 @@ class Segment:
                     self.usage["output_tokens"] += int(usage.get("output_tokens") or 0)
                 elif isinstance(message, ToolMessage):
                     content = _tool_text(message.content)
-                    await self.emit(ev.TOOL_CALL_RESULT, toolCallId=message.tool_call_id, messageId=message.id or "",
-                                    role="tool", content=content, error=message.status == "error" or None)
+                    await self.emit(ev.TOOL_CALL_RESULT, toolCallId=message.tool_call_id,
+                                    messageId=message.id or f"{message.tool_call_id}:result", role="tool", content=content,
+                                    metadata={"error": message.status == "error" or None})
             if "todos" in value and value["todos"] is not None:
                 await self.close_open()
-                await self.emit(ev.STATE_SNAPSHOT, snapshot={"todos": value["todos"]})
+                await self.emit(ev.ACTIVITY_SNAPSHOT, messageId=f"plan:{self.run_id}", activityType=ev.ACTIVITY_PLAN,
+                                content={"todos": value["todos"]})
 
     async def on_custom(self, chunk: Any) -> None:
         if not isinstance(chunk, dict):
@@ -191,7 +207,9 @@ class Segment:
             self.actions.append({**chunk["dootask_action"], "at": int(time.time())})
         if chunk.get("dootask_card"):
             await self.close_open()
-            await self.emit(ev.CUSTOM, name=ev.CUSTOM_CARD, value=chunk["dootask_card"])
+            card = chunk["dootask_card"]
+            await self.emit(ev.ACTIVITY_SNAPSHOT, messageId=card["id"], activityType=ev.ACTIVITY_CARD,
+                            content={k: v for k, v in card.items() if k != "id"})
 
 
 def _tool_text(content: Any) -> str:
@@ -235,16 +253,17 @@ async def execute(app, run_id: str, resume: Optional[Dict[str, Any]] = None) -> 
         payload = run["payload"]
         userid = (payload.get("user") or {}).get("userid", 0)
         await rs.user_acquire(userid, run_id)
-        seg = Segment(client, run)
-        first = resume is None and run["status"] == st.QUEUED
-        await rs.update(run_id, status=st.RUNNING)
-        if first:
+        if resume is None and run["status"] == st.QUEUED:
+            await rs.update(run_id, status=st.RUNNING)
+            seg = Segment(client, run)
             await seg.emit(ev.RUN_STARTED, threadId=payload["thread_id"], runId=run_id)
         else:
-            for item in run.get("pending_confirms") or []:
-                decision = (resume or {}).get(item["interrupt_id"]) or {}
-                await seg.emit(ev.CUSTOM, name=ev.CUSTOM_CONFIRM_RESOLVED,
-                               value={"id": item["id"], "status": decision.get("status", "rejected"), "by": decision.get("by")})
+            # 确认后恢复：AG-UI 里是同一 thread 上的新一段，input.resume 带上各确认项的结果
+            seg_id, parent = await next_segment(rs, run, status=st.RUNNING)
+            seg = Segment(client, run)
+            items = [ev.resume_of(p["id"], (resume or {}).get(p["interrupt_id"]) or {}) for p in run.get("pending_confirms") or []]
+            await seg.emit(ev.RUN_STARTED, threadId=payload["thread_id"], runId=seg_id, parentRunId=parent,
+                           input={"threadId": payload["thread_id"], "runId": seg_id, "resume": items})
 
         status, error = await _stream(app, rs, seg, payload, resume)
         await _finish(app, rs, seg, status, error)
@@ -332,21 +351,18 @@ async def _finish(app, rs: st.RunStore, seg: Segment, status: str, error: Option
         expires_at = int(time.time()) + st.CONFIRM_TIMEOUT
         pending = []
         for item in seg.interrupts:
-            value = {k: v for k, v in item.items() if k != "interrupt_id"}
-            value["expires_at"] = expires_at
             pending.append({**item, "expires_at": expires_at})
-            await seg.emit(ev.CUSTOM, name=ev.CUSTOM_CONFIRM_REQUEST, value=value)
         fields.update(pending_confirms=pending, decisions={})
         await rs.mark_waiting(run_id, expires_at)
-        await seg.emit(ev.RUN_FINISHED, threadId=seg.run["payload"]["thread_id"], runId=run_id,
-                       outcome="interrupt", interrupts=[{"id": p["id"], "summary": p.get("summary")} for p in pending])
+        await seg.emit(ev.RUN_FINISHED, threadId=seg.run["payload"]["thread_id"], runId=segment_run_id(seg.run),
+                       outcome={"type": "interrupt", "interrupts": [ev.interrupt_of(p) for p in pending]})
     elif status == st.ERROR:
         await seg.emit(ev.RUN_ERROR, message=error or "运行失败", code="run_error")
+    elif status == st.CANCELLED:
+        await seg.emit(ev.RUN_ERROR, message="已停止", code=ev.ERROR_CANCELLED)
     else:
-        if status == st.CANCELLED:
-            await seg.emit(ev.CUSTOM, name=ev.CUSTOM_RUN_STATUS, value={"status": "cancelled"})
-        await seg.emit(ev.RUN_FINISHED, threadId=seg.run["payload"]["thread_id"], runId=run_id,
-                       outcome="cancelled" if status == st.CANCELLED else "success")
+        await seg.emit(ev.RUN_FINISHED, threadId=seg.run["payload"]["thread_id"], runId=segment_run_id(seg.run),
+                       outcome={"type": "success"})
     if error:
         fields["error"] = error
     fields["parts"] = seg.parts.parts

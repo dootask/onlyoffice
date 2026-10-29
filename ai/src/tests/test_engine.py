@@ -155,6 +155,17 @@ async def test_confirm_approve_flow(env):
     kinds = [e["type"] for e in events]
     assert kinds[0] == "RUN_STARTED" and kinds[-1] == "RUN_FINISHED"
     assert kinds.count("RUN_FINISHED") == 2  # interrupt + success
+    # AG-UI：中断用 outcome.interrupts，恢复是同一 thread 上带 resume 的新一段
+    finished = [e for e in events if e["type"] == "RUN_FINISHED"]
+    interrupt = finished[0]["outcome"]
+    assert interrupt["type"] == "interrupt" and interrupt["interrupts"][0]["id"] == "call_del"
+    assert interrupt["interrupts"][0]["toolCallId"] == "call_del" and interrupt["interrupts"][0]["expiresAt"].endswith("Z")
+    assert finished[1]["outcome"] == {"type": "success"} and finished[1]["runId"] == f"{run['id']}.1"
+    started = [e for e in events if e["type"] == "RUN_STARTED"]
+    assert started[1]["parentRunId"] == run["id"]
+    assert started[1]["input"]["resume"][0]["interruptId"] == "call_del"
+    assert started[1]["input"]["resume"][0]["payload"] == {"approved": True}
+    assert not any(e["type"] == "CUSTOM" for e in events)
 
 
 @pytest.mark.asyncio
@@ -195,6 +206,7 @@ async def test_follow_up_uses_checkpoint(env):
 @pytest.mark.asyncio
 async def test_cancel_while_waiting(env):
     from engine.api import cancel_run, create_run
+    from engine.events import EventLog
 
     env.holder["model"] = ScriptedModel(script=[delete_call()])
     run = await create_run(env.app, payload())
@@ -202,6 +214,9 @@ async def test_cancel_while_waiting(env):
     assert await cancel_run(env.app, run["id"]) is True
     done = await wait_status(env.app, run["id"], {"cancelled"})
     assert next(p for p in done["parts"] if p["type"] == "confirm")["status"] == "rejected"
+    events = await EventLog(env.app.state.redis_manager.client, run["id"]).all()
+    assert events[-1]["type"] == "RUN_ERROR" and events[-1]["code"] == "cancelled"
+    assert events[-2]["input"]["resume"] == [{"interruptId": "call_del", "status": "cancelled"}]
 
 
 @pytest.mark.asyncio
@@ -271,7 +286,8 @@ async def test_show_card_emits_card_part():
     value = build_card({"card": "task_list", "title": "我的任务", "tasks": [{"id": 5, "name": "写周报"}, {"id": 0, "name": "x"}]}, "c1")
     assert value["data"]["tasks"] == [{"id": 5, "name": "写周报"}]
     builder = PartsBuilder()
-    builder.apply({"type": "CUSTOM", "name": "dootask.card", "value": value})
+    content = {k: v for k, v in value.items() if k != "id"}
+    builder.apply({"type": "ACTIVITY_SNAPSHOT", "messageId": value["id"], "activityType": "dootask.card", "content": content})
     assert builder.parts[0]["type"] == "card" and builder.parts[0]["card"] == "task_list"
     assert "- 写周报 (#5)" in render_markdown(builder.parts)
 

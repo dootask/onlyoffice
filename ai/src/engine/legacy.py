@@ -76,7 +76,7 @@ async def legacy_sse(client, run_id: str, sse_id: str):
             if event.get("type") in ev.TERMINAL_EVENTS:
                 terminal = event
         text = render_markdown(builder.parts)
-        if terminal is not None and terminal.get("type") == ev.RUN_ERROR:
+        if terminal is not None and terminal.get("type") == ev.RUN_ERROR and terminal.get("code") != ev.ERROR_CANCELLED:
             text = (text + "\n\n" if text else "") + (terminal.get("message") or "运行失败")
         if text != sent:
             if sent and text.startswith(sent):
