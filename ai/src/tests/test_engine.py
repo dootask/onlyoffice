@@ -252,11 +252,13 @@ def test_render_markdown_fallback():
     md = render_markdown([
         {"type": "reasoning", "text": "想想"},
         {"type": "tool", "title": "删除任务", "name": "doo"},
+        {"type": "tool", "title": "展示结果卡片", "name": "show_card"},
         {"type": "confirm", "status": "pending", "summary": "删除任务 #5"},
         {"type": "text", "text": "好了"},
     ])
     assert "::: reasoning\n想想\n:::" in md
     assert "<tool-use>Tool: 删除任务</tool-use>" in md
+    assert "展示结果卡片" not in md
     assert "需要确认：删除任务 #5，请在新版客户端中操作" in md
     assert md.endswith("好了")
 
@@ -284,7 +286,7 @@ async def test_show_card_emits_card_part():
     out = await ShowCardTool().ainvoke({"name": "show_card", "args": {"card": "task_list", "tasks": []}, "id": "c9", "type": "tool_call"})
     assert "卡片参数错误" in out.content
     out = await ShowCardTool().ainvoke({"name": "show_card", "args": {"card": "task_list", "tasks": [{"id": 7, "name": "a"}]}, "id": "c10", "type": "tool_call"})
-    assert out.content == "卡片已展示给用户。"
+    assert out.content.startswith("卡片已展示给用户。")
 
 
 def test_describe_longest_prefix():

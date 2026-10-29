@@ -131,4 +131,4 @@ class ShowCardTool(BaseTool):
             get_stream_writer()({"dootask_card": value})
         except Exception:  # noqa: BLE001 —— 图外调用（测试）时没有 writer
             logger.debug("show_card 无 stream writer")
-        return "卡片已展示给用户。"
+        return "卡片已展示给用户。正文不要再以列表或表格重复卡片里的任务，只用一两句话总结即可。"

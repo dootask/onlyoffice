@@ -182,6 +182,10 @@ _CONFIRM_STATUS_TEXT = {
 }
 
 
+# 结果已由其他 part 呈现的工具（如卡片），不再输出工具行
+_HIDDEN_TOOLS = {"show_card"}
+
+
 def render_markdown(parts: List[Dict[str, Any]]) -> str:
     """parts → Markdown（旧客户端 /stream、聊天消息纯文本、搜索、通知、转发用）。
 
@@ -196,6 +200,8 @@ def render_markdown(parts: List[Dict[str, Any]]) -> str:
             if part.get("text"):
                 out.append(f"::: reasoning\n{part['text']}\n:::\n\n")
         elif ptype == "tool":
+            if part.get("name") in _HIDDEN_TOOLS:
+                continue
             out.append(f"\n> <tool-use>Tool: {part.get('title') or part.get('name')}</tool-use>\n\n")
         elif ptype == "step":
             lines = []
