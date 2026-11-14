@@ -1,0 +1,21 @@
+/* 深色：画布外的编辑浮层（节点文字输入框、快捷菜单）跟随主程序深色主题 */
+html[data-theme="dark"] {
+    color-scheme: dark;
+    background-color: #1C1C1E;
+}
+
+html[data-theme="dark"] .km-editor > .receiver {
+    color: #F2F2F2;
+    background: #2C2C2E;
+    box-shadow: 0 0 20px rgba(0, 0, 0, .6);
+}
+
+html[data-theme="dark"] .hotbox .state .button:not(.enabled) {
+    color: #AEAEB2;
+    background: #2C2C2E;
+}
+
+html[data-theme="dark"] .hotbox .state .button.enabled:not(:hover):not(.selected):not(.pressed):not(:active) {
+    color: #F2F2F2;
+    background: #3A3A3C;
+}

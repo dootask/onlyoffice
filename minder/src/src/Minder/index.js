@@ -1,6 +1,8 @@
 import './static/kity'
 import './static/kityminder.core.min'
 import "hotboxkit/less/hotbox.less"
+import './dark.css'
+import {setDarkTheme} from './darkTheme'
 import Editor from './minder'
 
 const MindEditor = {
@@ -17,4 +19,5 @@ const install = function (Vue, opts = {}) {
 if (typeof window !== 'undefined' && window.Vue) {
     install(window.Vue);
 }
+export {setDarkTheme};
 export default Object.assign(MindEditor, {install});   // eslint-disable-line no-undef

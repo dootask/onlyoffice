@@ -16,7 +16,7 @@
 
 <script>
 import Vue from 'vue'
-import Minder from './Minder'
+import Minder, {setDarkTheme} from './Minder'
 
 Vue.use(Minder)
 
@@ -112,6 +112,10 @@ export default {
 
                 case "postContent":
                     this.onChange()
+                    break;
+
+                case "setTheme":
+                    setDarkTheme(data.theme === 'dark', this.$refs.mind?.minder)
                     break;
             }
         },
