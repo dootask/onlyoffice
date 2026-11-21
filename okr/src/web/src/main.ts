@@ -19,13 +19,15 @@ app.use(directives)
 // 加载
 const globalStore = GlobalStore()
 globalStore.init().then(async () => {
-    // 拉取主程序数据并缓存 systemInfo（挂载前完成，保证首屏 apiUrl 等可用）
-    const data = await initDooTask()
+    // 主题、语言、当前用户跟随 DooTask（挂载前取到，避免首屏闪烁）
+    const data = await initDooTask({
+        onTheme: (theme) => globalStore.setThemeName(theme),
+        onLanguage: (language) => globalStore.setLanguage(language),
+    }).catch(() => null)
     if (data) {
-        if (data.baseUrl) globalStore.setBaseUrl(data.baseUrl)
-        if (data.themeName) globalStore.setThemeName(data.themeName === "auto" ? "light" : data.themeName)
-        if (data.languageName) globalStore.setLanguage(data.languageName)
-        if (data.userInfo) UserStore().setUserInfo(data.userInfo)
+        globalStore.setThemeName(data.theme)
+        globalStore.setLanguage(data.language)
+        UserStore().setUserInfo(data.userInfo)
     }
 
     // 翻译

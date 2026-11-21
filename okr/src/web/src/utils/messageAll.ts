@@ -1,17 +1,13 @@
 import { createDiscreteApi } from "naive-ui"
-import { getMessageZIndex } from "./dootask"
 
 const MessageType = ref('')
 
-// 懒创建 discrete message：首次使用时（此时启动已播种 z-index 基数）给容器一个高
-// 于普通弹窗的固定层级，确保消息提示始终在最上层、且高于主程序。
+// 懒创建 discrete message
 let messageApi: ReturnType<typeof createDiscreteApi>["message"] | null = null
 
 function getMessage() {
     if (!messageApi) {
-        const { message } = createDiscreteApi(["message"], {
-            messageProviderProps: { containerStyle: { zIndex: String(getMessageZIndex()) } },
-        })
+        const { message } = createDiscreteApi(["message"])
         messageApi = message
     }
     return messageApi

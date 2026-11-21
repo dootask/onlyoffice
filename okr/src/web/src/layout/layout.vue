@@ -1,5 +1,5 @@
 <template>
-    <n-layout class="root-layout" v-show="show">
+    <n-layout class="root-layout">
         <router-view />
 
         <!-- 新增复盘 -->
@@ -16,13 +16,11 @@
 import { onMounted } from "vue"
 import { GlobalStore } from "@/store"
 import AddMultipleDrawer from "@/views/components/AddMultipleDrawer.vue"
-import { getMicroProps } from "@/utils/dootask"
-import { initAppData } from "@/microapp"
+import { interceptClose } from "@/utils/dootask"
+import utils from "@/utils/utils"
 
-const microProps = getMicroProps()
-const show = ref(!(microProps?.type === "details" || microProps?.open_type === "details"))
 const globalStore = GlobalStore()
-const cleanupAppData = ref(null)
+let stopIntercept: (() => void) | null = null
 const { addMultipleShow, multipleId, addMultipleData } = globalStore.multipleSetup()
 
 // 关闭复盘
@@ -34,12 +32,13 @@ const handleCloseMultiple = () => {
     })
 }
 
+// 关闭窗口前先关掉打开的弹窗、抽屉
 onMounted(() => {
-    cleanupAppData.value = initAppData()
+    stopIntercept = interceptClose(() => utils.beforeClose())
 })
 
 onUnmounted(() => {
-    if (cleanupAppData.value) cleanupAppData.value()
+    stopIntercept?.()
 })
 </script>
 <style lang="less" scoped>

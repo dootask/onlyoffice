@@ -13,8 +13,7 @@
         "translate": "node node_modules/hi-translate/server.js"
     },
     "dependencies": {
-        "@dootask/tools": "^1.3.4",
-        "@micro-zoe/micro-app": "^1.0.0-rc.24",
+        "@dootask/tools": "^2.0.0",
         "echarts": "^5.4.3",
         "hi-translate": "^0.0.4",
         "highlight.js": "^11.8.0",

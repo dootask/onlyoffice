@@ -16,13 +16,11 @@
                         class="border-none"
                         clearable
                         :placeholder="$t('请输入目标 (O)')"/>
-                    <i v-if="inMicroApp" class="ivu-icon ivu-icon-ios-search"></i>
-                    <i v-else class="okrfont">&#xe6f8;</i>
+                    <i class="okrfont">&#xe6f8;</i>
                 </n-button>
                 <n-button v-if="!isAnalysisTab" class="add-button" type="tertiary" @click="handleAdd" circle>
                     <n-spin size="small" :show="btnLoading>0">
-                        <i v-if="inMicroApp" class="ivu-icon ivu-icon-md-add"></i>
-                        <i v-else class="okrfont">&#xe6f2;</i>
+                        <i class="okrfont">&#xe6f2;</i>
                     </n-spin>
                 </n-button>
                 <n-button class="more-button" type="tertiary" @click="moreButtonPopoverShow = true" circle>
@@ -36,8 +34,7 @@
                        
                         :show-arrow="true">
                         <template #trigger>
-                            <i v-if="inMicroApp" class="ivu-icon ivu-icon-ios-more font-bold"></i>
-                            <i v-else class="okrfont">&#xe6f2;</i>
+                            <i class="okrfont">&#xe6e9;</i>
                         </template>
                         <div class="flex flex-col">
                             <p @click="[handleArchiveShow(), moreButtonPopoverShow=false]"> {{ $t('已归档') }} OKR</p>
@@ -116,11 +113,9 @@ import { useRouter, useRoute } from 'vue-router'
 import TipsModal from '@/views/components/TipsModal.vue';
 import { getUserInfo } from '@/api/modules/user'
 import { UserStore } from '@/store/user'
-import { useMicroFlag } from "@/utils/dootask"
 
 const isAdmin = UserStore().auth().isAdmin
 const isDepartmentOwner = UserStore().auth().isDepartmentOwner
-const inMicroApp = useMicroFlag()
 
 const router = useRouter()
 const pageTitle = ref("管理")

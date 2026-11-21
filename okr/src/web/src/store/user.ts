@@ -64,8 +64,5 @@ export const UserStore = defineStore({
                 updated_at: "",
             };
         },
-        setToken(token: any = '') {
-            this.info.token = token;
-        }
     }
 });

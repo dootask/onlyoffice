@@ -23,8 +23,7 @@
                 </div>
                 <n-button class="search-button" :loading="tableLoadIng > 0" type="primary" size="small" @click="getList('search')">
                     <template #icon>
-                        <i v-if="inMicroApp" class="ivu-icon ivu-icon-ios-search"></i>
-                        <i v-else class="okrfont">&#xe6f8;</i>
+                        <i class="okrfont">&#xe6f8;</i>
                     </template>
                     {{ $t('搜索') }}
                 </n-button>
@@ -32,8 +31,7 @@
             <div class="delete-box-search-btn-row">
                 <n-button class="search-button" :loading="tableLoadIng > 0" type="primary" size="small" @click="getList('search')">
                     <template #icon>
-                        <i v-if="inMicroApp" class="ivu-icon ivu-icon-ios-search"></i>
-                    <i v-else class="okrfont">&#xe6f8;</i>
+                    <i class="okrfont">&#xe6f8;</i>
                     </template>
                     {{ $t('搜索') }}
                 </n-button>
@@ -143,8 +141,6 @@ import OkrDetailsModal from '@/views/components/OkrDetailsModal.vue';
 import  WarningPopup from './WarningPopup.vue';
 import { ResultDialog } from "@/api"
 import { getUserInfo } from '@/api/modules/user';
-import { useMicroFlag } from "@/utils/dootask"
-const inMicroApp = useMicroFlag()
 
 const emit = defineEmits(['close'])
 

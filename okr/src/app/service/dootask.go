@@ -29,8 +29,8 @@ func newDootaskService() *dootaskService {
 
 // 获取用户的信息
 func (s dootaskService) GetUserInfo(token string) (*interfaces.UserInfoResp, error) {
-	url := fmt.Sprintf("%s%s?token=%s", config.DooTaskUrl, "/api/users/info", token)
-	result, err := s.client.Get(url)
+	url := fmt.Sprintf("%s%s", config.DooTaskUrl, "/api/users/info")
+	result, err := s.client.GetBearer(url, token)
 	if err != nil {
 		return nil, err
 	}
@@ -42,6 +42,8 @@ func (s dootaskService) GetUserInfo(token string) (*interfaces.UserInfoResp, err
 	if err := common.MapToStruct(info, userInfo); err != nil {
 		return nil, err
 	}
+	// 后续代用户调用主程序都用这个应用令牌
+	userInfo.Token = token
 	// okr普通人员是否拥有管理员有权限
 	userInfo.OkrAdminOwner = OkrService.GetSettingSuperiorUserId() == userInfo.Userid
 	return userInfo, nil
@@ -50,8 +52,8 @@ func (s dootaskService) GetUserInfo(token string) (*interfaces.UserInfoResp, err
 // 获取指定会员基础信息
 func (s dootaskService) GetUserBasic(token string, userid []int) ([]*interfaces.UserBasicResp, error) {
 	domain := common.GetRequestOrigin()
-	url := fmt.Sprintf("%s%s?userid=%v&token=%s", config.DooTaskUrl, "/api/users/basic", common.StructToJson(userid), token)
-	result, err := s.client.Get(url)
+	url := fmt.Sprintf("%s%s?userid=%v", config.DooTaskUrl, "/api/users/basic", url.QueryEscape(common.StructToJson(userid)))
+	result, err := s.client.GetBearer(url, token)
 	if err != nil {
 		return nil, err
 	}
@@ -90,8 +92,8 @@ func (s dootaskService) GetUserList(user *interfaces.UserInfoResp, keyword strin
 		}
 		departments = common.ArrayImplode(allDepartments)
 	}
-	url := fmt.Sprintf("%s%s?keys[departments]=%s&keys[key]=%s&page=%d&pagesize=%d&token=%s", config.DooTaskUrl, "/api/users/search", departments, url.QueryEscape(keyword), page, pageSize, user.Token)
-	result, err := s.client.Get(url)
+	url := fmt.Sprintf("%s%s?keys[departments]=%s&keys[key]=%s&page=%d&pagesize=%d", config.DooTaskUrl, "/api/users/search", departments, url.QueryEscape(keyword), page, pageSize)
+	result, err := s.client.GetBearer(url, user.Token)
 	if err != nil {
 		return nil, err
 	}
@@ -115,8 +117,8 @@ func (s dootaskService) GetUserList(user *interfaces.UserInfoResp, keyword strin
 
 // 获取项目列表
 func (s dootaskService) GetProjectList(token string, page, pageSize int) (*interfaces.Pagination, error) {
-	url := fmt.Sprintf("%s%s?page=%d&pagesize=%d&token=%s", config.DooTaskUrl, "/api/project/lists", page, pageSize, token)
-	result, err := s.client.Get(url)
+	url := fmt.Sprintf("%s%s?page=%d&pagesize=%d", config.DooTaskUrl, "/api/project/lists", page, pageSize)
+	result, err := s.client.GetBearer(url, token)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +151,7 @@ func (s dootaskService) DialogOkrAdd(okr *model.Okr, token string) (int, error) 
 
 	//
 	params["userids"] = userids
-	result, err := s.client.PostToken(url, params, token)
+	result, err := s.client.PostBearer(url, params, token)
 	if err != nil {
 		return 0, err
 	}
@@ -168,8 +170,8 @@ func (s dootaskService) DialogOkrAdd(okr *model.Okr, token string) (int, error) 
 
 // 新增组员
 func (s dootaskService) DialogGroupAdduser(token string, dialogId int, userids []int) error {
-	url := fmt.Sprintf("%s%s?token=%s&dialog_id=%d&userids=%v", config.DooTaskUrl, "/api/dialog/group/adduser", token, dialogId, common.StructToJson(userids))
-	result, err := s.client.Get(url)
+	url := fmt.Sprintf("%s%s?dialog_id=%d&userids=%v", config.DooTaskUrl, "/api/dialog/group/adduser", dialogId, url.QueryEscape(common.StructToJson(userids)))
+	result, err := s.client.GetBearer(url, token)
 	if err != nil {
 		return err
 	}
@@ -182,8 +184,8 @@ func (s dootaskService) DialogGroupAdduser(token string, dialogId int, userids [
 
 // 删除组员
 func (s dootaskService) DialogGroupDeluser(token string, dialogId int, userids []int) error {
-	url := fmt.Sprintf("%s%s?token=%s&dialog_id=%d&userids=%v", config.DooTaskUrl, "/api/dialog/group/deluser", token, dialogId, common.StructToJson(userids))
-	result, err := s.client.Get(url)
+	url := fmt.Sprintf("%s%s?dialog_id=%d&userids=%v", config.DooTaskUrl, "/api/dialog/group/deluser", dialogId, url.QueryEscape(common.StructToJson(userids)))
+	result, err := s.client.GetBearer(url, token)
 	if err != nil {
 		return err
 	}
@@ -196,8 +198,8 @@ func (s dootaskService) DialogGroupDeluser(token string, dialogId int, userids [
 
 // 转让群主
 func (s dootaskService) DialogGroupTransfer(token string, dialogId int, userid int) error {
-	url := fmt.Sprintf("%s%s?token=%s&dialog_id=%d&userid=%d&check_owner=no&key=%s", config.DooTaskUrl, "/api/dialog/group/transfer", token, dialogId, userid, os.Getenv("KEY"))
-	result, err := s.client.Get(url)
+	url := fmt.Sprintf("%s%s?dialog_id=%d&userid=%d&check_owner=no&key=%s", config.DooTaskUrl, "/api/dialog/group/transfer", dialogId, userid, os.Getenv("KEY"))
+	result, err := s.client.GetBearer(url, token)
 	if err != nil {
 		return err
 	}
@@ -263,7 +265,7 @@ func (s dootaskService) DialogOkrPush(okr *model.Okr, token string, mold int, us
 			"userid": userid,
 			"key":    os.Getenv("KEY"),
 		}
-		_, err := s.client.PostToken(url, params, token)
+		_, err := s.client.PostBearer(url, params, token)
 		if err != nil {
 			return err
 		}

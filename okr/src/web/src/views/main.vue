@@ -25,7 +25,6 @@ import { watch } from "vue"
 import OkrDetailsModal from "@/views/components/OkrDetailsModal.vue"
 import AddOkrsDrawer from "@/views/components/AddOkrsDrawer.vue"
 import { GlobalStore } from "@/store"
-import { closeApp } from "@dootask/tools"
 
 const detailsShow = ref(false)
 const globalStore = GlobalStore()
@@ -41,9 +40,6 @@ watch(
     () => globalStore.okrDetailId,
     (id) => {
         detailsShow.value = !!id
-        if (!detailsShow.value) {
-            setTimeout(() => closeApp(), 301)
-        }
     },
 )
 

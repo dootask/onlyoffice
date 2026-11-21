@@ -1,7 +1,7 @@
 import axios, {AxiosInstance, AxiosRequestConfig} from 'axios'
 import utils from "../utils/utils";
 import {GlobalStore} from "../store";
-import {UserStore} from "../store/user";
+import {appToken} from "../utils/dootask";
 import {ResultData} from "./interface/base";
 import {CODE} from "./constant";
 import { I18nGlobal } from "@/lang"
@@ -26,12 +26,15 @@ class RequestHttp {
         /**
          * 请求拦截器
          * 客户端发送请求 -> [请求拦截器] -> 服务器
-         * token校验(JWT) : 接受服务器返回的token,存储到vuex/pinia/本地储存当中
+         * 身份：带上 DooTask 签发的应用令牌（Authorization: Bearer）
          */
         this.service.interceptors.request.use(
-            function (config) {
+            async function (config) {
                 config.baseURL = GlobalStore().baseUrl + '/apps/okr/api/v1'
-                config.headers.Token = UserStore().info?.token
+                const token = await appToken()
+                if (token) {
+                    config.headers.Authorization = `Bearer ${token}`
+                }
                 config.headers.Language = I18nGlobal.locale.value
                 return config
             },

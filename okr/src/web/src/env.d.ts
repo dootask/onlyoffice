@@ -13,5 +13,4 @@ declare interface Window {
     $t: any
     width: any
     height: any
-    microApp: any,
 }

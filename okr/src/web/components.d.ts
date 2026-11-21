@@ -10,7 +10,6 @@ export {}
 declare module '@vue/runtime-core' {
   export interface GlobalComponents {
     EditText: typeof import('./src/components/EditText.vue')['default']
-    ImgUpLoad: typeof import('./src/components/ImgUpLoad.vue')['default']
     Loading: typeof import('./src/components/Loading.vue')['default']
     Login: typeof import('./src/components/Login.vue')['default']
     NAvatar: typeof import('naive-ui')['NAvatar']

@@ -24,7 +24,6 @@
                             <p v-if="detailData.completed == '0'" @click="handleCancel">{{ detailData.canceled == '0' ? $t('取消目标') : $t('重启目标') }}</p>
                             <p @click="handleFollowOkr"> {{ $t('关注目标') }}</p>
                             <p @click="handleWarningShow(2)"> {{ detailData.status == '1' ? $t('还原归档') : $t('归档') }}</p>
-                            <p v-if="isElectron && !single" @click="openNewWin"> {{ $t('新窗口打开') }}</p>
                             <p @click="handleWarningShow(1)"> {{ $t('删除') }}</p>
                         </div>
                     </n-popover>
@@ -49,7 +48,6 @@
                             <p v-if="detailData.completed == '0'" @click="handleCancel">{{ detailData.canceled == '0' ? $t('取消目标') : $t('重启目标') }}</p>
                             <p @click="handleFollowOkr"> {{ detailData.is_follow ? $t('取消关注') : $t('关注目标') }}</p>
                             <p @click="handleWarningShow(2)"> {{ detailData.status == '1' ? $t('还原归档') : $t('归档') }}</p>
-                            <p v-if="isElectron && !single" @click="openNewWin"> {{ $t('新窗口打开') }}</p>
                             <p @click="handleWarningShow(1)"> {{ $t('删除') }}</p>
                         </div>
                     </n-popover>
@@ -130,7 +128,7 @@
                             <div class="flex items-center justify-between mt-4">
                                 <div class="flex items-center mr-24">
                                     <div class="flex items-start gap-2 max-w-[104px] h-[26px] overflow-hidden">
-                                        <div v-if="inMicroApp && detailData.completed == '0' && detailData.canceled == '0' || item.participant != ''" class="relative">
+                                        <div v-if="inDooTask && detailData.completed == '0' && detailData.canceled == '0' || item.participant != ''" class="relative">
                                             <UserSelectField
                                                 class="relative z-[1]"
                                                 :value="participantIds(item)"
@@ -139,7 +137,6 @@
                                                 :disabled="participantDisabled(item)"
                                                 @change="(ids) => onParticipantChange(item, index, ids)" />
                                         </div>
-                                        <n-avatar v-if="!inMicroApp" round :size="20" src="https://07akioni.oss-cn-beijing.aliyuncs.com/07akioni.jpeg" />
                                     </div>
                                     <div v-if="item.participant.split(',').length > 4" class="w-[20px] h-[20px] rounded-full bg-primary-color flex items-center justify-center text-white text-12 ">
                                         <span class="scale-[0.8333] origin-center whitespace-nowrap">+{{item.participant.split(',').length - 4 }}</span>
@@ -250,7 +247,7 @@
                                     <div class="flex items-center justify-between">
                                         <div class="flex items-center">
                                             <div class="flex items-start gap-2 max-w-[104px] h-[26px] overflow-hidden">
-                                                <div v-if="inMicroApp && detailData.completed == '0' && detailData.canceled == '0'" class="relative">
+                                                <div v-if="inDooTask && detailData.completed == '0' && detailData.canceled == '0'" class="relative">
                                                     <UserSelectField
                                                         class="relative z-[1]"
                                                         :value="participantIds(item)"
@@ -259,7 +256,6 @@
                                                         :disabled="participantDisabled(item)"
                                                         @change="(ids) => onParticipantChange(item, index, ids)" />
                                                 </div>
-                                                <n-avatar v-if="!inMicroApp" round :size="20" src="https://07akioni.oss-cn-beijing.aliyuncs.com/07akioni.jpeg" />
                                             </div>
                                             <div v-if="item.participant.split(',').length > 4" class="w-[20px] h-[20px] rounded-full bg-primary-color flex items-center justify-center text-white text-12 " :class="item.participant.split(',').length == 4 ? 'ml-6' : ''">
                                                 <span class="scale-[0.8333] origin-center whitespace-nowrap">+{{item.participant.split(',').length - 4 }}</span>
@@ -307,7 +303,7 @@
                         </AlignTarget>
                     </div>
                     <div class="text-center flex-1 flex flex-col items-center justify-center gap-6 mt-16 md:mt-0" v-show="navActive == 0">
-                        <span v-if="!inMicroApp" class="text-text-tips text-14">{{ $t('子应用无法加载') }}</span>
+                        <span v-if="!inDooTask" class="text-text-tips text-14">{{ $t('子应用无法加载') }}</span>
                         <template v-else>
                             <span class="text-text-tips text-14">{{ $t('讨论在主程序会话中进行') }}</span>
                             <n-button type="primary" ghost :disabled="!detailData.dialog_id" @click="openComment">
@@ -423,13 +419,12 @@ import { GlobalStore } from '@/store';
 import { UserStore } from '@/store/user'
 import webTs from '@/utils/web';
 import fenSvg from '@/assets/images/icon/fen.svg';
-import { getBaseUrl, popoutWindow, openDialog, isElectron as getIsElectron } from "@dootask/tools"
-import { useMicroFlag } from "@/utils/dootask"
+import { openDialog } from "@dootask/tools"
+import { useHostedFlag } from "@/utils/dootask"
 import UserSelectField from "./UserSelectField.vue"
 
-// micro-app 下才能使用主程序选人、打开会话能力
-const inMicroApp = useMicroFlag()
-const isElectron = ref(0)
+// 在 DooTask 里才能使用它的选人、打开会话能力
+const inDooTask = useHostedFlag()
 
 const userInfo = UserStore().info
 const globalStore = GlobalStore()
@@ -1047,7 +1042,7 @@ const openDetail = (id, userid) => {
     })
 }
 
-// 打开讨论会话（1.x 起无法内嵌聊天，改为在主程序中打开对应会话）
+// 打开讨论会话（在 DooTask 里打开对应会话）
 const openComment = () => {
     if (!detailData.value.dialog_id) {
         return
@@ -1185,22 +1180,6 @@ const colorStatus = (color) => {
     return result
 }
 
-// 新窗口打开
-const openNewWin = async () => {
-    const base = await getBaseUrl().catch(() => "")
-    popoutWindow({
-        url: `${base}apps/okr/okrDetails?id=${props.id}`,
-        title: $t('OKR明细'),
-        titleFixed: true,
-        width: Math.min(window.screen.availWidth, 1024),
-        height: Math.min(window.screen.availHeight, 768),
-        minWidth: 600,
-        minHeight: 450,
-    });
-    showPopover.value = false
-}
-
-
 // 卸载
 window.addEventListener('apps-unmount', function () {
     closeDrawer()
@@ -1240,11 +1219,6 @@ watch(() => props.id, (newValue) => {
 
 
 onMounted(async () => {
-    try {
-        isElectron.value = (await getIsElectron()) ? 1 : 0
-    } catch {
-        isElectron.value = 0
-    }
     nextTick(() => {
         if (window.innerWidth < 768 && !globalStore.doubleSkip) {
             navActive.value = 3

@@ -11,16 +11,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Token 获取Token（Header、Query、Cookie）
+// Token 获取应用令牌：只认 Authorization: Bearer <令牌>（前端由 @dootask/tools 的 getAppToken() 取得）
 func Token(c *gin.Context) string {
-	token := c.GetHeader("token")
-	if token == "" {
-		token = Input(c, "token")
+	auth := strings.TrimSpace(c.GetHeader("Authorization"))
+	if len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
+		return strings.TrimSpace(auth[7:])
 	}
-	if token == "" {
-		token = Cookie(c, "token")
-	}
-	return token
+	return ""
 }
 
 // Input 获取参数（优先POST、取Query）

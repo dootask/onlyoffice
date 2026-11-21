@@ -24,11 +24,11 @@
 </template>
 
 <script setup lang="ts">
-import { selectUsers, fetchUserBasic } from "@dootask/tools"
+import { selectUsers, fetchUsers } from "@dootask/tools"
 
 /**
  * 选人字段：替代原本借主程序实例渲染的 UserSelect。
- * 展示已选用户头像（fetchUserBasic 拉取），点击调用 selectUsers() 打开主程序选人弹窗。
+ * 展示已选用户头像（fetchUsers 拉取），点击调用 selectUsers() 打开 DooTask 的选人弹窗。
  */
 const props = defineProps({
     value: {
@@ -85,7 +85,7 @@ const resolve = async () => {
     const need = ids.value.filter((id) => !userCache.has(id))
     if (need.length) {
         try {
-            const list = await fetchUserBasic(need)
+            const list = await fetchUsers(need)
             ;(list || []).forEach((u) => userCache.set(u.userid, u))
         } catch {
             // 拉取失败时用占位信息兜底
@@ -103,19 +103,19 @@ const handleOpen = async () => {
         return
     }
     try {
-        const result = await selectUsers({
-            value: ids.value,
+        const { users } = await selectUsers({
+            selected: ids.value,
             title: props.title || undefined,
-            multipleMax: props.multipleMax || undefined,
-            showDisable: props.showDisable || undefined,
+            max: props.multipleMax || undefined,
+            includeDisabled: props.showDisable,
         })
-        // 空数组视为取消（与官方范式一致），不覆盖原值
-        if (Array.isArray(result) && result.length) {
-            emit("update:value", result)
-            emit("change", result)
+        // 空数组视为取消，不覆盖原值
+        if (users.length) {
+            emit("update:value", users)
+            emit("change", users)
         }
     } catch {
-        // 取消选择或非 micro-app 环境，忽略
+        // 取消选择或不在 DooTask 里，忽略
     }
 }
 </script>

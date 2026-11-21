@@ -7,8 +7,7 @@
             </div>
             <n-button :loading="loadIng" type="primary" size="small" @click="onSearch">
                 <template #icon>
-                    <i v-if="inMicroApp" class="ivu-icon ivu-icon-ios-search"></i>
-                    <i v-else class="okrfont">&#xe6f8;</i>
+                    <i class="okrfont">&#xe6f8;</i>
                 </template>
                 {{ $t('搜索') }}
             </n-button>
@@ -54,10 +53,8 @@ import OkrDetailsModal from '@/views/components/OkrDetailsModal.vue';
 import { getOkrArchive, okrArchiveRestore, okrDelete } from '@/api/modules/okrList'
 import utils from '@/utils/utils';
 import { useMessage } from "@/utils/messageAll"
-import { useMicroFlag } from "@/utils/dootask"
 
 const message = useMessage()
-const inMicroApp = useMicroFlag()
 
 const loadIng = ref(false)
 const objective = ref('')

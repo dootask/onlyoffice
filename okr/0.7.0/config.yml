@@ -1,0 +1,33 @@
+require_version:
+  version: ">= 1.11.0"
+  reason:
+    en: "Requires the new app window and app token support"
+    zh: "需要主程序的新版应用窗口和应用令牌"
+
+# 应用令牌能调用的主程序接口（users/info、users/basic 默认可用）
+permissions:
+  - users/search            # 选人：按部门搜索成员
+  - project/lists           # 关联项目
+  - dialog/okr/add          # 创建 OKR 讨论群
+  - dialog/okr/push         # 推送 OKR 变动通知
+  - dialog/group/adduser    # 讨论群加人
+  - dialog/group/deluser    # 讨论群移人
+  - dialog/group/transfer   # 讨论群转让群主
+
+menu_items:
+  - key: list
+    location: application
+    label:
+      en: OKR Management
+      zh: OKR 管理
+    url: "apps/okr/list?theme={system_theme}&lang={system_lang}"
+    icon: ./logo.svg
+    chrome: immersive
+  # OKR 详情：不进菜单，消息里的 OKR 标签、OKR 讨论群由 DooTask 带 id 打开
+  - key: details
+    label:
+      en: OKR Details
+      zh: OKR 详情
+    url: "apps/okr/okrDetails?theme={system_theme}&lang={system_lang}"
+    icon: ./logo.svg
+    presentation: modal
