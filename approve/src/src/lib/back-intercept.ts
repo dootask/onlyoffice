@@ -7,6 +7,7 @@
  *   - 栈为空 → 放行，DooTask 正常关闭窗口。
  *
  * 注册由 app-shell 统一接到 onBeforeClose；浮层组件用 useBackLayer 接入。
+ * 栈空时页面上还开着 Radix / vaul 弹层（下拉、日期选择、弹窗、抽屉）的，模拟 Esc 关掉最上面那个。
  */
 import { useEffect, useRef } from 'react'
 
@@ -28,8 +29,27 @@ export function pushBackLayer(close: CloseFn): () => void {
  * app-shell 在 onBeforeClose 里取反使用（回调返回 false 才阻止关闭）。
  */
 export function handleBackIntercept(): boolean {
-  if (stack.length === 0) return false
-  stack[stack.length - 1]()
+  if (stack.length > 0) {
+    stack[stack.length - 1]()
+    return true
+  }
+  return closeOpenLayer()
+}
+
+/** 打开着的 Radix 弹层：弹窗、抽屉、下拉选择、菜单、气泡（Popover、日期选择） */
+const OPEN_LAYER = [
+  '[role="dialog"][data-state="open"]',
+  '[role="alertdialog"][data-state="open"]',
+  '[role="listbox"][data-state="open"]',
+  '[role="menu"][data-state="open"]',
+  '[data-radix-popper-content-wrapper]',
+].join(',')
+
+/** 有打开的弹层就发一次 Esc（Radix 的 DismissableLayer 只关最上层），返回是否关了 */
+function closeOpenLayer(): boolean {
+  if (!document.querySelector(OPEN_LAYER)) return false
+  const target = document.activeElement ?? document.body
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
   return true
 }
 
