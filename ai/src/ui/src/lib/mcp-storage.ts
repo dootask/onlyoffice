@@ -1,3 +1,4 @@
+import { pluginFetch } from "@/lib/dootask"
 import {
   type MCPConfig,
   type MCPConfigList,
@@ -21,7 +22,7 @@ const ensureMcpIds = (mcps: Partial<MCPConfig>[] = []) => mcps.map((mcp) => norm
  */
 export const loadMCPConfigs = async (): Promise<MCPConfig[]> => {
   try {
-    const response = await fetch(`/ai/mcp/config`)
+    const response = await pluginFetch(`/ai/mcp/config`)
     if (!response.ok) {
       if (response.status === 404) {
         return []
@@ -45,7 +46,7 @@ export const loadMCPConfigs = async (): Promise<MCPConfig[]> => {
  */
 export const saveMCPConfigs = async (mcps: MCPConfig[]): Promise<void> => {
   try {
-    const response = await fetch(`/ai/mcp/config`, {
+    const response = await pluginFetch(`/ai/mcp/config`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

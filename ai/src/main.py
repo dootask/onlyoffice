@@ -6,7 +6,7 @@ from pathlib import Path
 
 # 第三方库导入
 import httpx
-from fastapi import FastAPI, Request, Header
+from fastapi import Depends, FastAPI, Request, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 
@@ -34,6 +34,7 @@ def _key_equal(token: str, expected: str) -> bool:
     TypeError（请求头按 latin-1 解码可携带任意字节），导致鉴权路径 500 而非 401。"""
     return hmac.compare_digest(token.encode("utf-8"), expected.encode("utf-8"))
 
+from helper.admin_auth import bearer, require_admin
 from helper.lifespan import lifespan_context
 from helper.models import (
     ModelListError,
@@ -105,7 +106,7 @@ async def ui_assets(path: str = 'index.html'):
 
     return FileResponse(UI_DIST_PATH / 'index.html')
 
-@app.get('/models/list')
+@app.get('/models/list', dependencies=[Depends(require_admin)])
 async def models_list(type: str = '', base_url: str = '', key: str = '', agency: str = ''):
     """返回可以用于前端展示的模型列表。"""
     model_type = type.strip()
@@ -130,13 +131,9 @@ async def models_list(type: str = '', base_url: str = '', key: str = '', agency:
 
     return JSONResponse(content={"code": 200, "data": data}, status_code=200)
 
-# ---- DooTask 官方厂商账号代理（前端 → 插件 → AppStore，规避 CORS、隐藏实例 ID）----
-
-def _bearer(authorization: str) -> str:
-    if authorization and authorization.startswith("Bearer "):
-        return authorization[len("Bearer "):].strip()
-    return ""
-
+# ---- 设置页接口：模型列表、官方厂商账号、MCP 配置 ----
+# 都要求管理员应用令牌（Authorization: Bearer，见 helper/admin_auth）。
+# 官方厂商账号代理（前端 → 插件 → AppStore，规避 CORS、隐藏实例 ID）的网关令牌放在 X-Gateway-Token。
 
 async def _gateway_call(method: str, path: str, json_body=None, token: str = ""):
     if not DOOTASK_AI_GATEWAY_URL:
@@ -153,7 +150,7 @@ async def _gateway_call(method: str, path: str, json_body=None, token: str = "")
         return JSONResponse(content={"code": 502, "error": f"网关请求失败：{exc}"}, status_code=502)
 
 
-@app.get('/gateway/config')
+@app.get('/gateway/config', dependencies=[Depends(require_admin)])
 async def gateway_config():
     """暴露网关地址供前端写入 dooai_base_url（= gateway/v1）。"""
     return JSONResponse(content={"code": 200, "data": {
@@ -164,7 +161,7 @@ async def gateway_config():
     }})
 
 
-@app.post('/gateway/provision')
+@app.post('/gateway/provision', dependencies=[Depends(require_admin)])
 async def gateway_provision(request: Request):
     """按安装实例自助开通匿名账号，返回 gateway_token。"""
     try:
@@ -180,7 +177,7 @@ async def gateway_provision(request: Request):
     return await _gateway_call("POST", "/provision", json_body=payload)
 
 
-@app.post('/gateway/login')
+@app.post('/gateway/login', dependencies=[Depends(require_admin)])
 async def gateway_login(request: Request):
     body = await request.json()
     if not isinstance(body, dict):
@@ -190,33 +187,33 @@ async def gateway_login(request: Request):
     return await _gateway_call("POST", "/login", json_body=body)
 
 
-@app.post('/gateway/claim')
-async def gateway_claim(request: Request, authorization: str = Header(default="")):
+@app.post('/gateway/claim', dependencies=[Depends(require_admin)])
+async def gateway_claim(request: Request, gateway_token: str = Header(default="", alias="X-Gateway-Token")):
     body = await request.json()
-    return await _gateway_call("POST", "/claim", json_body=body, token=_bearer(authorization))
+    return await _gateway_call("POST", "/claim", json_body=body, token=gateway_token)
 
 
-@app.post('/gateway/logout')
-async def gateway_logout(authorization: str = Header(default="")):
-    return await _gateway_call("POST", "/logout", token=_bearer(authorization))
+@app.post('/gateway/logout', dependencies=[Depends(require_admin)])
+async def gateway_logout(gateway_token: str = Header(default="", alias="X-Gateway-Token")):
+    return await _gateway_call("POST", "/logout", token=gateway_token)
 
 
-@app.post('/gateway/email/send')
-async def gateway_email_send(request: Request, authorization: str = Header(default="")):
+@app.post('/gateway/email/send', dependencies=[Depends(require_admin)])
+async def gateway_email_send(request: Request, gateway_token: str = Header(default="", alias="X-Gateway-Token")):
     body = await request.json()
-    return await _gateway_call("POST", "/email/send", json_body=body, token=_bearer(authorization))
+    return await _gateway_call("POST", "/email/send", json_body=body, token=gateway_token)
 
 
-@app.get('/gateway/me')
-async def gateway_me(authorization: str = Header(default="")):
-    return await _gateway_call("GET", "/me", token=_bearer(authorization))
+@app.get('/gateway/me', dependencies=[Depends(require_admin)])
+async def gateway_me(gateway_token: str = Header(default="", alias="X-Gateway-Token")):
+    return await _gateway_call("GET", "/me", token=gateway_token)
 
 
-@app.get('/gateway/balance')
-async def gateway_balance(authorization: str = Header(default="")):
-    return await _gateway_call("GET", "/balance", token=_bearer(authorization))
+@app.get('/gateway/balance', dependencies=[Depends(require_admin)])
+async def gateway_balance(gateway_token: str = Header(default="", alias="X-Gateway-Token")):
+    return await _gateway_call("GET", "/balance", token=gateway_token)
 
-@app.get('/mcp/config')
+@app.get('/mcp/config', dependencies=[Depends(require_admin)])
 async def get_mcp_config():
     """获取MCP配置列表"""
     try:
@@ -226,7 +223,7 @@ async def get_mcp_config():
         logger.error(f"Failed to read MCP config: {exc}")
         return JSONResponse(content={"code": 500, "error": "Failed to read MCP config"}, status_code=500)
 
-@app.post('/mcp/config')
+@app.post('/mcp/config', dependencies=[Depends(require_admin)])
 async def save_mcp_config(request: Request):
     """保存MCP配置列表"""
     try:
@@ -256,7 +253,7 @@ async def kb_reindex(request: Request,
     """
     if not APP_KEY:
         return JSONResponse(content={"code": 500, "error": "APP_KEY not configured"}, status_code=500)
-    if not _key_equal(_bearer(authorization) or x_app_key, APP_KEY):
+    if not _key_equal(bearer(authorization) or x_app_key, APP_KEY):
         return JSONResponse(content={"code": 401, "error": "invalid app key"}, status_code=401)
 
     if not getattr(app.state, "kb_loaded", False):
@@ -304,7 +301,7 @@ async def embeddings(request: Request,
     """
     if not APP_KEY:
         return JSONResponse(content={"code": 500, "error": "APP_KEY not configured"}, status_code=500)
-    token = _bearer(authorization) or x_app_key
+    token = bearer(authorization) or x_app_key
     if not (_key_equal(token, APP_KEY)
             or _key_equal(token, _EMBEDDINGS_DERIVED_KEY)):
         return JSONResponse(content={"code": 401, "error": "invalid app key"}, status_code=401)

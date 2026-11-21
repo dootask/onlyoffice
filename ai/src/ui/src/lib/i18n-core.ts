@@ -16,6 +16,10 @@ const TRANSLATIONS: Record<Language, TranslationTree> = {
       description: "浏览可用的 AI 助手，快速开始对话，并为管理员提供统一的配置入口。",
       empty: "暂无助手配置，请稍后再试。",
     },
+    dialog: {
+      confirm: "确认",
+      error: "出错了",
+    },
     errors: {
       botNotFound: "未找到助手信息",
       botUnavailable: "助手暂未开启",
@@ -189,6 +193,10 @@ const TRANSLATIONS: Record<Language, TranslationTree> = {
       title: "AI Assistants",
       description: "Browse the available AI assistants, start chatting quickly, and manage settings in one place.",
       empty: "No assistant configuration yet. Please try again later.",
+    },
+    dialog: {
+      confirm: "Confirm",
+      error: "Something went wrong",
     },
     errors: {
       botNotFound: "Assistant information not found",
@@ -389,21 +397,13 @@ export const translateInternal = (lang: Language, key: string): string => {
   return key
 }
 
-export const detectLanguage = (): Language => {
-  try {
-    const params = new URLSearchParams(window.location.search)
-    const raw = params.get("lang")
-    if (raw) {
-      const normalized = raw.trim().toLowerCase()
-      if (ZH_LANGUAGE_CODES.has(normalized)) {
-        return "zh"
-      }
-    }
-  } catch {
-    // ignore errors during detection and fall back to default
-  }
-  return FALLBACK_LANGUAGE
-}
+/** DooTask 的语言代码（zh、zh-CHT、en、ja……）归到本页支持的 zh / en */
+export const toLanguage = (raw: string | null | undefined): Language =>
+  raw && ZH_LANGUAGE_CODES.has(raw.trim().toLowerCase()) ? "zh" : FALLBACK_LANGUAGE
+
+/** 首屏语言取地址里的 lang（菜单地址带 {system_lang}），之后跟随 DooTask 切换 */
+export const detectLanguage = (): Language =>
+  toLanguage(new URLSearchParams(window.location.search).get("lang"))
 
 export const getLocalizedText = (localized: LocalizedText, lang: Language) =>
   localized[lang] ?? localized[FALLBACK_LANGUAGE]

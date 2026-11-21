@@ -1,10 +1,25 @@
-import { useMemo, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { onLanguageChange } from "@dootask/tools"
 
-import { detectLanguage, translateInternal } from "./i18n-core"
+import { hosted } from "./dootask"
+import { detectLanguage, toLanguage, translateInternal } from "./i18n-core"
 import { I18nContext } from "./i18n-context"
 
 export const I18nProvider = ({ children }: { children: ReactNode }) => {
-  const lang = useMemo(() => detectLanguage(), [])
+  const [lang, setLang] = useState(detectLanguage)
+
+  useEffect(() => {
+    let off: (() => void) | null = null
+    let cancelled = false
+    void hosted().then((ok) => {
+      if (ok && !cancelled) off = onLanguageChange((language) => setLang(toLanguage(language)))
+    })
+    return () => {
+      cancelled = true
+      off?.()
+    }
+  }, [])
+
   const value = useMemo(
     () => ({
       lang,

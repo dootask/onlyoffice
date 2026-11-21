@@ -1,7 +1,7 @@
 import { useMemo, useState, useCallback, useEffect, useRef } from "react"
 
 import { EyeOff, Loader2, Plug, Search } from "lucide-react"
-import { messageError, modalConfirm } from "@dootask/tools"
+import { dialog, toast } from "@dootask/tools"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -277,7 +277,7 @@ export const BotSettingsSheet = ({
       if (!sourceModelId || allModelIds.length === 0) {
         return
       }
-      if (!(await modalConfirm(t("sheet.models.mcpApplyAllConfirm")))) {
+      if (!(await dialog.confirm({ title: t("dialog.confirm"), content: t("sheet.models.mcpApplyAllConfirm") }))) {
         return
       }
       const botModels = modelEditor?.bot.models ?? []
@@ -321,7 +321,7 @@ export const BotSettingsSheet = ({
       // 兜底校验：序列化后超出该字段长度上限则阻止保存（获取列表时允许临时超出，保存时拦）
       const maxLength = modelEditor.field.maxlength
       if (typeof maxLength === "number" && maxLength > 0 && currentValue.length > maxLength) {
-        messageError(t("sheet.models.tooLong"))
+        void toast.error(t("sheet.models.tooLong"))
         return
       }
       // 直接入库：仅提交模型列表 + 默认模型两个字段（其它字段不动）

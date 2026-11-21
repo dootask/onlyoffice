@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Loader2 } from "lucide-react"
 
-import { messageError, messageSuccess, modalError, getBaseUrl } from "@dootask/tools"
+import { dialog, getSystemInfo, toast } from "@dootask/tools"
+
+import { pluginFetch } from "@/lib/dootask"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -58,7 +60,7 @@ interface GatewayResult {
 
 async function gateway(path: string, init?: RequestInit): Promise<GatewayResult> {
   try {
-    const res = await fetch(`/ai/gateway${path}`, init)
+    const res = await pluginFetch(`/ai/gateway${path}`, init)
     const json = await res.json().catch(() => null)
     return { ok: res.ok && json?.code === 200, json }
   } catch {
@@ -66,10 +68,11 @@ async function gateway(path: string, init?: RequestInit): Promise<GatewayResult>
   }
 }
 
+// 网关令牌放 X-Gateway-Token：Authorization 留给应用令牌（插件后端据此校验管理员）
 function authHeaders(token: string): HeadersInit {
   return {
     "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
+    "X-Gateway-Token": token,
   }
 }
 
@@ -91,8 +94,8 @@ function withDetail(base: string, json: any): string {
 // 取当前 DooTask 站点 origin（仅协议+域名+端口）：容器内只有内网地址，故由前端经 @dootask/tools 提供。
 async function siteOrigin(): Promise<string> {
   try {
-    const base = await getBaseUrl()
-    return base ? new URL(base).origin : ""
+    const { baseUrl } = await getSystemInfo()
+    return baseUrl ? new URL(baseUrl).origin : ""
   } catch {
     return ""
   }
@@ -137,6 +140,7 @@ function fmtReset(iso: string | null | undefined, lang: string): string {
 
 export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountPanelProps) => {
   const { t, lang } = useI18n()
+  const showError = (content: string) => void dialog.error({ title: t("dialog.error"), content })
   const [account, setAccount] = useState<AccountInfo | null>(null)
   const [mode, setMode] = useState<"view" | "login" | "claim" | "select">("view")
   const [sendingCode, setSendingCode] = useState(false)
@@ -194,7 +198,7 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
         void onSyncModelsRef.current()
       }
     } else if (!silent) {
-      messageError(withDetail(t("sheet.account.loadFailed"), json))
+      void toast.error(withDetail(t("sheet.account.loadFailed"), json))
     }
   }, [t])
 
@@ -251,7 +255,7 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
       }
       await onAuth(String(tk), baseUrl)
     } catch (error) {
-      messageError(error instanceof Error ? error.message : t("sheet.account.provisionFailed"))
+      void toast.error(error instanceof Error ? error.message : t("sheet.account.provisionFailed"))
     } finally {
       setSubmitting(false)
     }
@@ -279,7 +283,7 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
         setMode("view")
         setLoginForm({ email: "", code: "" })
         setSelectAccounts([])
-        messageSuccess(t("sheet.account.loginSuccess"))
+        void toast.success(t("sheet.account.loginSuccess"))
         return
       }
       // 名下多个账号：进入选择态
@@ -290,7 +294,7 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
       }
       throw new Error(withDetail(t("sheet.account.loginFailed"), json))
     } catch (error) {
-      modalError(error instanceof Error ? error.message : t("sheet.account.loginFailed"))
+      showError(error instanceof Error ? error.message : t("sheet.account.loginFailed"))
     } finally {
       setSubmitting(false)
     }
@@ -313,9 +317,9 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
       })
       if (ok) {
         setCooldown(60)
-        messageSuccess(t("sheet.account.sendCodeSuccess"))
+        void toast.success(t("sheet.account.sendCodeSuccess"))
       } else {
-        modalError(withDetail(t("sheet.account.sendCodeFailed"), json))
+        showError(withDetail(t("sheet.account.sendCodeFailed"), json))
       }
     } finally {
       setSendingCode(false)
@@ -342,10 +346,10 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
         setMode("view")
         setClaimForm({ email: "", code: "" })
         await loadMe(token)
-        messageSuccess(t("sheet.account.claimSuccess"))
+        void toast.success(t("sheet.account.claimSuccess"))
         await onSyncModels()
       } else {
-        modalError(withDetail(t("sheet.account.claimFailed"), json))
+        showError(withDetail(t("sheet.account.claimFailed"), json))
       }
     } finally {
       setSubmitting(false)
@@ -361,7 +365,7 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
       // 仅当确属可重试的失败（网络/5xx，token 可能仍有效）才提示，但无论如何都清本地完成退出。
       const tokenAlreadyInvalid = json?.error?.type === "invalid_request_error"
       if (!ok && !tokenAlreadyInvalid) {
-        messageError(withDetail(t("sheet.account.logoutFailed"), json))
+        void toast.error(withDetail(t("sheet.account.logoutFailed"), json))
       }
       setAccount(null)
       await onLogout()

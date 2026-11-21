@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import {
-  appReady,
-  getUserInfo,
-  modalConfirm,
-  modalError,
-  modalInfo,
-  messageError,
-  messageSuccess,
-  openDialogUserid,
-  requestAPI,
-  interceptBack,
+  dialog,
   getSafeArea,
+  getTheme,
+  getUserInfo,
+  onBeforeClose,
+  onSafeAreaChange,
+  onThemeChange,
+  openDialogWithUser,
+  request,
+  toast,
+  type SafeArea,
 } from "@dootask/tools"
 
 import { BotCard } from "@/components/aibot/BotCard"
@@ -23,6 +23,7 @@ import type { AIBotItem, AIBotKey } from "@/data/aibots"
 import { createLocalizedAIBotList } from "@/data/aibots"
 import { getAISystemConfig, type SystemConfig } from "@/data/aibot-config"
 import type { MCPConfig } from "@/data/mcp-config"
+import { hosted, pluginFetch } from "@/lib/dootask"
 import { loadFloatButtonVisible, saveFloatButtonVisible } from "@/lib/float-button"
 import { mergeFields, parseModelNames, serializeModels, THINKING_EFFORTS } from "@/lib/aibot"
 import type { GeneratedField, ThinkingEffort } from "@/lib/aibot"
@@ -32,9 +33,16 @@ import { loadMCPConfigs, saveMCPConfig, saveMCPConfigs, deleteMCPConfig } from "
 type SettingsState = Record<AIBotKey, Record<string, string>>
 type LoadingState = Record<AIBotKey, boolean>
 
+// 首屏主题取地址里的 theme（菜单地址带 {system_theme}），之后跟随 DooTask 切换
 const getThemeFromSearch = () => {
   const params = new URLSearchParams(window.location.search)
   return params.get("theme") === "dark" ? "dark" : "light"
+}
+
+const applySafeArea = (area: SafeArea) => {
+  const rootStyle = document.documentElement.style
+  rootStyle.setProperty("--safe-area-top", `${area.top}px`)
+  rootStyle.setProperty("--safe-area-bottom", `${area.bottom}px`)
 }
 
 const applyTheme = (theme: "dark" | "light") => {
@@ -77,6 +85,10 @@ const resolveErrorMessage = (error: unknown, fallback: string) => {
 
 function App() {
   const { lang, t } = useI18n()
+  const showError = useCallback(
+    (content: string) => void dialog.error({ title: t("dialog.error"), content }),
+    [t],
+  )
   const systemConfig = useMemo(() => getAISystemConfig(lang), [lang])
   const [bots, setBots] = useState<AIBotItem[]>(() => createLocalizedAIBotList(lang))
   const [chatLoading, setChatLoading] = useState<LoadingState>({} as LoadingState)
@@ -100,7 +112,6 @@ function App() {
 
   const settingsOpenRef = useRef(settingsOpen)
   const mcpEditorOpenRef = useRef(mcpEditorOpen)
-  const interceptReleaseRef = useRef<(() => void) | null>(null)
   const modelEditorBackHandlerRef = useRef<() => boolean>(() => false)
   const autoProvisionTriedRef = useRef(false)
   // 始终指向最新 formValues：增量同步在登录/认领回调里读取当前 dooai 设置，避免闭包读到旧值
@@ -130,60 +141,59 @@ function App() {
     applyTheme(getThemeFromSearch())
   }, [])
 
+  // 主题、安全距离跟随 DooTask；关窗前先收起打开的抽屉（返回 false 阻止这次关闭）
   useEffect(() => {
-    let mounted = true
-    const rootStyle = document.documentElement.style
-    const applySafeArea = async () => {
-      try {
-        const area = await getSafeArea()
-        rootStyle.setProperty("--safe-area-top", `${area?.top ?? 0}px`)
-        rootStyle.setProperty("--safe-area-bottom", `${area?.bottom ?? 0}px`)
-      } catch (error) {
-        console.error("Failed to apply safe area", error)
-      } finally {
-        if (mounted) {
-          setSafeAreaReady(true)
-        }
-      }
+    const offs: Array<() => void> = []
+    let cancelled = false
+    const subscribe = async () => {
+      if (!(await hosted())) return
+      const [theme, area] = await Promise.all([getTheme(), getSafeArea()])
+      if (cancelled) return
+      applyTheme(theme)
+      applySafeArea(area)
+      offs.push(
+        onThemeChange(applyTheme),
+        onSafeAreaChange(applySafeArea),
+        onBeforeClose(() => {
+          if (modelEditorBackHandlerRef.current()) return false
+          if (mcpEditorOpenRef.current) {
+            setMcpEditorOpen(false)
+            return false
+          }
+          if (settingsOpenRef.current) {
+            setSettingsOpenState(false)
+            return false
+          }
+          return true
+        }),
+      )
     }
-
-    void applySafeArea()
-
-    const handleResize = () => {
-      void applySafeArea()
-    }
-    window.addEventListener("resize", handleResize)
+    subscribe()
+      .catch((error) => console.error("Failed to connect DooTask", error))
+      .finally(() => {
+        if (!cancelled) setSafeAreaReady(true)
+      })
     return () => {
-      mounted = false
-      window.removeEventListener("resize", handleResize)
+      cancelled = true
+      offs.forEach((off) => off())
     }
   }, [])
 
   useEffect(() => {
     const init = async () => {
-      try {
-        await appReady()
-      } catch {
-        // ignore; best effort
-      }
+      if (!(await hosted())) return
 
-      let isAdminLocal = false
-      try {
-        const user = await getUserInfo()
-        if (user?.identity?.includes("admin")) {
-          setIsAdmin(true)
-          isAdminLocal = true
-        }
-      } catch {
-        // cannot determine admin state, keep default false
-      }
+      const user = await getUserInfo()
+      const admin = user.identity.includes("admin")
+      setIsAdmin(admin)
 
       void loadFloatButton()
       await refreshBotTags()
-      await loadMcps()
 
-      // 安装后首次打开：官方 Doo AI 未开通则自动开通临时账号（实例级配置，仅管理员）
-      if (isAdminLocal) {
+      // 模型设置、MCP（含服务器凭据）、官方 Doo AI 账号都只对管理员开放
+      if (admin) {
+        await loadMcps()
+        // 安装后首次打开：官方 Doo AI 未开通则自动开通临时账号（实例级配置）
         await ensureDooaiProvisioned()
       }
     }
@@ -211,7 +221,7 @@ function App() {
       await saveFloatButtonVisible(visible)
     } catch (error) {
       setFloatButtonVisible(previous)
-      messageError(resolveErrorMessage(error, t("preferences.saveFailed")))
+      void toast.error(resolveErrorMessage(error, t("preferences.saveFailed")))
     } finally {
       setFloatButtonLoading(false)
     }
@@ -228,10 +238,7 @@ function App() {
 
   const refreshBotTags = async () => {
     try {
-      const { data } = await requestAPI({
-        url: "assistant/models",
-        method: "get",
-      })
+      const data = await request<Record<string, string>>("assistant/models")
       if (!data || typeof data !== "object") {
         return
       }
@@ -259,23 +266,19 @@ function App() {
   }
 
   const handleShowDescription = (bot: AIBotItem) => {
-    modalInfo(bot.desc)
+    void dialog.info({ title: bot.label, content: bot.desc })
   }
 
   const handleStartChat = async (bot: AIBotItem) => {
     setChatLoading((prev) => ({ ...prev, [bot.value]: true }))
     try {
-      const { data } = await requestAPI({
-        url: "users/search/ai",
-        method: "get",
-        data: { type: bot.value },
-      })
+      const data = await request<{ userid?: number }>("users/search/ai", { data: { type: bot.value } })
       if (!data?.userid) {
         throw new Error(t("errors.botNotFound"))
       }
-      await openDialogUserid(Number(data.userid))
+      await openDialogWithUser(Number(data.userid))
     } catch (error) {
-      messageError(resolveErrorMessage(error, t("errors.botUnavailable")))
+      void toast.error(resolveErrorMessage(error, t("errors.botUnavailable")))
     } finally {
       setChatLoading((prev) => ({ ...prev, [bot.value]: false }))
     }
@@ -287,81 +290,33 @@ function App() {
     }
     setSettingsLoadingMap((prev) => ({ ...prev, [bot]: true }))
     try {
-      const { data } = await requestAPI({
-        url: "system/setting/aibot",
-        method: "get",
-        data: {
-          type: "get",
-          filter: bot,
-        },
+      const data = await request<Record<string, string>>("system/setting/aibot", {
+        data: { type: "get", filter: bot },
       })
-      const payload = (data ?? {}) as Record<string, string>
+      const payload = data ?? {}
       setFormValues((prev) => ({ ...prev, [bot]: payload }))
       setInitialValues((prev) => ({ ...prev, [bot]: payload }))
     } catch (error) {
-      messageError(resolveErrorMessage(error, t("errors.loadFailed")))
+      void toast.error(resolveErrorMessage(error, t("errors.loadFailed")))
     } finally {
       setSettingsLoadingMap((prev) => ({ ...prev, [bot]: false }))
     }
   }
 
-  const ensureIntercept = useCallback(async () => {
-    if (interceptReleaseRef.current) {
-      return
-    }
-    try {
-      interceptReleaseRef.current = await interceptBack(() => {
-        if (modelEditorBackHandlerRef.current && modelEditorBackHandlerRef.current()) {
-          return true
-        }
-        if (mcpEditorOpenRef.current) {
-          setMcpEditorOpen(false)
-          return true
-        }
-        if (settingsOpenRef.current) {
-          setSettingsOpenState(false)
-          return true
-        }
-        return false
-      })
-    } catch (error) {
-      console.error("Failed to register interceptBack", error)
-    }
-  }, [])
-
-  const releaseIntercept = useCallback(() => {
-    if (interceptReleaseRef.current) {
-      try {
-        interceptReleaseRef.current()
-      } catch (error) {
-        console.error("Failed to release interceptBack", error)
-      }
-      interceptReleaseRef.current = null
-    }
-    modelEditorBackHandlerRef.current = () => false
-  }, [])
-
   const handleRegisterModelEditorBackHandler = useCallback((handler: () => boolean) => {
     modelEditorBackHandlerRef.current = handler
   }, [])
 
+  // 设置抽屉关掉后，模型编辑的返回处理随之失效
   useEffect(() => {
-    if (isAdmin && (settingsOpen || mcpEditorOpen)) {
-      void ensureIntercept()
-    } else if (!settingsOpen && !mcpEditorOpen) {
-      releaseIntercept()
+    if (!settingsOpen) {
+      modelEditorBackHandlerRef.current = () => false
     }
-  }, [ensureIntercept, isAdmin, releaseIntercept, settingsOpen, mcpEditorOpen])
-
-  useEffect(() => {
-    return () => {
-      releaseIntercept()
-    }
-  }, [releaseIntercept])
+  }, [settingsOpen])
 
   const handleOpenSettings = async (bot: AIBotItem) => {
     if (!isAdmin) {
-      messageError(t("errors.adminOnly"))
+      void toast.error(t("errors.adminOnly"))
       return
     }
     setActiveBot(bot.value)
@@ -399,7 +354,7 @@ function App() {
   const handleSubmit = async (bot: AIBotKey) => {
     const fields = fieldMap[bot] ?? []
     if (!fields.length) {
-      messageError(t("errors.botUnsupported"))
+      void toast.error(t("errors.botUnsupported"))
       return
     }
     const payload = fields.reduce<Record<string, string>>((acc, field) => {
@@ -409,22 +364,16 @@ function App() {
 
     setSettingsSavingMap((prev) => ({ ...prev, [bot]: true }))
     try {
-      const response = await requestAPI({
-        url: "system/setting/aibot",
-        method: "post",
-        data: {
-          ...payload,
-          type: "save",
-          filter: bot,
-        },
+      const savedData = await request<Record<string, string>>("system/setting/aibot", {
+        method: "POST",
+        data: { ...payload, type: "save", filter: bot },
       })
-      const savedData = (response.data ?? {}) as Record<string, string>
-      setFormValues((prev) => ({ ...prev, [bot]: savedData }))
-      setInitialValues((prev) => ({ ...prev, [bot]: savedData }))
-      messageSuccess(response.msg ?? t("success.save"))
+      setFormValues((prev) => ({ ...prev, [bot]: savedData ?? {} }))
+      setInitialValues((prev) => ({ ...prev, [bot]: savedData ?? {} }))
+      void toast.success(t("success.save"))
       await refreshBotTags()
     } catch (error) {
-      modalError(resolveErrorMessage(error, t("errors.submitFailed")))
+      showError(resolveErrorMessage(error, t("errors.submitFailed")))
     } finally {
       setSettingsSavingMap((prev) => ({ ...prev, [bot]: false }))
     }
@@ -439,18 +388,17 @@ function App() {
   ): Promise<boolean> => {
     setSettingsSavingMap((prev) => ({ ...prev, [bot]: true }))
     try {
-      const response = await requestAPI({
-        url: "system/setting/aibot",
-        method: "post",
+      await request("system/setting/aibot", {
+        method: "POST",
         data: { ...overrides, type: "save", filter: bot },
       })
       setFormValues((prev) => ({ ...prev, [bot]: { ...(prev[bot] ?? {}), ...overrides } }))
       setInitialValues((prev) => ({ ...prev, [bot]: { ...(prev[bot] ?? {}), ...overrides } }))
-      messageSuccess(response.msg ?? t("success.save"))
+      void toast.success(t("success.save"))
       await refreshBotTags()
       return true
     } catch (error) {
-      modalError(resolveErrorMessage(error, t("errors.submitFailed")))
+      showError(resolveErrorMessage(error, t("errors.submitFailed")))
       return false
     } finally {
       setSettingsSavingMap((prev) => ({ ...prev, [bot]: false }))
@@ -463,17 +411,15 @@ function App() {
     const merged = { ...(formValues[bot] ?? {}), ...overrides }
     setFormValues((prev) => ({ ...prev, [bot]: merged }))
     try {
-      const response = await requestAPI({
-        url: "system/setting/aibot",
-        method: "post",
+      const savedData = await request<Record<string, string>>("system/setting/aibot", {
+        method: "POST",
         data: { ...merged, type: "save", filter: bot },
       })
-      const savedData = (response.data ?? {}) as Record<string, string>
-      setFormValues((prev) => ({ ...prev, [bot]: savedData }))
-      setInitialValues((prev) => ({ ...prev, [bot]: savedData }))
+      setFormValues((prev) => ({ ...prev, [bot]: savedData ?? {} }))
+      setInitialValues((prev) => ({ ...prev, [bot]: savedData ?? {} }))
       await refreshBotTags()
     } catch (error) {
-      modalError(resolveErrorMessage(error, t("errors.submitFailed")))
+      showError(resolveErrorMessage(error, t("errors.submitFailed")))
     }
   }
 
@@ -483,7 +429,7 @@ function App() {
     if (!baseUrl || !key) return null
     try {
       const params = new URLSearchParams({ type: "dooai", base_url: baseUrl, key })
-      const response = await fetch(`/ai/models/list?${params.toString()}`)
+      const response = await pluginFetch(`/ai/models/list?${params.toString()}`)
       const result = await response.json().catch(() => null)
       if (!response.ok || !result || result.code !== 200) return null
       const modelsArray = Array.isArray(result.data?.models) ? result.data.models : []
@@ -514,12 +460,10 @@ function App() {
     let existingModels = ""
     let existingDefaultModel = ""
     try {
-      const { data } = await requestAPI({
-        url: "system/setting/aibot",
-        method: "get",
+      const data = await request<Record<string, string>>("system/setting/aibot", {
         data: { type: "get", filter: "dooai" },
       })
-      const payload = (data ?? {}) as Record<string, string>
+      const payload = data ?? {}
       setFormValues((prev) => ({ ...prev, dooai: payload }))
       setInitialValues((prev) => ({ ...prev, dooai: payload }))
       if (payload.dooai_key) return // 已开通，幂等跳过
@@ -533,11 +477,11 @@ function App() {
     const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const cfgRes = await fetch("/ai/gateway/config")
+        const cfgRes = await pluginFetch("/ai/gateway/config")
         const cfgJson = await cfgRes.json().catch(() => null)
         const baseUrl =
           cfgRes.ok && cfgJson?.data?.base_url ? String(cfgJson.data.base_url) : ""
-        const provRes = await fetch("/ai/gateway/provision", { method: "POST" })
+        const provRes = await pluginFetch("/ai/gateway/provision", { method: "POST" })
         const provJson = await provRes.json().catch(() => null)
         const tk = provJson?.data?.gateway_token
         if (provRes.ok && tk) {
@@ -657,7 +601,7 @@ function App() {
     if (bot === "ollama") {
       const baseUrl = formValues[bot]?.[baseUrlKey]
       if (!baseUrl) {
-        modalError(t("errors.baseUrlRequired"))
+        showError(t("errors.baseUrlRequired"))
         return null
       }
       params.set("base_url", baseUrl)
@@ -674,7 +618,7 @@ function App() {
       const baseUrl = formValues[bot]?.[baseUrlKey]
       const keyValue = formValues[bot]?.[keyKey]
       if (!baseUrl || !keyValue) {
-        modalError(t("errors.dootaskLoginRequired"))
+        showError(t("errors.dootaskLoginRequired"))
         return null
       }
       params.set("base_url", baseUrl)
@@ -683,7 +627,7 @@ function App() {
       // 第三方厂商：用 API Key 直接向上游拉取模型列表；base_url 未填则用内置默认地址
       const keyValue = formValues[bot]?.[keyKey]
       if (!keyValue) {
-        modalError(t("errors.keyRequired"))
+        showError(t("errors.keyRequired"))
         return null
       }
       params.set("key", keyValue)
@@ -699,7 +643,7 @@ function App() {
 
     setDefaultsLoading((prev) => ({ ...prev, [bot]: true }))
     try {
-      const response = await fetch(`/ai/models/list?${params.toString()}`)
+      const response = await pluginFetch(`/ai/models/list?${params.toString()}`)
       const result = await response.json().catch(() => null)
 
       if (!response.ok || !result) {
@@ -732,10 +676,10 @@ function App() {
         // 旧格式：字符串数组
         modelsString = (modelsArray as string[]).join("\n")
       }
-      messageSuccess(t("success.fetchSuccess"))
+      void toast.success(t("success.fetchSuccess"))
       return modelsString
     } catch (error) {
-      modalError(resolveErrorMessage(error, t("errors.fetchFailed")))
+      showError(resolveErrorMessage(error, t("errors.fetchFailed")))
       return null
     } finally {
       setDefaultsLoading((prev) => ({ ...prev, [bot]: false }))
@@ -744,7 +688,7 @@ function App() {
 
   const handleSheetOpenChange = (open: boolean) => {
     if (open && !isAdmin) {
-      messageError(t("errors.adminOnly"))
+      void toast.error(t("errors.adminOnly"))
       return
     }
     setSettingsOpenState(open)
@@ -752,7 +696,7 @@ function App() {
 
   const handleAddMcp = () => {
     if (!isAdmin) {
-      messageError(t("errors.adminOnly"))
+      void toast.error(t("errors.adminOnly"))
       return
     }
     setEditingMcp(null)
@@ -761,7 +705,7 @@ function App() {
 
   const handleEditMcp = (mcp: MCPConfig) => {
     if (!isAdmin) {
-      messageError(t("errors.adminOnly"))
+      void toast.error(t("errors.adminOnly"))
       return
     }
     setEditingMcp(mcp)
@@ -770,18 +714,18 @@ function App() {
 
   const handleDeleteMcp = async (mcp: MCPConfig) => {
     if (!isAdmin) {
-      messageError(t("errors.adminOnly"))
+      void toast.error(t("errors.adminOnly"))
       return
     }
-    if (!(await modalConfirm(t("mcp.deleteMessage")))) {
+    if (!(await dialog.confirm({ title: t("mcp.deleteConfirm"), content: t("mcp.deleteMessage") }))) {
       return
     }
     try {
       const newMcps = await deleteMCPConfig(mcp.id, mcps)
       setMcps(newMcps)
-      messageSuccess(t("success.save"))
+      void toast.success(t("success.save"))
     } catch (error) {
-      messageError(resolveErrorMessage(error, t("errors.submitFailed")))
+      void toast.error(resolveErrorMessage(error, t("errors.submitFailed")))
     }
   }
 
@@ -789,9 +733,9 @@ function App() {
     try {
       const newMcps = await saveMCPConfig(mcp, mcps)
       setMcps(newMcps)
-      messageSuccess(t("success.save"))
+      void toast.success(t("success.save"))
     } catch (error) {
-      messageError(resolveErrorMessage(error, t("errors.submitFailed")))
+      void toast.error(resolveErrorMessage(error, t("errors.submitFailed")))
     }
   }
 
@@ -803,11 +747,11 @@ function App() {
         setMcps(next)
         return true
       } catch (error) {
-        modalError(resolveErrorMessage(error, t("errors.submitFailed")))
+        showError(resolveErrorMessage(error, t("errors.submitFailed")))
         return false
       }
     },
-    [t],
+    [showError, t],
   )
 
   if (!safeAreaReady) {
