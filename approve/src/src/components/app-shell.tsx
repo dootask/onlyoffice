@@ -169,20 +169,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     top: 0,
     bottom: 0,
   })
+  // 打开方式切换（整页 ↔ 面板）、转屏时安全距离会变，跟着更新。
   useEffect(() => {
     if (status !== 'ready') return
     let cancelled = false
+    let dispose: (() => void) | undefined
+    const apply = (s: { top: number; bottom: number }) => {
+      if (!cancelled) setSafe({ top: s.top, bottom: s.bottom })
+    }
     import('@dootask/tools')
       .then(async (tools) => {
         // 取安全距离给移动标题栏 / 底部 Tab 留位（胶囊由 DooTask 显示）。
-        const s = await tools.getSafeArea()
-        if (!cancelled) setSafe({ top: s.top, bottom: s.bottom })
+        const off = tools.onSafeAreaChange(apply)
+        if (cancelled) off()
+        else dispose = off
+        apply(await tools.getSafeArea())
       })
       .catch(() => {
         /* 取不到 SDK 时忽略 */
       })
     return () => {
       cancelled = true
+      dispose?.()
     }
   }, [status])
 
