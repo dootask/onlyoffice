@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
-import { api, ApiError, downloadAuthed } from '#/lib/api'
+import { api, ApiError, downloadFile } from '#/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card'
 import { ErrorBar, Loading } from '#/components/ui/misc'
 import { AdminTabs } from '#/components/admin-tabs'
@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select'
-import { confirmAction, downloadViaHost, warnMessage } from '#/lib/dootask'
+import { confirmAction, warnMessage } from '#/lib/dootask'
 import { cn } from '#/lib/utils'
 import { useT } from '#/lib/i18n/context'
 
@@ -253,14 +253,9 @@ function ExportDialog({
         now.getMinutes(),
       ).padStart(2, '0')}`
       const fname = `${t('stats.export.fileName')}_${stamp}.xlsx`
-      const qs = `${p.toString()}&fname=${encodeURIComponent(fname)}`
-      // 走主程序 downloadUrl（传字符串 → 主程序自动拼当前用户 token），兼容各端原生下载；
-      // 需绝对 URL（Electron/EEUI 用）。脱离宿主时回退浏览器 blob 下载（带 header 鉴权）。
-      const abs = new URL(
-        `/apps/approve/api/admin/export?${qs}`,
-        window.location.href,
-      ).href
-      await downloadViaHost(abs, () => downloadAuthed(`/admin/export?${qs}`, fname))
+      await downloadFile(
+        `/admin/export?${p.toString()}&fname=${encodeURIComponent(fname)}`,
+      )
       onOpenChange(false)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('stats.export.failed'))

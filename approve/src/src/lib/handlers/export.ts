@@ -5,6 +5,7 @@ import type { ExportFilter } from '#/lib/repo/insts'
 import { getDef } from '#/lib/repo/defs'
 import { lastDecisionByInst } from '#/lib/repo/events'
 import { fetchDepartmentNames, resolveUsers } from '#/lib/dootask-server'
+import { createDownloadLink } from '#/lib/download-link'
 import { serverT } from '#/lib/i18n/server'
 import type { TFunc } from '#/lib/i18n/translate'
 import type { MsgKey } from '#/lib/i18n/messages'
@@ -12,7 +13,7 @@ import type { FieldDef, FormSchema } from '#/lib/form/types'
 import type { ProcDefRow, UserLite } from '#/lib/types'
 
 // 管理员导出审批数据为 XLSX。通用列恒定；当筛选指定单个模板时，额外把该模板的
-// 表单字段展开为列（同模板 schema 一致才可对齐）。下载机制见前端 downloadAuthed。
+// 表单字段展开为列（同模板 schema 一致才可对齐）。生成后登记为短时下载链接（lib/download-link）。
 
 const statusLabel = (s: string, t: TFunc): string => {
   if (s === 'voided') return t('adminInst.voided')
@@ -151,7 +152,7 @@ function formatField(f: FieldDef, value: unknown, ctx: FmtCtx): string {
 /**
  * GET /api/admin/export?from=&to=&statuses=a,b&defId=&keyword=[&count=1]
  * - count=1：仅返回 { total }（前端预检数量/截断提示），不生成文件。
- * - 否则：返回 XLSX 二进制（仅管理员）。
+ * - 否则：生成 XLSX，返回 { url, rows, total }，url 是 60 秒有效的下载链接（仅管理员）。
  */
 export async function exportInstsHandler(request: Request): Promise<Response> {
   const t = serverT(request)
@@ -296,22 +297,14 @@ export async function exportInstsHandler(request: Request): Promise<Response> {
   })
 
   const buf = await wb.xlsx.writeBuffer()
-  // 走主程序 downloadUrl/原生下载时文件名由 Content-Disposition 决定（前端控制不了），
-  // 故前端把期望文件名经 fname 传来，这里消毒后写入；中文用 RFC5987 filename* 编码。
-  const safeName = sanitizeFilename(url.searchParams.get('fname'))
-  const asciiName = safeName.replace(/[^\x20-\x7e]/g, '_') || 'approve-export.xlsx'
-  return new Response(buf, {
-    headers: {
-      'content-type':
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'content-disposition': `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(
-        safeName || 'approve-export.xlsx',
-      )}`,
-      // 供前端读取实际导出/匹配数量（截断提示）。
-      'x-export-rows': String(rows.length),
-      'x-export-total': String(total),
-    },
+  // 文件名由 Content-Disposition 决定（DooTask 下载时前端控制不了），前端经 fname 传来，消毒后使用。
+  const link = createDownloadLink({
+    body: new Uint8Array(buf),
+    name: sanitizeFilename(url.searchParams.get('fname')) || 'approve-export.xlsx',
+    contentType:
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
+  return ok({ url: link, rows: rows.length, total })
 }
 
 /** 文件名消毒：去掉路径分隔符/控制字符/引号，限长，防注入 Content-Disposition。 */

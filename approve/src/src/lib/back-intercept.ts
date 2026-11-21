@@ -1,12 +1,12 @@
 /**
- * 应用内「可关闭浮层」的返回拦截栈（配合 @dootask/tools 的 interceptBack）。
+ * 应用内「可关闭浮层」的返回拦截栈（配合 @dootask/tools 的 onBeforeClose）。
  *
- * 主程序的返回/关闭（移动端返回键、右上角胶囊关闭）会触发 interceptBack 回调。
+ * DooTask 关闭窗口前（移动端返回键、胶囊关闭）会回调 onBeforeClose。
  * 这里维护一个 LIFO 栈：每个打开的浮层（抽屉/弹窗）注册自己的关闭函数；
- *   - 回调时栈非空 → 关闭最近打开的浮层并「拦截」（返回 true，不退出应用）；
- *   - 栈为空 → 「放行」（返回 false，由主程序正常退出微应用）。
+ *   - 回调时栈非空 → 关闭最近打开的浮层并拦截（不关窗口）；
+ *   - 栈为空 → 放行，DooTask 正常关闭窗口。
  *
- * 注册由 app-shell 统一接到 interceptBack；浮层组件用 useBackLayer 接入。
+ * 注册由 app-shell 统一接到 onBeforeClose；浮层组件用 useBackLayer 接入。
  */
 import { useEffect, useRef } from 'react'
 
@@ -25,7 +25,7 @@ export function pushBackLayer(close: CloseFn): () => void {
 
 /**
  * 处理一次返回：栈非空 → 关闭栈顶浮层并返回 true（拦截）；否则返回 false（放行）。
- * 供 app-shell 注册到 interceptBack（callback 返回 true 即阻止主程序关闭应用）。
+ * app-shell 在 onBeforeClose 里取反使用（回调返回 false 才阻止关闭）。
  */
 export function handleBackIntercept(): boolean {
   if (stack.length === 0) return false

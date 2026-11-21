@@ -5,7 +5,7 @@ import { saveUpload } from '#/lib/uploads'
 vi.mock('#/lib/auth', async (original) => ({
   ...(await original()),
   requireUser: async (req: Request) =>
-    req.headers.has('x-user-token')
+    req.headers.has('authorization')
       ? { userId: 41, isAdmin: false }
       : new Response(null, { status: 401 }),
 }))
@@ -28,7 +28,7 @@ function request(size: number): Request {
   return new Request('http://localhost/api/uploads', {
     method: 'POST',
     body,
-    headers: { 'x-user-token': 'test', 'x-lang': 'zh' },
+    headers: { authorization: 'Bearer test', 'x-lang': 'zh' },
   })
 }
 

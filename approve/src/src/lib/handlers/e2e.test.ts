@@ -35,8 +35,6 @@ vi.mock('#/lib/dootask-server', () => ({
   resolveUsers: async (ids: Array<number>) =>
     Object.fromEntries(ids.map((id) => [id, { userid: id, nickname: `用户#${id}` }])),
   resolveRoleMembers: async () => [],
-  uploadFile: async () => ({ id: 1, name: 'f' }),
-  getFileOne: async () => null,
   sendApprovalCard: async () => null,
   buildDetailCard: () => '> card',
 }))
@@ -54,7 +52,7 @@ function req(
   opts: { method?: string; user?: number; json?: unknown } = {},
 ): Request {
   const headers: Record<string, string> = {}
-  if (opts.user !== undefined) headers['x-user-token'] = `u:${opts.user}`
+  if (opts.user !== undefined) headers.authorization = `Bearer u:${opts.user}`
   let body: string | undefined
   if (opts.json !== undefined) {
     headers['content-type'] = 'application/json'

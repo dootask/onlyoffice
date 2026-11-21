@@ -25,7 +25,7 @@ DooTask 审批中心，appid `approve`，跑在主程序 iframe 里。**已从�
 - `components/views/` 列表多视图 · `components/detail/` 详情 · `components/designer/` 流程+表单设计器 · `components/form/` 动态表单渲染 · `components/ui/` shadcn
 - `lib/engine/` 审批状态机（线性 `NodeInfo[]` + 会签计数）· `lib/form/` 表单 schema/校验 · `lib/repo/` 数据访问 · `lib/migrate/` 旧库迁移 · `lib/seed/` 内置模板
 - `lib/{db,auth,api,dootask,dootask-server,engine-deps}.ts`
-- 版本目录 `approve/0.2.0/`：`config.yml`、`docker-compose.yml`、`nginx.conf`、CHANGELOG
+- 版本目录（如 `approve/0.3.0/`）：`config.yml`（窗口入口、permissions、require_version）、`docker-compose.yml`、`nginx.conf`、`openapi.yaml`、CHANGELOG
 
 ## basePath / nginx（同 crm 范式）
 vite `base:'/apps/approve/'` + router `basepath:'/apps/approve'`。Nitro 静态资源在容器根 `/assets`（不带 base），`nginx.conf` 单独把 `/apps/approve/assets/` 剥前缀转发 `/assets/`，页面与 `/api/*` 不剥。**验资源要单独 curl 一个 `/apps/approve/assets/*.js`**，页面 200 不代表资源能加载。这三处（vite base、router basepath、nginx location、menu_items.url）必须完全一致。
@@ -52,10 +52,10 @@ vite `base:'/apps/approve/'` + router `basepath:'/apps/approve'`。Nitro 静态�
 - **未做（已知，按范围决定）**：内置模板/字段标签等 SQLite 数据（`seed/builtin.ts`）、迁移/db 日志、`dootask-server.ts` 上传异常与 `用户#id` 兜底、引擎写入 `proc_event` 的系统 remark（`退回后重新提交`/`转交给X`/`自动通过…`，详情时间线按写入时语言显示）、`uploads.ts` 的 `未命名文件`/`附件` 兜底文件名。
 
 ## 鉴权（`lib/auth.ts`）
-身份取请求头 `x-user-token`，**服务端用它调主程序反查真实 userid**（不直接信任 `x-user-id`，防伪造越权）。管理员 = 反查 userid 在 `APPROVE_ADMIN_USER_IDS` 内。数据目录由 `APPROVE_DATA_DIR` 决定（容器挂 `approve-data:/app/data`）。
+只认 `Authorization: Bearer <应用令牌>`：页面由 `lib/api.ts` 每次请求向 SDK `getAppToken()` 取；`doo app call` 由应用商店签发后转发。**服务端用它调主程序反查真实 userid**，管理员 = 反查 userid 在 `APPROVE_ADMIN_USER_IDS` 内。令牌不能放进地址：导出、备份下载由接口鉴权后登记成 60 秒有效的 `/api/downloads/:id`（`lib/download-link.ts`），前端交给 SDK `download()`。服务端用应用令牌调的主程序接口必须写进版本目录 `config.yml` 的 `permissions`，新增调用时同步补。数据目录由 `APPROVE_DATA_DIR` 决定（容器挂 `approve-data:/app/data`）。
 
 ## 其它坑（同 crm）
-- `@dootask/tools` 分前端侧（`lib/dootask.ts`，依赖 window，**动态 import 避免 SSR 崩**）与服务端侧（`lib/dootask-server.ts` 的 `DooTaskClient` 以 token 调 `http://nginx`），别混用。
+- `@dootask/tools`（2.x）分前端侧（`lib/dootask.ts`，依赖 window，**动态 import 避免 SSR 崩**）与服务端侧（`lib/dootask-server.ts` 的 `DooTaskClient` 以应用令牌调 `http://nginx`），别混用。
 - 列表页内容在 `components/views/`，路由文件占位、由 keep-alive 挂载；改列表改 views/。
 - Radix 用统一 `radix-ui` 包；Select 的 value 不能是空字符串（用哨兵值）。
 - 消息中心待办用 asset-hub 范式的 `open-micro-app` 卡片点开详情页 `insts/$id`。

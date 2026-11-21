@@ -22,18 +22,14 @@ export async function pickUsers(params?: {
   } catch {
     return { status: 'standalone' }
   }
+  if (!(await tools.isHosted())) return { status: 'standalone' }
   try {
-    if (!(await tools.isMicroApp())) return { status: 'standalone' }
-  } catch {
-    return { status: 'standalone' }
-  }
-  try {
-    const ids = await tools.selectUsers({
-      value: params?.value ?? [],
-      multipleMax: params?.multiple === false ? 1 : undefined,
+    const { users } = await tools.selectUsers({
+      selected: params?.value ?? [],
+      max: params?.multiple === false ? 1 : undefined,
     })
-    if (!Array.isArray(ids) || ids.length === 0) return { status: 'cancelled' }
-    return { status: 'picked', ids }
+    if (users.length === 0) return { status: 'cancelled' }
+    return { status: 'picked', ids: users }
   } catch {
     return { status: 'cancelled' }
   }

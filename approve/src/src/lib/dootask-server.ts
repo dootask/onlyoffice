@@ -25,7 +25,7 @@ function normalizeAvatar(raw?: string): string | undefined {
   return s || undefined
 }
 
-// DooTaskClient 暴露通用 get/post（自动带 Token 头、解包 data）与部分类型化方法。
+// DooTaskClient 暴露通用 get/post（应用令牌以 Authorization: Bearer 发送、解包 data）与部分类型化方法。
 // 这里只声明用到的，避免与 SDK 类型耦合。
 type DTClient = {
   get: <T = unknown>(api: string, params?: unknown) => Promise<T>
@@ -70,14 +70,6 @@ type DTClient = {
   >
 }
 
-/** 主程序文件上传返回的关键字段（/api/file/content/upload 的 data）。 */
-export interface UploadedFile {
-  id: number
-  name: string
-  size?: number
-  ext?: string
-}
-
 /** 用给定 token 构造一个 DooTaskClient；SDK 不可用时返回 null。 */
 export async function makeClient(token: string): Promise<DTClient | null> {
   try {
@@ -92,8 +84,8 @@ export async function makeClient(token: string): Promise<DTClient | null> {
 }
 
 /**
- * 用前端透传的 token 反查主程序，确认 token 背后的真实用户身份。
- * 这是服务端鉴权的信任根：绝不信任前端自报的 x-user-id。
+ * 用请求里的应用令牌反查主程序，确认令牌背后的真实用户身份。
+ * 这是服务端鉴权的信任根。
  * - token 无效 / 主程序不可达 / SDK 缺失 → 返回 null（调用方应拒绝请求）。
  */
 export async function verifyUserToken(
@@ -138,7 +130,7 @@ export async function getUserPrimaryDept(
 }
 
 /**
- * 批量解析用户昵称。token 来自前端透传的 x-user-token。
+ * 批量解析用户昵称。token 是请求里的应用令牌。
  * 任意失败项回退为占位昵称，绝不抛错阻塞主流程。
  */
 export async function resolveUsers(
@@ -179,102 +171,6 @@ export async function resolveUsers(
     if (!(id in result)) result[id] = { userid: id, nickname: `用户#${id}` }
   }
   return result
-}
-
-// ───────────────────────── 文件：上传 / 共享 / 读取 ─────────────────────────
-
-/**
- * 用操作人 token 把文件上传到主程序（POST /api/file/content/upload）。
- * 表单字段名为 `files`，主程序返回 data.{id,name,size,ext}。
- * token 缺失 / SDK 不可用 / 主程序拒绝 → 抛错（上传是用户显式动作，需如实反馈）。
- */
-export async function uploadFile(
-  token: string | null,
-  file: { buffer: ArrayBuffer | Buffer; name: string; type?: string },
-): Promise<UploadedFile> {
-  if (!token) throw new Error('缺少用户凭据，无法上传')
-  const bytes =
-    file.buffer instanceof Buffer
-      ? new Uint8Array(file.buffer)
-      : new Uint8Array(file.buffer)
-  const blob = new Blob([bytes], {
-    type: file.type || 'application/octet-stream',
-  })
-  const form = new FormData()
-  // 主程序 /api/file/content/upload 取 Request::file('files')。
-  form.append('files', blob, file.name)
-  // 不能走 DooTaskClient.post：它会对 body 做 JSON.stringify 并设 application/json，
-  // 把 multipart 破坏掉（主程序读不到文件 → “您没有选择要上传的文件”）。
-  // 直接 fetch，不手设 Content-Type，让运行时自动带 multipart boundary；鉴权用 Token 头（同 SDK）。
-  let res: Response
-  try {
-    res = await fetch(`${SERVER}/api/file/content/upload`, {
-      method: 'POST',
-      headers: { Token: token },
-      body: form,
-    })
-  } catch {
-    throw new Error('无法连接主程序')
-  }
-  type UploadResp = {
-    ret?: number
-    msg?: string
-    data?: { id?: number; name?: string; size?: number; ext?: string }
-  }
-  let payload: UploadResp | null = null
-  try {
-    payload = (await res.json()) as UploadResp
-  } catch {
-    /* 无 body */
-  }
-  if (!res.ok || !payload || payload.ret !== 1) {
-    throw new Error(payload?.msg || `上传失败 (${res.status})`)
-  }
-  const data = payload.data ?? {}
-  const id = Number(data.id)
-  if (!Number.isFinite(id) || id <= 0)
-    throw new Error('上传失败：未返回文件 id')
-  return {
-    id,
-    name: data.name ?? file.name,
-    size: data.size,
-    ext: data.ext,
-  }
-}
-
-/**
- * 取文件元信息（GET /api/file/one）。供查看/下载入口校验文件是否可读。
- * with_url=yes 时返回带 content_url。失败返回 null。
- */
-export async function getFileOne(
-  fileId: number,
-  token: string | null,
-): Promise<{
-  id: number
-  name?: string
-  ext?: string
-  content_url?: string
-} | null> {
-  if (!token) return null
-  try {
-    const client = await makeClient(token)
-    if (!client) return null
-    const data = await client.get<{
-      id?: number
-      name?: string
-      ext?: string
-      content_url?: string
-    }>('/api/file/one', { id: fileId, with_url: 'yes' })
-    if (!data.id) return null
-    return {
-      id: Number(data.id),
-      name: data.name,
-      ext: data.ext,
-      content_url: data.content_url,
-    }
-  } catch {
-    return null
-  }
 }
 
 // ───────────────────────── 角色：按主程序身份解析成员 ─────────────────────────
@@ -379,20 +275,10 @@ export async function sendApprovalCard(
 }
 
 /**
- * 拼一条「点开审批详情」的 open-micro-app 卡片（markdown 引用行，照 asset-hub）。
- * 点击后主程序读 data-app-config 以 iframe 微应用打开本工程详情页（DialogWrapper
- * 的 handleOpenMicroApp）。{system_theme}/{system_lang} 占位由主程序运行时替换；
- * 本工程路由无 lang 路径段，故 lang/theme 走 query（对齐 config.yml 菜单 url）。
+ * 拼一条「点开审批详情」的卡片（markdown 引用行）。点击后主程序打开本应用的 details 窗口入口，
+ * data-app-query 作为地址参数拼上（?id=）。
  */
 export function buildDetailCard(instId: number, label: string): string {
-  const url = `/apps/approve/insts/${instId}?theme={system_theme}&lang={system_lang}`
-  const appConfig = JSON.stringify({
-    id: 'approve',
-    name: 'approve-detail',
-    immersive: true,
-    keep_alive: false,
-    url_type: 'iframe',
-    url,
-  })
-  return `> <div class="open-micro-app" data-app-config='${appConfig}'>${label}</div>`
+  const query = JSON.stringify({ id: instId })
+  return `> <div class="open-micro-app" data-app-id="approve" data-app-key="details" data-app-query='${query}'>${label}</div>`
 }

@@ -85,7 +85,7 @@ export function leaderTiers(
 
 /**
  * 据请求用户 token 预取部门表与（可选）流程用到的角色成员，构建同步 resolveLeader / resolveRole。
- * @param token  请求用户透传的 x-user-token（用于查主程序）。
+ * @param token  请求里的应用令牌（用于查主程序）。
  * @param roleIds 该流程定义里 settype=role 节点用到的角色 id（从 flow_nodes 提取）；
  *                传入则提前异步解析其成员，供同步 resolveRole 查表。不传则 role 节点无审批人。
  * SDK 不可用 / 拉取失败时返回空 deps（resolver 全部返回 undefined/[]，节点按无审批人跳过）。

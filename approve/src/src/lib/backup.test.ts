@@ -341,7 +341,7 @@ describe('备份导入和还原', () => {
           new Request('http://x/apps/approve/api/admin/backups?name=file.zip', {
             method: 'PUT',
             headers: {
-              ...(user ? { 'x-user-token': user } : {}),
+              ...(user ? { authorization: `Bearer ${user}` } : {}),
               'content-length': String(MAX_BACKUP_UPLOAD_BYTES + 1),
             },
           }),

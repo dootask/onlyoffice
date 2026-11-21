@@ -162,9 +162,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const nickname =
     user?.nickname ||
     (user ? t('app.userFallback', { id: user.userid }) : '')
-  const avatar = (user?.userimg as string | undefined) || undefined
+  const avatar = user?.userimg || undefined
 
-  // 取主程序安全距离（移动端刘海/底部 home 条）；并隐藏右上角胶囊，改用自带返回控件。
+  // 取 DooTask 安全距离（移动端刘海 / 底部 home 条）。
   const [safe, setSafe] = useState<{ top: number; bottom: number }>({
     top: 0,
     bottom: 0,
@@ -173,34 +173,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (status !== 'ready') return
     let cancelled = false
     import('@dootask/tools')
-      .then(async (t) => {
-        // 显示主程序胶囊（提供关闭/返回）；仅取安全距离给移动标题栏/底部 Tab 留位。
-        const s = await t.getSafeArea()
-        // 运行时若 host 未提供 safeArea，访问 s.top 会抛错，落到下方 catch 保持默认 0。
+      .then(async (tools) => {
+        // 取安全距离给移动标题栏 / 底部 Tab 留位（胶囊由 DooTask 显示）。
+        const s = await tools.getSafeArea()
         if (!cancelled) setSafe({ top: s.top, bottom: s.bottom })
       })
       .catch(() => {
-        /* 非微前端环境无 host，忽略 */
+        /* 取不到 SDK 时忽略 */
       })
     return () => {
       cancelled = true
     }
   }, [status])
 
-  // 返回拦截：主程序的返回/关闭（返回键、胶囊关闭）触发回调；若应用内有打开的
-  // 浮层（抽屉等）则先关浮层、拦截退出，否则放行（见 lib/back-intercept）。
+  // 关闭前询问：DooTask 关闭窗口（返回键、胶囊关闭）前回调；应用内有打开的浮层（抽屉等）
+  // 则先关浮层并阻止关闭，否则放行（见 lib/back-intercept）。
   useEffect(() => {
     if (status !== 'ready') return
     let cancelled = false
     let dispose: (() => void) | undefined
     import('@dootask/tools')
-      .then(async (tools) => {
-        const off = await tools.interceptBack(() => handleBackIntercept())
+      .then((tools) => {
+        const off = tools.onBeforeClose(() => !handleBackIntercept())
         if (cancelled) off()
         else dispose = off
       })
       .catch(() => {
-        /* 非微前端环境无 host，忽略 */
+        /* 取不到 SDK 时忽略 */
       })
     return () => {
       cancelled = true

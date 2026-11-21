@@ -42,7 +42,7 @@ function req(path: string, user?: number, body?: unknown) {
   return new Request(`http://x/apps/approve/api${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: {
-      ...(user ? { 'x-user-token': String(user) } : {}),
+      ...(user ? { authorization: `Bearer ${user}` } : {}),
       'content-type': 'application/json',
     },
     body: body === undefined ? undefined : JSON.stringify(body),

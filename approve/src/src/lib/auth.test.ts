@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getRequestToken, requireUser } from './auth'
 
-// requireUser → verifyUserToken（打主程序）。测试里 mock 成 token=值即过鉴权。
+// requireUser → verifyUserToken（打主程序）。测试里 mock 成有令牌即过鉴权。
 vi.mock('#/lib/dootask-server', () => ({
   verifyUserToken: async (token: string | null) => {
     if (!token) return null
@@ -16,29 +16,27 @@ afterEach(() => vi.clearAllMocks())
 const URL = 'http://x/apps/approve/api/me'
 
 describe('getRequestToken', () => {
-  it('优先取 x-user-token 头', () => {
-    const r = new Request(URL, { headers: { 'x-user-token': 'a', Token: 'b' } })
-    expect(getRequestToken(r)).toBe('a')
+  it('取 Authorization: Bearer 里的应用令牌', () => {
+    const r = new Request(URL, { headers: { authorization: 'Bearer dta_a' } })
+    expect(getRequestToken(r)).toBe('dta_a')
   })
 
-  it('回退到 doo app call 注入的 Token 头', () => {
-    const r = new Request(URL, { headers: { Token: 'b' } })
-    expect(getRequestToken(r)).toBe('b')
+  it('不认旧的 Token / x-user-token 头和地址参数', () => {
+    const r = new Request(`${URL}?user_token=c&token=d`, {
+      headers: { Token: 'b', 'x-user-token': 'a' },
+    })
+    expect(getRequestToken(r)).toBeNull()
   })
 
-  it('再回退到 URL 查询串', () => {
-    const r = new Request(`${URL}?user_token=c`)
-    expect(getRequestToken(r)).toBe('c')
-  })
-
-  it('都没有时为 null', () => {
-    expect(getRequestToken(new Request(URL))).toBeNull()
+  it('不是 Bearer 时为 null', () => {
+    const r = new Request(URL, { headers: { authorization: 'Basic abc' } })
+    expect(getRequestToken(r)).toBeNull()
   })
 })
 
-describe('requireUser 兼容 Token 头（doo app call / AI 调用）', () => {
-  it('用 Token 头可通过鉴权', async () => {
-    const r = new Request(URL, { headers: { Token: 'u:7' } })
+describe('requireUser', () => {
+  it('带应用令牌可通过鉴权', async () => {
+    const r = new Request(URL, { headers: { authorization: 'Bearer u:7' } })
     const auth = await requireUser(r)
     expect(auth).not.toBeInstanceOf(Response)
     if (!(auth instanceof Response)) expect(auth.userId).toBe(7)

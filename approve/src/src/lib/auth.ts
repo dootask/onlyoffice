@@ -10,18 +10,13 @@ function adminIds(): Array<number> {
 }
 
 /**
- * 统一提取用户凭据（token），按优先级：
- *   1. 前端透传的 `x-user-token` 头（插件页面内 fetch 用）；
- *   2. 主程序应用指令 `doo app call` 透传的 `Token` 头（AI/CLI 调用用）；
- *   3. URL 查询串 `token`/`user_token`（下载类 <a>/window.open 无法带自定义头时回退）。
- * 三者都会经主程序反查验证，可信度一致，仅 URL 形式会在日志暴露 token。
+ * 取请求里的应用令牌（`Authorization: Bearer <token>`）。
+ * 来源：插件页面经 SDK getAppToken() 取得后带上；`doo app call` / AI 调用由应用商店
+ * 为当前用户签发后转发。令牌都会经主程序反查确认身份。
  */
 export function getRequestToken(request: Request): string | null {
-  const header =
-    request.headers.get('x-user-token') || request.headers.get('Token')
-  if (header) return header
-  const sp = new URL(request.url).searchParams
-  return sp.get('token') || sp.get('user_token')
+  const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')
+  return m ? m[1] : null
 }
 
 // 反查结果缓存：同一 token 在短时间内复用，避免每个请求都打主程序。
@@ -34,8 +29,8 @@ const tokenCache = new Map<
 /**
  * 服务端鉴权辅助（比 crm 多一步加固）。
  *
- * 不信任前端自报的 x-user-id；改为从 `x-user-token` 取凭据，用它构造 DooTaskClient
- * 调主程序 getUserInfo **反查真实身份**，再据此判定管理员。
+ * 用请求里的应用令牌构造 DooTaskClient 调主程序 users/info **反查真实身份**，
+ * 再据此判定管理员。
  *
  * @returns 成功 → AuthUser；失败 → 一个 401 Response（调用方直接 return 即可）。
  *
@@ -56,6 +51,7 @@ export async function requireUser(
     const verified = await verifyUserToken(token)
     if (!verified) return unauthorized(t('server.err.invalidCred'))
     basic = verified
+    sweepCache()
     tokenCache.set(token, { user: verified, at: Date.now() })
   }
 
@@ -67,6 +63,14 @@ export async function requireUser(
     nickname: basic.nickname,
     email: basic.email,
     isAdmin,
+  }
+}
+
+// 应用令牌会定期换新，旧条目过期后顺手清掉，避免缓存一直增长。
+function sweepCache() {
+  const now = Date.now()
+  for (const [key, hit] of tokenCache) {
+    if (now - hit.at > TOKEN_TTL_MS) tokenCache.delete(key)
   }
 }
 

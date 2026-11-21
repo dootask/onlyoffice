@@ -1,0 +1,27 @@
+# 0.3.0 起：应用窗口新配置（key / chrome / permissions）+ @dootask/tools 2.x，后端只认应用令牌
+permissions:
+  - users/info/departments # 发起人部门（部门主管节点）
+  - users/lists # 按身份解析角色成员
+  - users/department/list # 导出时的部门名称
+  - dialog/msg/sendbot # 「审批」机器人发待办和结果通知
+
+menu_items:
+  - key: home
+    location: application
+    label:
+      en: Approval
+      zh: 审批中心
+    url: "apps/approve/?theme={system_theme}&lang={system_lang}"
+    chrome: immersive
+  - key: details
+    label:
+      en: Approval Details
+      zh: 审批详情
+    url: "apps/approve/details?theme={system_theme}&lang={system_lang}"
+    chrome: immersive
+
+require_version:
+  version: ">= 1.11.0"
+  reason:
+    en: "Requires the new app window and app token support"
+    zh: "需要主程序的新版应用窗口和应用令牌"

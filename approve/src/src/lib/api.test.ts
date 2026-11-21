@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setAuth, setLocale, uploadFile } from './api'
+import { setLocale, uploadFile } from './api'
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('uploadFile preflight', () => {
   it('超限只查询上限，不发送文件，并提示文件名和当前上限', async () => {
-    setAuth({ userId: 41, token: 'test' })
     setLocale('zh')
     const fetchMock = vi
       .fn()
@@ -19,7 +18,6 @@ describe('uploadFile preflight', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
   it('等于上限正常上传', async () => {
-    setAuth({ userId: 41, token: 'test' })
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
@@ -33,7 +31,6 @@ describe('uploadFile preflight', () => {
     expect(fetchMock.mock.calls[1][1].method).toBe('POST')
   })
   it('读取配置失败时不继续上传', async () => {
-    setAuth({ userId: 41, token: 'test' })
     const fetchMock = vi
       .fn()
       .mockResolvedValue(

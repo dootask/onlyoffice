@@ -12,7 +12,7 @@ import type { FlowNode } from '#/lib/engine'
 import { createInstHandler } from './insts'
 import { uploadHandler } from './uploads'
 
-// dootask-server 在测试环境为 no-op（无 SDK）：uploadFile 回固定文件，通知/共享空操作。
+// dootask-server 在测试环境为 no-op（无 SDK）：通知空操作。
 vi.mock('#/lib/dootask-server', () => ({
   verifyUserToken: async (token: string | null) => {
     if (!token) return null
@@ -25,13 +25,6 @@ vi.mock('#/lib/dootask-server', () => ({
   resolveUsers: async (ids: Array<number>) =>
     Object.fromEntries(ids.map((id) => [id, { userid: id, nickname: `用户#${id}` }])),
   resolveRoleMembers: async () => [],
-  uploadFile: async (_t: unknown, f: { name: string }) => ({
-    id: 777,
-    name: f.name,
-    size: 12,
-    ext: 'pdf',
-  }),
-  getFileOne: async () => null,
   sendApprovalCard: async () => null,
   buildDetailCard: () => '> card',
 }))
@@ -88,7 +81,7 @@ describe('uploads handler', () => {
     const res = await uploadHandler(
       new Request(`${BASE}/uploads`, {
         method: 'POST',
-        headers: { 'x-user-token': 'u:10' },
+        headers: { authorization: 'Bearer u:10' },
         body: fd,
       }),
     )
@@ -107,7 +100,7 @@ describe('发起时落库附件', () => {
     const res = await createInstHandler(
       new Request(`${BASE}/insts`, {
         method: 'POST',
-        headers: { 'x-user-token': 'u:10', 'content-type': 'application/json' },
+        headers: { authorization: 'Bearer u:10', 'content-type': 'application/json' },
         body: JSON.stringify({
           defId,
           formData: {

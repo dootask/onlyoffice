@@ -3,7 +3,7 @@
  * 路由：
  * - GET    /api/admin/backups        列表
  * - POST   /api/admin/backups        立即备份
- * - GET    /api/admin/backups/:name  下载
+ * - GET    /api/admin/backups/:name  下载（返回短时下载链接）
  * - POST   /api/admin/backups/:name  还原
  * - DELETE /api/admin/backups/:name  删除
  */
@@ -17,6 +17,7 @@ import {
   resolveBackupPath,
   restoreBackup,
 } from '#/lib/backup'
+import { createDownloadLink } from '#/lib/download-link'
 import { serverT } from '#/lib/i18n/server'
 import { BackupError, MAX_BACKUP_UPLOAD_BYTES } from '#/lib/backup-validation'
 
@@ -84,16 +85,14 @@ export async function downloadBackupHandler(
   const name = nameFromUrl(request)
   const full = resolveBackupPath(name)
   if (!full) return notFound(serverT(request)('server.err.backupNotFound'))
-  const buf = readFileSync(full)
-  return new Response(new Uint8Array(buf), {
-    headers: {
-      'content-type': name.endsWith('.zip')
-        ? 'application/zip'
-        : 'application/octet-stream',
-      'content-disposition': `attachment; filename="${name}"`,
-      'content-length': String(buf.length),
-    },
+  const url = createDownloadLink({
+    body: new Uint8Array(readFileSync(full)),
+    name,
+    contentType: name.endsWith('.zip')
+      ? 'application/zip'
+      : 'application/octet-stream',
   })
+  return ok({ url })
 }
 
 export async function restoreBackupHandler(

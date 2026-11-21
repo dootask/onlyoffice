@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Database, Upload } from 'lucide-react'
-import { api, ApiError, downloadAuthed } from '#/lib/api'
+import { api, ApiError, downloadFile } from '#/lib/api'
 import { confirmAction, useDooTask } from '#/lib/dootask'
 import { Button } from '#/components/ui/button'
 import {
@@ -102,7 +102,7 @@ export function BackupView() {
   }
   const doDownload = async (name: string) => {
     try {
-      await downloadAuthed(`/admin/backups/${name}`, name)
+      await downloadFile(`/admin/backups/${encodeURIComponent(name)}`)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('backup.downloadFailed'))
     }

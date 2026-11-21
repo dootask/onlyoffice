@@ -24,10 +24,6 @@ export const common = {
     zh: '请求失败 ({status})',
     en: 'Request failed ({status})',
   },
-  'common.downloadFailed': {
-    zh: '下载失败 ({status})',
-    en: 'Download failed ({status})',
-  },
 
   // 模板分类分组（发起申请宫格分组）。
   'category.attendance': { zh: '假勤', en: 'Attendance' },

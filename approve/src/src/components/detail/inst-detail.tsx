@@ -677,7 +677,7 @@ function Timeline({
 
 /** 时间线里展示评论/意见附带的图片缩略图，点击用主程序图片预览查看（支持左右切换）。 */
 function CommentThumbs({ images }: { images: Array<CommentImage> }) {
-  const list = images.filter((im) => im.url).map((im) => ({ src: im.url }))
+  const list = images.filter((im) => im.url).map((im) => im.url)
   return (
     <div className="mt-1.5 flex flex-wrap gap-2">
       {images.map((img, i) =>
@@ -690,7 +690,7 @@ function CommentThumbs({ images }: { images: Array<CommentImage> }) {
                 list,
                 Math.max(
                   0,
-                  list.findIndex((x) => x.src === img.url),
+                  list.indexOf(img.url),
                 ),
               )
             }
@@ -776,7 +776,7 @@ function CommentImageInput({
                 className="size-full cursor-zoom-in object-cover"
                 onClick={() =>
                   previewImage(
-                    images.map((im) => ({ src: im.url })),
+                    images.map((im) => im.url),
                     i,
                   )
                 }

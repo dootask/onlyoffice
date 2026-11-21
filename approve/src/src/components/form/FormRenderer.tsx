@@ -443,7 +443,7 @@ function FileField({
   }
 
   const imageFiles = value.filter(isImageFile)
-  const previewList = imageFiles.map((f) => ({ src: f.url }))
+  const previewList = imageFiles.map((f) => f.url)
   // 仅一张图片且无其它附件时放大展示（最高 320px、最宽 100%）；否则用缩略图网格 + 文件行。
   const singleImage = value.length === 1 && imageFiles.length === 1
 
