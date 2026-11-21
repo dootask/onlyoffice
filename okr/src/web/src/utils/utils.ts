@@ -870,11 +870,16 @@ const utils = {
      * =============================================================================
      */
 
+    /** 页面里有没有带遮罩的弹窗、抽屉 */
+    hasOpenLayer(): boolean {
+        return [...document.querySelectorAll(".n-modal-container, .n-drawer-container")].some((container) => container.querySelector(".n-modal-mask, .n-drawer-mask"))
+    },
+
     /**
-     * 阻止关闭
-     * @returns {boolean} - 返回true表示阻止关闭，false表示允许关闭
+     * 关掉最上面带遮罩的弹窗、抽屉（点它的关闭按钮，没有关闭按钮的抖一下）
+     * @returns {boolean} - 有弹窗、抽屉时返回 true
      */
-    beforeClose(): boolean {
+    closeTopLayer(): boolean {
         const closeClass = [".n-close", ".n-drawer-header__close .n-base-icon", ".n-card-header__extra .n-icon"]
         const containers = [...document.querySelectorAll(".n-modal-container, .n-drawer-container")].reverse()
         for (let i = 0; i < containers.length; i++) {

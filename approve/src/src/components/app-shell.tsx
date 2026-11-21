@@ -15,7 +15,7 @@ import {
 import type { LucideProps } from 'lucide-react'
 import { cn } from '#/lib/utils'
 import { useDooTask } from '#/lib/dootask'
-import { handleBackIntercept } from '#/lib/back-intercept'
+import { connectBackLayers } from '#/lib/back-intercept'
 import { api } from '#/lib/api'
 import { useT } from '#/lib/i18n/context'
 import type { MsgKey } from '#/lib/i18n/messages'
@@ -194,15 +194,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [status])
 
-  // 关闭前询问：DooTask 关闭窗口（返回键、胶囊关闭）前回调；应用内有打开的浮层（抽屉等）
-  // 则先关浮层并阻止关闭，否则放行（见 lib/back-intercept）。
+  // 原生返回：应用内有打开的浮层（抽屉等）时手机返回先关浮层，没有时收起应用（见 lib/back-intercept）。
   useEffect(() => {
     if (status !== 'ready') return
     let cancelled = false
     let dispose: (() => void) | undefined
     import('@dootask/tools')
       .then((tools) => {
-        const off = tools.onBeforeClose(() => !handleBackIntercept())
+        const off = connectBackLayers(tools.onNativeBack)
         if (cancelled) off()
         else dispose = off
       })

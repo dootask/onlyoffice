@@ -9,7 +9,7 @@ import {
     getUserInfo,
     getSafeArea,
     onSafeAreaChange,
-    onBeforeClose,
+    onNativeBack,
 } from "@dootask/tools"
 import type { Language, SafeArea, Theme, UserInfo } from "@dootask/tools"
 
@@ -69,17 +69,30 @@ export const initDooTask = async (handlers: {
 }
 
 /**
- * 关闭窗口前先关掉页面里打开的弹窗、抽屉：shouldBlock 返回 true 时阻止这次关闭。
- * 返回取消函数。
+ * 页面里有弹窗、抽屉时登记原生返回（移动端返回键 / 侧滑）：返回先关最上面的一层，全关后恢复默认（收起应用）
+ * hasLayer 判断有没有打开的层，closeTop 关掉最上面的一层。返回取消函数
  */
-export const interceptClose = (shouldBlock: () => boolean): (() => void) => {
+export const backClosesLayers = (hasLayer: () => boolean, closeTop: () => void): (() => void) => {
     let off: (() => void) | null = null
-    let cancelled = false
+    let stopped = false
+    const sync = () => {
+        const open = hasLayer()
+        if (open && !off) {
+            off = onNativeBack(closeTop)
+        } else if (!open && off) {
+            off()
+            off = null
+        }
+    }
+    const observer = new MutationObserver(sync)
     void hosted().then((ok) => {
-        if (ok && !cancelled) off = onBeforeClose(() => !shouldBlock())
+        if (!ok || stopped) return
+        observer.observe(document.body, { childList: true, subtree: true })
+        sync()
     })
     return () => {
-        cancelled = true
+        stopped = true
+        observer.disconnect()
         off?.()
     }
 }

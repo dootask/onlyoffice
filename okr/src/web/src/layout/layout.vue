@@ -16,7 +16,7 @@
 import { onMounted } from "vue"
 import { GlobalStore } from "@/store"
 import AddMultipleDrawer from "@/views/components/AddMultipleDrawer.vue"
-import { interceptClose } from "@/utils/dootask"
+import { backClosesLayers } from "@/utils/dootask"
 import utils from "@/utils/utils"
 
 const globalStore = GlobalStore()
@@ -32,9 +32,9 @@ const handleCloseMultiple = () => {
     })
 }
 
-// 关闭窗口前先关掉打开的弹窗、抽屉
+// 手机返回先关掉打开的弹窗、抽屉
 onMounted(() => {
-    stopIntercept = interceptClose(() => utils.beforeClose())
+    stopIntercept = backClosesLayers(() => utils.hasOpenLayer(), () => utils.closeTopLayer())
 })
 
 onUnmounted(() => {

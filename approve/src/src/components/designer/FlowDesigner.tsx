@@ -402,7 +402,7 @@ function Drawer({
   // 改为：关闭先把 open 置 false 让 vaul 播放滑出，待 onAnimationEnd(false) 动画结束再 onClose 卸载。
   const [open, setOpen] = React.useState(true)
   // 返回拦截关闭：先 setOpen(false) 播放滑出动画，再用兜底定时器确保 onClose 卸载。
-  // 因为 onBeforeClose 从宿主外部翻转 open 时，vaul 的 onAnimationEnd 不一定触发（左上角 X /
+  // 因为原生返回从宿主外部翻转 open 时，vaul 的 onAnimationEnd 不一定触发（左上角 X /
   // 点遮罩是 vaul 自身关闭，onAnimationEnd 可靠）；不兜底卸载会残留 open=false 的实例 + vaul
   // 体锁，导致「关掉后无法再次打开」。若 onAnimationEnd 也触发，onClose 幂等、无副作用。
   const closeWithAnim = React.useCallback(() => {
@@ -423,7 +423,7 @@ function Drawer({
     >
       <DrawerContent
         className="flex flex-col sm:max-w-md"
-        // 取消 Esc 关闭：关闭统一交给左上角 X / DooTask 关闭窗口前的询问（onBeforeClose）。
+        // 取消 Esc 关闭：关闭统一交给左上角 X / 手机返回（onNativeBack）。
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
         {/* 关闭按钮放标题前面（左侧），避开右上角被胶囊遮挡 */}

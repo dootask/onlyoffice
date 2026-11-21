@@ -30,4 +30,7 @@ menu_items:
       zh: OKR 详情
     url: "apps/okr/okrDetails?theme={system_theme}&lang={system_lang}"
     icon: ./logo.svg
-    presentation: modal
+    presentation: window
+    window:
+      width: 720
+      height: 720

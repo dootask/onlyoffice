@@ -5,7 +5,7 @@ import {
   getSafeArea,
   getTheme,
   getUserInfo,
-  onBeforeClose,
+  onNativeBack,
   onSafeAreaChange,
   onThemeChange,
   openDialogWithUser,
@@ -141,7 +141,7 @@ function App() {
     applyTheme(getThemeFromSearch())
   }, [])
 
-  // 主题、安全距离跟随 DooTask；关窗前先收起打开的抽屉（返回 false 阻止这次关闭）
+  // 主题、安全距离跟随 DooTask
   useEffect(() => {
     const offs: Array<() => void> = []
     let cancelled = false
@@ -154,18 +154,6 @@ function App() {
       offs.push(
         onThemeChange(applyTheme),
         onSafeAreaChange(applySafeArea),
-        onBeforeClose(() => {
-          if (modelEditorBackHandlerRef.current()) return false
-          if (mcpEditorOpenRef.current) {
-            setMcpEditorOpen(false)
-            return false
-          }
-          if (settingsOpenRef.current) {
-            setSettingsOpenState(false)
-            return false
-          }
-          return true
-        }),
       )
     }
     subscribe()
@@ -178,6 +166,26 @@ function App() {
       offs.forEach((off) => off())
     }
   }, [])
+
+  // 抽屉开着时手机返回先收起最上面的一层（设置里的模型编辑、MCP 编辑、设置），都收起后恢复默认（收起应用）
+  const sheetOpen = settingsOpen || mcpEditorOpen
+  useEffect(() => {
+    if (!sheetOpen) return
+    let off: (() => void) | null = null
+    let cancelled = false
+    void hosted().then((ok) => {
+      if (!ok || cancelled) return
+      off = onNativeBack(() => {
+        if (modelEditorBackHandlerRef.current()) return
+        if (mcpEditorOpenRef.current) setMcpEditorOpen(false)
+        else if (settingsOpenRef.current) setSettingsOpenState(false)
+      })
+    })
+    return () => {
+      cancelled = true
+      off?.()
+    }
+  }, [sheetOpen])
 
   useEffect(() => {
     const init = async () => {
