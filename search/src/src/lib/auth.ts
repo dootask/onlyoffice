@@ -2,11 +2,10 @@
  * 管理员鉴权：所有仪表盘接口的守门。
  *
  * 本插件的操作（清索引、重建）具有破坏性，不采用「信任前端传 user-id」的轻量模型：
- * 每个请求都必须带主程序签发的用户 token，服务端用 DooTask SDK 反查主程序验明身份，
- * 且要求 identity 含 admin。验证结果按 token 缓存 60 秒，避免高频轮询打爆主程序。
+ * 每个请求都必须带 DooTask 签发的应用令牌（Authorization: Bearer），服务端用 DooTask SDK
+ * 反查主程序验明身份，且要求 identity 含 admin。验证结果按令牌缓存 60 秒，避免高频轮询打爆主程序。
  *
- * token 来源（按序）：x-user-token 头（前端 fetch）→ token 头（doo app call / openapi
- * 调用自带）→ URL ?user_token=（iframe 首次加载）。
+ * 令牌来源：仪表盘页面经 SDK getAppToken() 取得；doo app call 由应用商店为当前用户签发后转发。
  */
 
 interface VerifiedUser {
@@ -29,14 +28,8 @@ const CACHE_TTL_MS = 60_000
 const cache = new Map<string, { user: VerifiedUser; exp: number }>()
 
 function extractToken(request: Request): string {
-  const headerToken =
-    request.headers.get('x-user-token') || request.headers.get('token')
-  if (headerToken) return headerToken.trim()
-  try {
-    return (new URL(request.url).searchParams.get('user_token') || '').trim()
-  } catch {
-    return ''
-  }
+  const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')
+  return m ? m[1] : ''
 }
 
 async function verify(token: string): Promise<VerifiedUser | null> {

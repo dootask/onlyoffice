@@ -1,24 +1,23 @@
 /**
- * 弹窗与消息统一走 @dootask/tools（主程序原生样式）：
- * - 确认框 modalConfirm；提示类 modalWarning / modalInfo
- * - 轻提示 messageSuccess / messageError
+ * 弹窗与消息统一走 @dootask/tools（DooTask 原生样式）：
+ * - 确认框 dialog.confirm；轻提示 toast.success / toast.error
  * 脱离宿主（本地开发直开浏览器）时降级：确认用 window.confirm，消息走调用方兜底。
  */
 
-let microCache: boolean | null = null
+let hostedCache: boolean | null = null
 
 async function tools() {
   return import('@dootask/tools')
 }
 
 async function inHost(): Promise<boolean> {
-  if (microCache !== null) return microCache
+  if (hostedCache !== null) return hostedCache
   try {
-    microCache = await (await tools()).isMicroApp()
+    hostedCache = await (await tools()).isHosted()
   } catch {
-    microCache = false
+    hostedCache = false
   }
-  return microCache
+  return hostedCache
 }
 
 export async function confirmDialog(o: {
@@ -29,12 +28,7 @@ export async function confirmDialog(o: {
 }): Promise<boolean> {
   if (await inHost()) {
     try {
-      return await (await tools()).modalConfirm({
-        title: o.title,
-        content: o.content ?? '',
-        okText: o.okText,
-        cancelText: o.cancelText,
-      })
+      return await (await tools()).dialog.confirm(o)
     } catch {
       /* 降级 */
     }
@@ -42,22 +36,10 @@ export async function confirmDialog(o: {
   return window.confirm(o.content ? `${o.title}\n\n${o.content}` : o.title)
 }
 
-export async function warningDialog(title: string, content = ''): Promise<void> {
-  if (await inHost()) {
-    try {
-      await (await tools()).modalWarning({ title, content })
-      return
-    } catch {
-      /* 降级 */
-    }
-  }
-  window.alert(content ? `${title}\n\n${content}` : title)
-}
-
 export async function notifySuccess(msg: string, fallback?: (m: string) => void) {
   if (await inHost()) {
     try {
-      await (await tools()).messageSuccess(msg)
+      await (await tools()).toast.success(msg)
       return
     } catch {
       /* 降级 */
@@ -69,7 +51,7 @@ export async function notifySuccess(msg: string, fallback?: (m: string) => void)
 export async function notifyError(msg: string, fallback?: (m: string) => void) {
   if (await inHost()) {
     try {
-      await (await tools()).messageError(msg)
+      await (await tools()).toast.error(msg)
       return
     } catch {
       /* 降级 */
