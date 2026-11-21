@@ -1,9 +1,9 @@
 <template>
-    <!-- :theme="theme" -->
     <n-config-provider
         :locale="locale"
         :date-locale="dateLocale"
-        :theme-overrides="theme === null ? lightThemeOverrides : darkThemeOverrides">
+        :theme="theme"
+        :theme-overrides="overrides">
         <n-loading-bar-provider>
             <n-message-provider>
                 <n-notification-provider>
@@ -31,13 +31,12 @@ import result from "../utils/result"
 import { computed } from "vue"
 import { NLocale } from "naive-ui/es/locales/common/enUS"
 import { NDateLocale } from "naive-ui/es/locales"
-import themeOverrides from "../utils/naive.config"
+import { themeOverrides } from "../utils/naive.config"
 
-const lightThemeOverrides = themeOverrides.lightThemeOverrides
-const darkThemeOverrides = themeOverrides.darkThemeOverrides
 const resultCode = result.code()
 const globalStore = GlobalStore()
 const { themeName, theme } = globalStore.appSetup()
+const overrides = computed(() => themeOverrides(themeName.value === "dark"))
 
 nextTick(() => {
     // 添加字体

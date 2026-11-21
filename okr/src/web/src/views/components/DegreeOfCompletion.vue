@@ -6,7 +6,7 @@
                 <h3 class="text-16 md:text-18 text-title-color ">{{ $t('更新 KR 完成度') }}</h3>
             </template>
             <template #header-extra>
-                <n-icon class="cursor-pointer text-[#A7ACB6]" size="24" :component="Close" @click="handleClose" />
+                <n-icon class="cursor-pointer text-okr-text-3" size="24" :component="Close" @click="handleClose" />
             </template>
             <div>
                 <n-form ref="formRef" :model="formValue" size="medium" label-placement="left" label-width="auto">

@@ -354,7 +354,7 @@ const handleSettingShow = () => {
             .add-button,
             .more-button,
             .search-button {
-                @apply bg-[#f2f3f5] w-36 h-36 rounded-full flex items-center justify-center cursor-pointer;
+                @apply bg-okr-fill w-36 h-36 rounded-full flex items-center justify-center cursor-pointer;
 
                 i {
                     @apply text-20 text-emoji-users-color;

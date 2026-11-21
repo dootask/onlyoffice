@@ -5,6 +5,7 @@ module.exports = {
         preflight: false,
     },
     content: ["./src/**/*.{html,js,vue,ts}"],
+    darkMode: ["class", ".okr-theme-dark"],
     theme: {
         extend: {
             colors: {
@@ -49,7 +50,13 @@ module.exports = {
                 "icon-avatar-project": "var(--icon-avatar-project)",
                 "icon-avatar-task": "var(--icon-avatar-task)",
                 "dialog-goto": "var(--dialog-goto)",
-                "8F8F8E":"var(--8F8F8E)",
+                "okr-text": "var(--okr-text)",
+                "okr-text-3": "var(--okr-text-3)",
+                "okr-text-4": "var(--okr-text-4)",
+                "okr-divider": "var(--okr-divider)",
+                "okr-input-border": "var(--okr-input-border)",
+                "okr-fill": "var(--okr-fill)",
+                "okr-fill-2": "var(--okr-fill-2)",
             },
             fontSize: {
                 10: "10px",

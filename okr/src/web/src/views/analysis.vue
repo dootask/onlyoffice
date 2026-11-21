@@ -111,7 +111,7 @@
                                                     <p class="bg-[#8BCF70]" v-if="item.seven_to_ten"
                                                         :style="{ width: calculatingProgress(item.seven_to_ten, item.total) + '%' }">
                                                         {{ item.seven_to_ten }}</p>
-                                                    <p class="bg-[#E0E1E4]" v-if="item.unscored"
+                                                    <p class="bg-okr-input-border" v-if="item.unscored"
                                                         :style="{ width: calculatingProgress(item.unscored, item.total) + '%' }">
                                                         {{ item.unscored }}</p>
                                                 </div>
@@ -175,7 +175,7 @@
                                                     <p class="bg-[#8BCF70]" v-if="item.already_reviewed"
                                                         :style="{ width: calculatingProgress(item.already_reviewed, item.total) + '%' }">
                                                         {{ item.already_reviewed }}</p>
-                                                    <p class="bg-[#E0E1E4]" v-if="item.unscored"
+                                                    <p class="bg-okr-input-border" v-if="item.unscored"
                                                         :style="{ width: calculatingProgress(item.unscored, item.total) + '%' }">
                                                         {{ item.unscored }}</p>
                                                 </div>
@@ -198,6 +198,7 @@ import * as echarts from 'echarts';
 import * as http from "@/api/modules/analysis";
 import utils from '@/utils/utils';
 import tipsSvgfrom from '@/assets/images/icon/tips.svg';
+import { GlobalStore } from '@/store';
 
 // embed=true 时作为「OKR 管理」页内的标签页嵌入，隐藏自带的页面大标题与外层
 // 留白，让内容直接填充进 tab 的滚动容器；独立路由 /analysis 仍按原样渲染。
@@ -255,6 +256,15 @@ const widthWindow = computed(() => {
     return window.innerWidth
 })
 
+// 图表画在 canvas 上，读不到 CSS 变量：取当前主题的文字色，主题切换时重画
+const { themeName } = GlobalStore().appSetup()
+const chartColor = (name: string) => getComputedStyle(document.body).getPropertyValue(name).trim()
+watch(themeName, () => nextTick(() => {
+    loadComplete()
+    loadScoreDistribute()
+    loadScoreRate()
+}))
+
 // 整体平均完成度
 const completeEcharts = ref(null);
 const loadComplete = () => {
@@ -275,11 +285,12 @@ const loadComplete = () => {
                 },
                 rich: {
                     p: {
+                        color: chartColor('--primary-title-color'),
                         fontSize: 22,
                         fontWeight: 'bold',
                     },
                     span: {
-                        color: '#515A6E',
+                        color: chartColor('--okr-text'),
                         fontSize: 16,
                         fontWeight: '400'
                     }
@@ -314,12 +325,13 @@ const loadScoreDistribute = () => {
                 },
                 rich: {
                     p: {
+                        color: chartColor('--primary-title-color'),
                         fontSize: 22,
                         fontWeight: 'bold',
                         textAlign:'center',
                     },
                     span: {
-                        color: '#515A6E',
+                        color: chartColor('--okr-text'),
                         fontSize: 12,
                         opacity: 0.5,
                         textAlign:'center',
@@ -359,11 +371,12 @@ const loadScoreRate = () => {
                 },
                 rich: {
                     p: {
+                        color: chartColor('--primary-title-color'),
                         fontSize: 22,
                         fontWeight: 'bold',
                     },
                     span: {
-                        color: '#515A6E',
+                        color: chartColor('--okr-text'),
                         fontSize: 16,
                         fontWeight: '400'
                     }
@@ -581,16 +594,10 @@ defineExpose({
                 }
 
                 .collect {
-                    @apply w-50 text-[#8F8F8E] text-right;
+                    @apply w-50 text-okr-text-3 text-right;
                 }
             }
         }
-    }
-}
-
-.okr-theme-dark {
-    .progres {
-        @apply text-[#505050] !important;
     }
 }
 

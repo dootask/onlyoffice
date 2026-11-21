@@ -2,6 +2,12 @@
 @import 'light.less';
 @import 'tailwind.less';
 
+/* 关了 Tailwind 预置样式，自己清掉浏览器默认的内外边距（以前嵌在 DooTask 页面里时由主程序清） */
+* {
+    padding: 0;
+    margin: 0;
+}
+
 /* 刷新按钮 */
 .okr-app-refresh i {
     font-size: 20px;
@@ -22,8 +28,8 @@
 
 .okr-app-date-pickers input,
 .okr-date-picker-waps {
-    background: #fff;
-    border-color: #e8e8e8;
+    background: var(--white-color);
+    border-color: var(--okr-input-border);
     font-weight: 400;
 }
 
@@ -52,7 +58,7 @@
 .okr-nav-back {
     cursor: pointer;
     padding-right: 8px;
-    color: #636468;
+    color: var(--primary-desc-color);
     width: 36px;
 }
 
@@ -74,7 +80,7 @@
 }
 
 .okr-more-button-popover.n-popover .n-popover__content p:hover {
-    background: #F4F5F7;
+    background: var(--okr-fill);
 }
 
 /* 全局O编号 */

@@ -82,11 +82,11 @@
                         </div>
                     </div>
                     <div class="flex">
-                        <div class="replay-item-okr cursor-pointer px-[16px] py-[9.5px] bg-[#f4f5f7]"
+                        <div class="replay-item-okr cursor-pointer px-[16px] py-[9.5px] bg-okr-fill"
                             @click.stop="openOkrDetail(item.okr_id)">
                             <div class="replay-item-okr-icon w-[25px] h-[16px] shrink-0">{{ item.objective_num || ('0' +
                                 item.okr_id) }}</div>
-                            <div class="text-[#515A6E] text-14 line-clamp-1">{{ item.okr_title }}</div>
+                            <div class="text-okr-text text-14 line-clamp-1">{{ item.okr_title }}</div>
                         </div>
                     </div>
                     <div class="replay-item-body" v-if="item.isActive">
@@ -105,7 +105,7 @@
                 <template #header>
                     <div class="flex w-full items-center justify-between text-text-li text-16 md:text-18">
                         {{ $t('筛选') }}
-                        <i class="okrfont text-[#999]" @click="active = false">&#xe6e5;</i>
+                        <i class="okrfont text-okr-text-3" @click="active = false">&#xe6e5;</i>
                     </div>
                 </template>
                 <div class="flex flex-col h-full">
@@ -140,7 +140,7 @@
 
 
                     <div
-                        class="flex justify-between gap-4 mt-auto border-solid pt-12 border-0  border-t-[1px] border-[#F2F2F2]">
+                        class="flex justify-between gap-4 mt-auto border-solid pt-12 border-0  border-t-[1px] border-okr-divider">
                         <n-button :loading="isloading" strong secondary type="tertiary" class="flex-1" @click="handleReset">
                             {{ $t('重置') }}
                         </n-button>

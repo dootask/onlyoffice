@@ -1,7 +1,7 @@
 <template >
     <div class="personal-statistics">
         <div class="p-s-box p-s-one">
-            <div class="p-s-one-box mr-24 pr-24 border-solid border-0 border-r border-[#F2F3F5]">
+            <div class="p-s-one-box mr-24 pr-24 border-solid border-0 border-r border-okr-divider">
                 <div class="p-s-one-title">
                     <h3>{{ $t('待完成数') }}</h3>
                     <div class="p-title">

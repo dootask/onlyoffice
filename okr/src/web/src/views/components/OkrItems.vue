@@ -8,7 +8,7 @@
                     type="circle" :percentage="item.progress" :offset-degree="180" :stroke-width="8">
                     <p v-if="item.canceled == '0'" class="text-primary-color text-14">{{ item.progress }}<span
                             class="text-12">%</span></p>
-                    <p v-else class="text-[#A7ABB5] text-12 scale-[0.8333] origin-center break-keep">{{ $t('已取消') }}</p>
+                    <p v-else class="text-okr-text-3 text-12 scale-[0.8333] origin-center break-keep">{{ $t('已取消') }}</p>
                 </n-progress>
             </div>
 
@@ -25,7 +25,7 @@
                         <i class="okrfont okr-title-star text-[16px]"
                             v-if="item.is_follow && item.completed == '0' && item.canceled == '0'"
                             @click.stop="handleFollowOkr(item.id)">&#xe683;</i>
-                        <i class="okrfont md:pr-16 text-[#8F8F8E] text-[16px]"
+                        <i class="okrfont md:pr-16 text-okr-text-3 text-[16px]"
                             v-if="!item.is_follow && item.completed == '0' && item.canceled == '0'"
                             @click.stop="handleFollowOkr(item.id)">&#xe679;</i>
                         <i class="okrfont okr-title-icon text-[16px]">&#xe671;</i>
@@ -39,7 +39,7 @@
                 <div class="okr-time">
                     <i class="okrfont text-[12px]">&#xe6e4;</i>
                     <p>{{ (item.alias || []).join(',') }}</p>
-                    <div class="w-1 bg-[#F2F3F5] mx-12 h-[12px]"></div>
+                    <div class="w-1 bg-okr-divider mx-12 h-[12px]"></div>
                     <template v-if="item.canceled == '0' && item.completed == '0'">
                         <i class="okrfont text-[12px]" :class="isOverdue(item.end_at) ? 'text-[#ED4014]' : ''"> &#xe6e8;</i>
                         <p :class="isOverdue(item.end_at) ? 'text-[#ED4014]' : ''">{{ expiresFormat(item.end_at) }}</p>
@@ -48,7 +48,7 @@
                         <i class="okrfont text-[12px]"> &#xe6e8;</i>
                         <p>{{ utils.GoDate(item.start_at) + "~" + utils.GoDate(item.end_at) }}</p>
                     </template>
-                    <div v-if="item.score > -1" class="w-1 bg-[#F2F3F5] mx-12 h-[12px]"></div>
+                    <div v-if="item.score > -1" class="w-1 bg-okr-divider mx-12 h-[12px]"></div>
                     <div v-if="item.score > -1" class="flex items-center cursor-pointer">
                         <img class="mr-4" :src="utils.apiUrl(fenSvg)" />
                         <p class="text-12">{{ item.score }}{{ $t('分') }}

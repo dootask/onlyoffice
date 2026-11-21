@@ -1,4 +1,6 @@
-import { createDiscreteApi } from "naive-ui"
+import { ConfigProviderProps, createDiscreteApi, darkTheme } from "naive-ui"
+import { GlobalStore } from "@/store"
+import { themeOverrides } from "./naive.config"
 
 const MessageType = ref('')
 
@@ -7,7 +9,13 @@ let messageApi: ReturnType<typeof createDiscreteApi>["message"] | null = null
 
 function getMessage() {
     if (!messageApi) {
-        const { message } = createDiscreteApi(["message"])
+        const globalStore = GlobalStore()
+        const { message } = createDiscreteApi(["message"], {
+            configProviderProps: computed<ConfigProviderProps>(() => ({
+                theme: globalStore.themeName === "dark" ? darkTheme : null,
+                themeOverrides: themeOverrides(globalStore.themeName === "dark"),
+            })),
+        })
         messageApi = message
     }
     return messageApi

@@ -13,13 +13,13 @@
         </div>
         <div
             v-if="showAdd"
-            class="flex items-center justify-center rounded-full border border-dashed border-[#C0C4CC] text-[#C0C4CC] shrink-0 leading-none"
+            class="flex items-center justify-center rounded-full border border-dashed border-okr-text-4 text-okr-text-4 shrink-0 leading-none"
             :style="{ width: avatarSize + 'px', height: avatarSize + 'px' }">
             <span :style="{ fontSize: Math.round(avatarSize * 0.6) + 'px' }">+</span>
         </div>
         <span
             v-else-if="!resolvedUsers.length && placeholder"
-            class="text-14 text-[#C0C4CC]">{{ placeholder }}</span>
+            class="text-14 text-okr-text-4">{{ placeholder }}</span>
     </div>
 </template>
 

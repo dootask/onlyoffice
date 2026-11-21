@@ -7,7 +7,7 @@
                 <h3 class="text-16 md:text-18 text-title-color ">{{ $t('选择对齐目标') }}</h3>
             </template>
             <template #header-extra>
-                <i class="okrfont text-16 cursor-pointer text-[#999]" @click="handleClose">&#xe6e5;</i>
+                <i class="okrfont text-16 cursor-pointer text-okr-text-3" @click="handleClose">&#xe6e5;</i>
             </template>
             <div class="flex flex-col flex-1 overflow-hidden">
                 <n-input v-model:value="searchName" placeholder="搜索" :autofocus="false" :on-update:value="searchInput">
@@ -22,7 +22,7 @@
                             <div class="align-okr" v-for="(item, index) in okrList">
                                 <div class="object-field ">
                                     <n-checkbox :value="item.id" />
-                                    <i class="okrfont" :class="[item.key_results == null ? 'text-[#ededed] cursor-not-allowed' : 'text-text-tips cursor-pointer',
+                                    <i class="okrfont" :class="[item.key_results == null ? 'text-okr-input-border cursor-not-allowed' : 'text-text-tips cursor-pointer',
                                         openList.indexOf(index) != -1 ? 'active' : ''
                                         ]
                                         " @click="handleOpen(index, item.key_results)">&#xe745;</i>
@@ -34,7 +34,7 @@
                                 </div>
                                 <div class="flex-1 w-full" v-if="openList.indexOf(index) != -1">
                                     <div v-for="(items, indexs) in item.key_results"
-                                        class="flex items-center hover:bg-[#F4F5F7] pl-[43px] py-[9px] rounded">
+                                        class="flex items-center hover:bg-okr-fill pl-[43px] py-[9px] rounded">
                                         <n-checkbox :value="items.id" />
                                         <span class="ml-12 mr-4 text-12 leading-3 text-text-tips">KR{{ indexs + 1 }}</span>
                                         <p class=" flex-1 text-14 leading-4 text-title-color line-clamp-1 pr-16">
@@ -54,11 +54,11 @@
                 <div v-else class="flex flex-initial items-center justify-center py-[60px]">
                     <div v-if="searchName !='' && okrList.length ==0">
                         <img class="w-80" :src="utils.apiUrl(notSearchSvg)" />
-                        <p class="mt-10 text-[#515A6E] opacity-50 text-center">{{ $t('没有找到匹配的结果1') }}</p>     
+                        <p class="mt-10 text-okr-text opacity-50 text-center">{{ $t('没有找到匹配的结果1') }}</p>     
                     </div>
                     <div v-if="searchName =='' && okrList.length ==0">
                         <img class="w-80" :src="utils.apiUrl(notDataSvg)" />
-                        <p class="mt-10 text-[#515A6E] opacity-50 text-center">{{ $t('暂无数据') }}</p>     
+                        <p class="mt-10 text-okr-text opacity-50 text-center">{{ $t('暂无数据') }}</p>     
                     </div>
                 </div>
             </div>
@@ -252,6 +252,6 @@ const pStatus = (p) => {
 }
 :deep(.n-card__footer){
     @apply flex-initial pt-12;
-    border-top: solid 1px #F2F2F2;
+    border-top: solid 1px var(--okr-divider);
 }
 </style>

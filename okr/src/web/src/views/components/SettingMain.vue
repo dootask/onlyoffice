@@ -1,7 +1,7 @@
 <template >
     <div class="setting-main-okr">
 
-        <p class="font-medium text-[#303133]">{{ $t('评分部门') }} OKR</p>
+        <p class="font-medium text-title-color">{{ $t('评分部门') }} OKR</p>
         <div class="mt-16">
             <UserSelectField
                 :value="formModel.score_department_user ? [formModel.score_department_user] : []"
@@ -14,9 +14,9 @@
                 :add-icon="false"
                 @change="(ids) => formModel.score_department_user = ids[0] || 0" />
         </div>
-        <p class="mt-8 text-xs text-[#515A6E] opacity-50">{{ $t('单选：指定可评分部门及部门负责人OKR的人员。') }}</p>
+        <p class="mt-8 text-xs text-okr-text opacity-50">{{ $t('单选：指定可评分部门及部门负责人OKR的人员。') }}</p>
 
-        <p class="mt-24 font-medium text-[#303133]">{{ $t('评分规则') }}</p>
+        <p class="mt-24 font-medium text-title-color">{{ $t('评分规则') }}</p>
         <div class="mt-16 font-medium">
             <n-form ref="settingFormRef"
                 :model="formModel"
@@ -38,7 +38,7 @@
                 </n-form-item>
             </n-form>
         </div>
-        <p class=" text-xs text-[#515A6E] opacity-50">{{ $t('自评与上级的占比总和需等于100%。') }}</p>
+        <p class=" text-xs text-okr-text opacity-50">{{ $t('自评与上级的占比总和需等于100%。') }}</p>
     </div>
 </template>
 <script setup lang="ts">

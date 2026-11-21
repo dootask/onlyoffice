@@ -76,7 +76,8 @@ nextTick(() => {
         resize: true,
         paste_data_images: true,
         inline: false,
-        content_css: themeName.value  == 'dark' ? 'dark' : 'default',
+        skin: themeName.value == 'dark' ? 'oxide-dark' : 'oxide',
+        content_css: themeName.value == 'dark' ? 'dark' : 'default',
         convert_urls: false,
         height:'100%',
         codesample_languages: [
@@ -129,7 +130,7 @@ nextTick(() => {
     :deep(.tox-tinymce) {
         box-shadow: none;
         box-sizing: border-box;
-        border-color: #dddee1;
+        border-color: var(--okr-input-border);
         border-radius: 4px;
         overflow: hidden;
         .tox-statusbar {
@@ -157,5 +158,8 @@ nextTick(() => {
     .tox-dialog-wrap__backdrop--opaque{
         background-color: rgba(255,255,255,.75) !important;
     }
+}
+.okr-theme-dark .tox .tox-dialog-wrap__backdrop--opaque{
+    background-color: rgba(0,0,0,.5) !important;
 }
 </style>

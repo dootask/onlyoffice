@@ -4,6 +4,7 @@ import piniaPluginPersistedstate from "pinia-plugin-persistedstate"
 import { ConfigProviderProps, createDiscreteApi, darkTheme, useOsTheme } from "naive-ui"
 import { GlobalState } from "./interface"
 import { I18nGlobal } from "@/lang"
+import { themeOverrides } from "@/utils/naive.config"
 
 export const GlobalStore = defineStore({
     id: "GlobalState",
@@ -80,6 +81,7 @@ export const GlobalStore = defineStore({
             const { dialog } = createDiscreteApi(["dialog"], {
                 configProviderProps: computed<ConfigProviderProps>(() => ({
                     theme: this.themeName === "dark" ? darkTheme : null,
+                    themeOverrides: themeOverrides(this.themeName === "dark"),
                 })),
             })
             return dialog

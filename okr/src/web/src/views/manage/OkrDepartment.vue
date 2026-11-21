@@ -48,19 +48,19 @@
                 </div>
                 <div class="hidden md:flex">
                     <div @click="handleClick2(null)"
-                        :class="types == null ? 'bg-[rgba(139,207,112,0.05)] border-[#8BCF70] text-primary-color' : 'bg-white border-[#F2F2F2]'"
+                        :class="types == null ? 'bg-[rgba(139,207,112,0.05)] border-[#8BCF70] text-primary-color' : 'bg-white border-okr-divider'"
                         class="rounded px-12 py-4 border-solid border-[1px] cursor-pointer">
                         {{ $t('全部') }}
                     </div>
                     <div class="flex ml-4">
                         <div @click="handleClick2(1)"
-                            :class="types == '1' ? 'bg-[rgba(139,207,112,0.05)] border-[#8BCF70] text-primary-color z-[2]' : 'bg-white border-[#F2F2F2]'"
-                            class="rounded-l px-12 py-4 border-solid border-[1px] border-[#F2F2F2] bg-white cursor-pointer">
+                            :class="types == '1' ? 'bg-[rgba(139,207,112,0.05)] border-[#8BCF70] text-primary-color z-[2]' : 'bg-white border-okr-divider'"
+                            class="rounded-l px-12 py-4 border-solid border-[1px] border-okr-divider bg-white cursor-pointer">
                             {{ $t('承诺型') }}
                         </div>
                         <div @click="handleClick2(2)"
-                            :class="types == '2' ? 'bg-[rgba(139,207,112,0.05)] border-[#8BCF70] text-primary-color' : 'bg-white border-[#F2F2F2]'"
-                            class="-ml-1 rounded-r px-12 py-4 border-solid border-[1px] border-[#F2F2F2] bg-white cursor-pointer">
+                            :class="types == '2' ? 'bg-[rgba(139,207,112,0.05)] border-[#8BCF70] text-primary-color' : 'bg-white border-okr-divider'"
+                            class="-ml-1 rounded-r px-12 py-4 border-solid border-[1px] border-okr-divider bg-white cursor-pointer">
                             {{ $t('挑战型') }}
                         </div>
                     </div>
@@ -105,7 +105,7 @@
                 <template #header>
                     <div class="flex w-full items-center justify-between text-text-li text-16 md:text-18">
                         {{ $t('筛选') }}
-                        <i class="okrfont text-[#999]" @click="active = false">&#xe6e5;</i>
+                        <i class="okrfont text-okr-text-3" @click="active = false">&#xe6e5;</i>
                     </div>
                 </template>
                 <div class="flex flex-col h-full">
@@ -146,7 +146,7 @@
 
 
                     <div
-                        class="flex justify-between gap-4 mt-auto border-solid pt-12 border-0  border-t-[1px] border-[#F2F2F2]">
+                        class="flex justify-between gap-4 mt-auto border-solid pt-12 border-0  border-t-[1px] border-okr-divider">
                         <n-button :loading="isloading" strong secondary type="tertiary" class="flex-1" @click="handleReset">
                             {{ $t('重置') }}
                         </n-button>

@@ -15,7 +15,7 @@
         <div class="mt-16 flex flex-col flex-1 overflow-hidden">
             <div class="mb-16 flex-1 overflow-auto">
                 <n-data-table :columns="columns" :data="tableData" :hover="false" striped :loading="loadIng"
-                    style="--n-td-color-hover-modal:#ffffff">
+                    style="--n-td-color-hover-modal:var(--white-color)">
                 <template #empty>
                     <p>{{ $t('没有相关数据') }}</p>
                 </template>

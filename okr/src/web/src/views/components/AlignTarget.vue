@@ -6,7 +6,7 @@
                     }}</span>
                 <n-tooltip trigger="hover" v-if="item?.alias && item?.alias[0]">
                     <template #trigger>
-                        <span v-if="item.alias[0]" class="a-t-tab-b " :class="item.prefix == 'O' ? 'text-[#4D3EF5] bg-[#F3F0FF]' : 'text-[#0066FF] bg-[#EDF4FF]'">{{
+                        <span v-if="item.alias[0]" class="a-t-tab-b " :class="item.prefix == 'O' ? 'text-[#4D3EF5] bg-[#4D3EF5]/10 dark:text-[#A39BFF]' : 'text-[#0066FF] bg-[#0066FF]/10 dark:text-[#6EA8FF]'">{{
                             item.alias[0] }} {{ item.alias.length > 1 ? '+' + (item.alias.length - 1) : '' }}</span>
                     </template>
                     {{ item.alias.join(',') }}
@@ -31,7 +31,7 @@
             </div>
             <n-tooltip trigger="hover" v-if="props.cancelShow">
                 <template #trigger>
-                    <i v-if="props.cancelShow" class="okrfont cursor-pointer text-[#A7ABB5] ml-auto hidden md:block" @click="alignCancel(item.id)">
+                    <i v-if="props.cancelShow" class="okrfont cursor-pointer text-okr-text-3 ml-auto hidden md:block" @click="alignCancel(item.id)">
                         &#xe680;</i>
                 </template>
                 {{ $t('取消对齐') }}
@@ -41,7 +41,7 @@
         <div v-if="!dataList && !loadIng" class="flex flex-initial items-center justify-center">
             <div>
                 <img class="w-[60px]" :src="utils.apiUrl(notDataSvg)" />
-                <p class="mt-10 text-[#515A6E] opacity-50 text-center">{{ $t('暂无数据') }}</p>
+                <p class="mt-10 text-okr-text opacity-50 text-center">{{ $t('暂无数据') }}</p>
             </div>
         </div>
 
