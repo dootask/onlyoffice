@@ -9,9 +9,11 @@ import {
     getUserInfo,
     getSafeArea,
     onSafeAreaChange,
+    getCapsuleRect,
+    onCapsuleChange,
     onNativeBack,
 } from "@dootask/tools"
-import type { Language, SafeArea, Theme, UserInfo } from "@dootask/tools"
+import type { Language, Rect, SafeArea, Theme, UserInfo } from "@dootask/tools"
 
 /**
  * @dootask/tools（2.x）适配层
@@ -45,6 +47,21 @@ const applySafeArea = (area: SafeArea) => {
     root.setProperty("--navigation-bar-height", `${area.bottom}px`)
 }
 
+/**
+ * 胶囊的位置写进 CSS 变量（--capsule-top 含安全距离），顶栏据此让开胶囊、和胶囊上下居中；
+ * 没有胶囊（非沉浸式、独立打开）时去掉变量，样式里按默认值排
+ */
+const applyCapsule = (rect: Rect) => {
+    const root = document.documentElement.style
+    for (const name of ["top", "right", "width", "height"] as const) {
+        if (rect.width > 0) {
+            root.setProperty(`--capsule-${name}`, `${rect[name]}px`)
+        } else {
+            root.removeProperty(`--capsule-${name}`)
+        }
+    }
+}
+
 export interface DooTaskInitData {
     theme: Theme
     language: Language
@@ -52,7 +69,7 @@ export interface DooTaskInitData {
 }
 
 /**
- * 启动初始化：取主题、语言、当前用户和安全距离，并订阅它们的变化。
+ * 启动初始化：取主题、语言、当前用户、安全距离和胶囊位置，并订阅它们的变化。
  * 不在 DooTask 里时返回 null。
  */
 export const initDooTask = async (handlers: {
@@ -60,9 +77,11 @@ export const initDooTask = async (handlers: {
     onLanguage: (language: Language) => void
 }): Promise<DooTaskInitData | null> => {
     if (!(await hosted())) return null
-    const [theme, language, userInfo, safeArea] = await Promise.all([getTheme(), getLanguage(), getUserInfo(), getSafeArea()])
+    const [theme, language, userInfo, safeArea, capsule] = await Promise.all([getTheme(), getLanguage(), getUserInfo(), getSafeArea(), getCapsuleRect()])
     applySafeArea(safeArea)
+    applyCapsule(capsule)
     onSafeAreaChange(applySafeArea)
+    onCapsuleChange(applyCapsule)
     onThemeChange(handlers.onTheme)
     onLanguageChange(handlers.onLanguage)
     return { theme, language, userInfo }

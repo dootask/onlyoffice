@@ -312,6 +312,8 @@ const handleSettingShow = () => {
 <style lang="less" scoped>
 .page-okr {
     @apply absolute top-0 bottom-0 left-0 right-0 flex flex-col bg-page-bg p-16;
+    // 标题栏（40 高）和胶囊上下居中；没有胶囊时上边距 16
+    padding-top: calc(var(--capsule-top, 36px) + var(--capsule-height, 0px) / 2 - var(--status-bar-height, 0px) - 20px);
 
     &:before {
         content: "";
@@ -325,7 +327,8 @@ const handleSettingShow = () => {
 
     .okr-title {
         @apply h-40 flex justify-between items-center relative mb-14;
-        margin-right: 104px;
+        // 右边让开胶囊，留 12 的间距（减去页面的 16 边距）
+        margin-right: ~"max(0px, calc(var(--capsule-right, 0px) + var(--capsule-width, 0px) - 4px))"; // 原样输出，不让 Less 算 max()
 
         .icon-return {
             @apply block md:hidden mr-16 text-20 z-[2];
