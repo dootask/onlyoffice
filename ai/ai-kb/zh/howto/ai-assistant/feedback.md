@@ -18,9 +18,9 @@ related_pages: []
 prerequisites:
   - 应用市场已安装 ai 插件
 negative:
-  - 反馈只针对 AI 助手浮窗里的回复，聊天对话里 @AI 机器人的消息暂不支持
+  - 反馈只针对 AI 助手浮窗里的回复，聊天对话里 @AI 员工的消息暂不支持
   - 点踩不会让 AI 立即重新回答，需要自己追问或重新提问
-last_verified: v1.7.91
+last_verified: v1.11.0
 ---
 
 # 给 AI 回答点赞或点踩

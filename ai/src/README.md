@@ -152,43 +152,9 @@ API 文档提供了以下访问方式：
 
 #### 对话模式
 
-对话模式支持上下文对话，通过 `/chat` 接口发送消息，然后通过 `/stream/{msg_id}/{stream_key}` 接口获取流式响应。
-
-#### 发起对话
-
-```http
-GET /chat?text=hello&token=xxx&dialog_id=123&msg_uid=456&bot_uid=789&version=1.0&extras={"model_type":"openai","model_name":"gpt-3.5-turbo","server_url":"https://api.example.com","api_key":"your-api-key"}
-```
-
-参数说明：
-- `text`: 对话内容
-- `token`: 认证令牌
-- `dialog_id`: 对话ID
-- `msg_uid`: 消息用户ID
-- `bot_uid`: 机器人用户ID
-- `version`: API版本
-- `extras`: 额外参数（JSON字符串）
-  - `model_type`: 模型类型
-  - `model_name`: 模型名称
-  - `system_message`: 系统提示词（可选）
-  - `server_url`: 服务器地址
-  - `api_key`: API密钥
-  - `base_url`: 基础URL（可选）
-  - `agency`: 代理服务器（可选）
-  - `temperature`: 温度（可选，默认为 0.7）
-  - `context_key`: 自定义上下文键（可选，留空自动生成）
-  - `before_text`: 前置上下文，在系统提示词之后（可选，不保存在下次上下文，上下文优先级：自定义上下文（对话内容） > 系统提示词 > 前置上下文）
-  - `context_limit`: 上下文限制（可选）
-
-#### 获取响应流
-
-```http
-GET /stream/{msg_id}/{stream_key}
-```
-
-参数说明：
-- `msg_id`: 消息ID
-- `stream_key`: 流密钥
+对话由主程序发起：带插件密钥 `POST /runs`（员工配置放在 `employee`：`userid`、`name`、`skills`、`instructions`），
+前端用返回的 `stream_token` 订阅 `GET /runs/{run_id}/events`，结果经 `callback` 回到主程序落库。
+清空上下文用 `POST /threads/reset`（`thread_id`）。
 
 ### 直接调用模式
 

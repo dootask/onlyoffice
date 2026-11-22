@@ -48,6 +48,8 @@ from helper.mcp import (
 )
 from engine import api as engine_api
 from engine import legacy as engine_legacy
+from engine import skills as engine_skills
+from engine import usage as engine_usage
 
 # 日志配置
 logging.basicConfig(
@@ -81,7 +83,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 引擎接口：/runs（新）+ /chat、/stream、/invoke（旧接口适配层）
+# 引擎接口：/runs + /invoke
 app.include_router(engine_api.router)
 app.include_router(engine_legacy.router)
 
@@ -212,6 +214,34 @@ async def gateway_me(gateway_token: str = Header(default="", alias="X-Gateway-To
 @app.get('/gateway/balance', dependencies=[Depends(require_admin)])
 async def gateway_balance(gateway_token: str = Header(default="", alias="X-Gateway-Token")):
     return await _gateway_call("GET", "/balance", token=gateway_token)
+
+
+@app.get('/gateway/overview', dependencies=[Depends(require_admin)])
+async def gateway_overview(gateway_token: str = Header(default="", alias="X-Gateway-Token")):
+    return await _gateway_call("GET", "/overview", token=gateway_token)
+
+
+@app.post('/gateway/checkout-link', dependencies=[Depends(require_admin)])
+async def gateway_checkout_link(gateway_token: str = Header(default="", alias="X-Gateway-Token")):
+    return await _gateway_call("POST", "/checkout-link", token=gateway_token)
+
+
+@app.get('/skills', dependencies=[Depends(require_admin)])
+async def skills_catalog():
+    """员工可选的技能：内置技能 + 已启用的外部工具。"""
+    try:
+        servers = load_mcp_config_data().get("mcps") or []
+    except MCPConfigError as exc:
+        logger.error(f"Failed to read MCP config: {exc}")
+        servers = []
+    return JSONResponse(content={"code": 200, "data": engine_skills.catalog(servers)})
+
+
+@app.get('/usage', dependencies=[Depends(require_admin)])
+async def usage_summary(request: Request):
+    data = await engine_usage.summary(request.app.state.redis_manager.client)
+    return JSONResponse(content={"code": 200, "data": data})
+
 
 @app.get('/mcp/config', dependencies=[Depends(require_admin)])
 async def get_mcp_config():

@@ -16,8 +16,8 @@ related_pages: []
 prerequisites:
   - 应用市场已安装 ai 插件
 negative:
-  - 通过聊天对话 @AI 机器人暂不支持页面深链，需在 AI 助手浮窗中使用
-last_verified: v1.7.90
+  - 通过聊天对话 @AI 员工暂不支持页面深链，需在 AI 助手浮窗中使用
+last_verified: v1.11.0
 ---
 
 # 让 AI 带我去对应页面（页面深链）

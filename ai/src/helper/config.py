@@ -11,9 +11,6 @@ SERVER_PORT = int(os.environ.get('PORT', 5001))
 # UI 静态资源路径
 UI_DIST_PATH = BASE_DIR / "static" / "ui"
 
-# 清空上下文的命令
-CLEAR_COMMANDS = [":clear", ":reset", ":restart", ":new", ":清空上下文", ":重置上下文", ":重启", ":重启对话"]
-
 # 流式响应超时时间
 STREAM_TIMEOUT = 300
 

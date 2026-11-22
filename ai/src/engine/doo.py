@@ -2,6 +2,9 @@
 
 - 模型给 argv，子进程直接执行（绝不经 shell），以当前用户身份（DOO_TOKEN）+ 页面会话（DOO_SESSION）
 - 一律剥掉模型自带的 --yes/-y/--json，再追加 --json：危险操作是否放行只由确认流程决定
+- 执行前先校验 argv（check_args）：命令路径必须是前两个词，否则按技能裁剪和确认都会被绕开；
+  不许改服务器 / 令牌、变着写 --yes，也不许读本容器里的文件（里面有插件密钥）
+- 带技能（toolset）时只放行技能里的命令，发消息一类的命令执行前一律请用户确认
 - doo 返回 needs_confirm 时调用 interrupt() 挂起 Run，等用户在客户端确认；
   resume 后本工具会整体重跑：第一次调用 doo（不带 --yes）仍返回 needs_confirm 且无副作用，
   随后 interrupt() 直接拿到决定——批准则带 --yes 重发，拒绝则告诉模型用户已拒绝
@@ -11,10 +14,13 @@
 import asyncio
 import json
 import logging
+import re
 from typing import Annotated, Any, Dict, List, Optional, Tuple, Type
 
 from langchain_core.tools import BaseTool, InjectedToolCallId
 from pydantic import BaseModel, ConfigDict, Field
+
+from .skills import Toolset
 
 logger = logging.getLogger("ai")
 
@@ -29,6 +35,22 @@ ALLOWED_TOP = {
     "--help", "-h", "--version",
 }
 _STRIP_FLAGS = {"--yes", "-y", "--json", "--yes=true", "--json=true"}
+_HELP_FLAGS = {"--help", "-h"}
+_DENY_FLAGS = {
+    "--yes", "--json", "--server", "--token",
+    "--file", "--text-file", "--content-file",  # 读的是插件容器里的文件
+}
+_DENY_COMMANDS = {("app", "upload")}  # 同上：位置参数是容器里的文件路径
+# 会以用户名义（或在用户可见的地方）发出消息的命令
+SEND_COMMANDS = {
+    ("message", "send"), ("message", "send-user"), ("message", "forward"),
+    ("task", "notify"), ("report", "share"),
+}
+_BOOL_FLAGS = {"--silence", "--quiet", "-q"}
+# 发送类命令只认这些参数：不认识的参数不知道吃不吃下一个词，确认卡就可能和实际发出的不一致
+_SEND_FLAGS = {"--dialog", "--dialogs", "--user", "--users", "--text", "--message", "--type", "--reply", "--nickname"}
+# doo 按 Go 的规则解析整数（010 是 8、0x10 是 16），所以只收十进制且不带前导 0 的写法
+_ID = re.compile(r"[1-9][0-9]*")
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +119,151 @@ def describe(args: List[str], meta: Optional[Dict[str, Dict[str, Any]]] = None) 
 
 
 # ---------------------------------------------------------------------------
+# argv 校验
+# ---------------------------------------------------------------------------
+
+def check_args(args: List[str], toolset: Optional[Toolset] = None) -> Optional[str]:
+    """不合格时返回给模型的原因。args 已剥掉 _STRIP_FLAGS。"""
+    if not args:
+        return "参数错误：args 必须是非空字符串数组"
+    top = args[0]
+    if top not in ALLOWED_TOP:
+        return f"不支持的命令：{top}"
+    if top.startswith("-"):
+        return None if len(args) == 1 else f"{top} 只能单独使用"
+    for arg in args[1:]:
+        if arg == "--":
+            return "不支持参数：--"
+        if arg.startswith("--"):
+            if arg.split("=", 1)[0] in _DENY_FLAGS:
+                return f"不支持参数：{arg.split('=', 1)[0]}"
+        elif arg.startswith("-") and "y" in arg.split("=", 1)[0]:
+            return f"不支持参数：{arg}"  # -qy、-y=1 等短参数写法的 --yes
+
+    sub = ""
+    if top != "search" and len(args) > 1:
+        if args[1].startswith("-"):
+            if len(args) != 2 or args[1] not in _HELP_FLAGS:
+                return f"子命令必须紧跟在 {top} 后面，参数放在子命令之后"
+        else:
+            sub = args[1]
+    if (top, sub) in _DENY_COMMANDS:
+        return f"不支持的命令：{top} {sub}"
+    if toolset is None:
+        return None
+    if not toolset.allows(top, sub):
+        return f"你没有启用这项技能，不能使用：{' '.join(filter(None, (top, sub)))}。告诉用户你不会做这件事，不要换命令绕过。"
+    if (top, sub) == ("app", "call") and any(a.split("=", 1)[0] == "--raw" for a in args):
+        return "不支持参数：--raw。只能调用应用声明过的指令"
+    if (top, sub) in SEND_COMMANDS and not is_help(args):
+        return check_send(args)
+    return None
+
+
+def is_help(args: List[str]) -> bool:
+    """只有「命令路径 + 一个 --help」才算查看帮助：-h --help=false 会照常执行。"""
+    return len(args) in (2, 3) and args[-1] in _HELP_FLAGS and not any(a.startswith("-") for a in args[:-1])
+
+
+def check_send(args: List[str]) -> Optional[str]:
+    """发送类命令要能原样展示在确认卡上，展示不准的写法一律拒绝。"""
+    items = iter(args[2:])
+    for arg in items:
+        if not arg.startswith("-"):
+            continue
+        name = arg.split("=", 1)[0]
+        if name not in _SEND_FLAGS | _BOOL_FLAGS:
+            return f"这个命令不支持参数：{name}"
+        if name in _SEND_FLAGS and "=" not in arg and next(items, None) is None:
+            return f"参数缺少值：{name}"
+    words, values = flag_values(args[2:])
+    ids = list(words) + [values[name] for name in ("--dialog", "--user", "--reply") if name in values]
+    for name in ("--dialogs", "--users"):
+        if values.get(name):
+            ids.extend(values[name].split(","))
+    if not all(_ID.fullmatch(value) for value in ids):
+        return "ID 只能是十进制正整数，不带前导 0、空格和多余的词；多个用英文逗号分隔"
+    if args[:2] == ["task", "notify"] and len(words) != 1:
+        return "需要且只能指定一个任务 ID"
+    if not send_targets(args):
+        return "缺少接收的会话或成员"
+    return None
+
+
+def scope_search(args: List[str], toolset: Toolset) -> List[str]:
+    """全局搜索只搜技能范围内的类型：要的类型与允许的取交集，一个都不剩时搜允许的全部。"""
+    rest: List[str] = []
+    wanted: List[str] = []
+    items = iter(args)
+    for arg in items:
+        if arg == "--types":
+            wanted = next(items, "").split(",")
+        elif arg.startswith("--types="):
+            wanted = arg.split("=", 1)[1].split(",")
+        else:
+            rest.append(arg)
+    types = {t.strip() for t in wanted} & toolset.search_types or toolset.search_types
+    # 紧跟命令放：放末尾会被缺值的参数吞掉，等于搜全部类型
+    return rest[:1] + ["--types=" + ",".join(sorted(types))] + rest[1:]
+
+
+def flag_values(args: List[str]) -> Tuple[List[str], Dict[str, str]]:
+    """按 doo（pflag）的规则拆出位置参数和参数值：布尔参数不吃下一个词，同名的以最后一个为准。
+
+    确认卡展示的内容必须和实际发出的一致，所以不能按"找 --text"的方式取值。
+    """
+    words: List[str] = []
+    values: Dict[str, str] = {}
+    items = iter(args)
+    for arg in items:
+        if not arg.startswith("-"):
+            words.append(arg)
+        elif "=" in arg:
+            name, value = arg.split("=", 1)
+            values[name] = value
+        elif arg in _BOOL_FLAGS:
+            values[arg] = "true"
+        else:
+            values[arg] = next(items, "")
+    return words, values
+
+
+def send_targets(args: List[str]) -> List[Dict[str, Any]]:
+    words, values = flag_values(args[2:])
+    command = tuple(args[:2])
+    if command == ("task", "notify"):
+        pairs = [("task", word) for word in words]
+    elif command == ("message", "send"):
+        pairs = [("dialog", values.get("--dialog", ""))]
+    elif command == ("message", "send-user"):
+        pairs = [("user", values.get("--user", ""))]
+    else:
+        pairs = [("dialog", value) for value in values.get("--dialogs", "").split(",")]
+        pairs += [("user", value) for value in values.get("--users", "").split(",")]
+    return [{"type": kind, "id": int(value)} for kind, value in pairs if _ID.fullmatch(value)]
+
+
+def send_request(args: List[str], title: str) -> Tuple[str, List[Dict[str, Any]]]:
+    """发送类命令的确认内容：(摘要, 目标)。args 已通过 check_send。"""
+    words, values = flag_values(args[2:])
+    targets = send_targets(args)
+    names = {"dialog": "会话", "user": "成员", "task": "任务"}
+    where = "、".join(f"{names[t['type']]} #{t['id']}" for t in targets)
+    summary = f"{title}（{where}）" if where else title
+    if values.get("--nickname"):
+        summary += f"（署名：{values['--nickname']}）"
+    content = []
+    if args[:2] in (["message", "forward"], ["report", "share"]) and words:
+        content.append("、".join(f"#{word}" for word in words))
+    text = values.get("--message" if args[:2] == ["report", "share"] else "--text", "")
+    if text:
+        content.append(text)
+    if content:
+        summary += "：" + " ".join(content)
+    return summary, targets
+
+
+# ---------------------------------------------------------------------------
 # 工具
 # ---------------------------------------------------------------------------
 
@@ -129,6 +296,17 @@ DOO_INDEX = """命令速查：
 - system version|settings"""
 
 
+def describe_tool(toolset: Optional[Toolset] = None) -> str:
+    if toolset is None:
+        return _DESCRIPTION.replace("{index}", DOO_INDEX)
+    lines = ["你能用的命令（其他命令不可用）："]
+    for group, names in toolset.commands.items():
+        lines.append(f"- {group} " + ("全部子命令（用 --help 查看）" if "*" in names else "|".join(sorted(names))))
+    if toolset.search_types:
+        lines.append(f"- search <词> 全局搜索（{','.join(sorted(toolset.search_types))}）")
+    return _DESCRIPTION.replace("{index}", "\n".join(lines))
+
+
 class DooToolInput(BaseModel):
     args: List[str] = Field(description='doo 的 argv 数组，如 ["task","list","--project","12"]。不要传成单个字符串。')
     tool_call_id: Annotated[str, InjectedToolCallId]
@@ -148,7 +326,7 @@ def _report(action: Dict[str, Any]) -> None:
 
 class DooTool(BaseTool):
     name: str = "doo"
-    description: str = _DESCRIPTION.replace("{index}", DOO_INDEX)
+    description: str = describe_tool()
     args_schema: Type[BaseModel] = DooToolInput
     response_format: str = "content_and_artifact"
 
@@ -156,6 +334,7 @@ class DooTool(BaseTool):
     token: str = Field(default="", exclude=True)
     session_fd: int = Field(default=0, exclude=True)
     server: str = Field(default="http://nginx", exclude=True)
+    toolset: Optional[Toolset] = Field(default=None, exclude=True)
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -198,16 +377,44 @@ class DooTool(BaseTool):
             raw = raw[:STDOUT_LIMIT] + "\n…[输出已截断，请用 --fields / --limit / --jq 缩小范围]"
         return code, env, raw
 
+    def _confirm(self, artifact: Dict[str, Any], request: Dict[str, Any]) -> Tuple[bool, str]:
+        """挂起等用户决定：(是否批准, 没批准时告诉模型的话)。"""
+        from langgraph.types import interrupt
+        decision = interrupt({"dootask_confirm": request})
+        decision = decision if isinstance(decision, dict) else {}
+        if decision.get("approved") is True:
+            artifact["confirm"] = {**request, "status": "approved", "by": decision.get("by")}
+            return True, ""
+        status = decision.get("status", "rejected")
+        artifact["confirm"] = {**request, "status": status, "by": decision.get("by")}
+        _report({**artifact, "ok": False, "code": "rejected"})
+        reason = "确认已过期" if status == "expired" else "用户拒绝了该操作"
+        return False, f"{reason}：{request['summary']}。不要重试，告知用户已取消即可。"
+
     async def _arun(self, args: List[str], tool_call_id: str = "") -> tuple:
         if not isinstance(args, list) or not args or not all(isinstance(a, str) for a in args):
             return _text("参数错误：args 必须是非空字符串数组"), None
-        if args[0] not in ALLOWED_TOP:
-            return _text(f"不支持的命令：{args[0]}"), None
+        args = [a for a in args if a not in _STRIP_FLAGS]
+        error = check_args(args, self.toolset)
+        if error:
+            return _text(error), None
+        if self.toolset is not None and args[0] == "search" and not is_help(args):
+            args = scope_search(args, self.toolset)
 
-        argv = [a for a in args if a not in _STRIP_FLAGS] + ["--json"]
+        argv = args + ["--json"]
         meta = await load_meta()
         path, title, risk = describe(argv, meta)
         artifact: Dict[str, Any] = {"command": path, "title": title, "risk": risk}
+
+        if self.toolset is not None and tuple(args[:2]) in SEND_COMMANDS and not is_help(args):
+            # 员工发消息一律先确认；已确认的带 --yes 执行，不会再问第二次
+            summary, targets = send_request(args, title)
+            approved, reason = self._confirm(artifact, {
+                "id": tool_call_id, "summary": summary, "command": path, "risk": "write", "targets": targets,
+            })
+            if not approved:
+                return _text(reason), artifact
+            argv = args + ["--yes", "--json"]
 
         code, env, raw = await self._call(argv)
 
@@ -220,15 +427,9 @@ class DooTool(BaseTool):
                 "risk": confirm.get("risk") or "danger",
                 "targets": confirm.get("targets") or [],
             }
-            from langgraph.types import interrupt
-            decision = interrupt({"dootask_confirm": request})
-            approved = isinstance(decision, dict) and decision.get("approved") is True
-            artifact["confirm"] = {**request, "status": "approved" if approved else (decision or {}).get("status", "rejected"),
-                                   "by": (decision or {}).get("by") if isinstance(decision, dict) else None}
+            approved, reason = self._confirm(artifact, request)
             if not approved:
-                reason = "确认已过期" if artifact["confirm"]["status"] == "expired" else "用户拒绝了该操作"
-                _report({**artifact, "ok": False, "code": "rejected"})
-                return _text(f"{reason}：{request['summary']}。不要重试，告知用户已取消即可。"), artifact
+                return _text(reason), artifact
             code, env, raw = await self._call(argv[:-1] + ["--yes", "--json"])
 
         artifact["ok"] = bool(env.get("ok"))

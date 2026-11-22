@@ -1,6 +1,6 @@
 """按档位组装 Agent。
 
-- deep：create_deep_agent（规划、虚拟文件空间转存大结果、自动压缩、子 Agent），工具 = doo + 结果卡片 + 帮助文档 + 外部 MCP
+- deep：create_deep_agent（规划、虚拟文件空间转存大结果、自动压缩、子 Agent），工具 = doo + 结果卡片 + 帮助文档 + 外部 MCP；带员工配置时按技能裁剪（skills.py）
 - compose：单次模型调用，不开放工具，无检查点
 """
 
@@ -16,8 +16,9 @@ from helper.image import load_image
 from helper.utils import get_model_instance
 
 from .cards import ShowCardTool
-from .doo import DooTool
+from .doo import DooTool, describe_tool
 from .prompts import build_system_prompt, page_context_text
+from .skills import toolset_of
 
 logger = logging.getLogger("ai")
 
@@ -54,12 +55,17 @@ def _model(cfg: Dict[str, Any]):
 async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
     user = payload.get("user") or {}
     kind = payload.get("kind") or "chat"
+    toolset = toolset_of(payload)
     tools: List[Any] = [DooTool(
+        description=describe_tool(toolset),
+        toolset=toolset,
         token=user.get("token") or "",
         session_fd=int(payload.get("fd") or 0) if kind == "chat" else 0,  # 聊天机器人无浏览器会话
         server=MAIN_SERVER_URL,
-    ), ShowCardTool()]
-    if rag_enabled:
+    )]
+    if toolset is None or toolset.cards:
+        tools.append(ShowCardTool())
+    if rag_enabled and (toolset is None or toolset.help_docs):
         from helper.tools import SearchHelpDocsTool
         tools.append(SearchHelpDocsTool(log_context={
             "server_url": MAIN_SERVER_URL,
@@ -71,7 +77,9 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
     # 管理员自接的外部 MCP 服务器
     try:
         from helper.mcp import load_mcp_tools_for_model
-        tools.extend(await load_mcp_tools_for_model(payload["model"]["name"]))
+        if toolset is None or toolset.mcp_ids != frozenset():
+            server_ids = toolset.mcp_ids if toolset else None
+            tools.extend(await load_mcp_tools_for_model(payload["model"]["name"], server_ids))
     except Exception as e:  # noqa: BLE001
         logger.warning("外部 MCP 工具加载失败：%s", e)
     return tools

@@ -6,5 +6,6 @@
 - doo：doo 执行工具（剥 --yes、needs_confirm → interrupt）
 - agent：按档位组装 Agent（deep / compose）与提示词
 - runner：执行一次 Run 段落（首次或 resume），把 LangGraph 流转成事件
-- api：/runs 接口；legacy：/chat、/stream、/invoke 旧接口适配
+- skills：员工技能库；usage：按员工、成员的用量日汇总
+- api：/runs 接口；legacy：/invoke（Markdown 流）
 """

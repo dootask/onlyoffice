@@ -19,6 +19,7 @@ from helper.config import APP_KEY
 
 from . import events as ev
 from . import store as st
+from . import usage
 from .agent import CapabilityError, build_input, prepare
 from .doo import describe, load_meta
 from .events import EventLog, PartsBuilder, make_event, render_markdown
@@ -372,7 +373,7 @@ async def _finish(app, rs: st.RunStore, seg: Segment, status: str, error: Option
 
 
 # ---------------------------------------------------------------------------
-# 回调：主程序落库（P2）/ 聊天机器人写回消息
+# 回调：主程序落库（会话与聊天消息都由主程序写）
 # ---------------------------------------------------------------------------
 
 def result_of(run: Dict[str, Any]) -> Dict[str, Any]:
@@ -394,6 +395,8 @@ def result_of(run: Dict[str, Any]) -> Dict[str, Any]:
 
 async def notify(app, run: Dict[str, Any]) -> None:
     payload = run["payload"]
+    if run["status"] in st.TERMINAL:
+        await usage.record(app.state.redis_manager.client, run)
     result = result_of(run)
     callback = payload.get("callback") or {}
     if callback.get("url"):
@@ -403,7 +406,3 @@ async def notify(app, run: Dict[str, Any]) -> None:
                                   headers={"Authorization": f"Bearer {agent_key()}"})
         except Exception as e:  # noqa: BLE001 —— 主程序有对账兜底
             logger.warning("run %s 回调失败：%s", run["id"], e)
-    bot = payload.get("bot") or {}
-    if payload.get("kind") == "bot" and bot.get("update_id"):
-        from .legacy import write_back
-        await write_back(app, run, result)

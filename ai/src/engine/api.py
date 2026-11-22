@@ -10,6 +10,8 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from helper.utils import process_html_content
+
 from . import events as ev
 from . import store as st
 from .runner import agent_key, execute, notify, result_of
@@ -60,13 +62,15 @@ def normalize_payload(body: Dict[str, Any]) -> Dict[str, Any]:
     if kind not in ("chat", "compose", "bot"):
         raise ValueError("kind 不合法")
     body["kind"] = kind
+    if kind == "bot" and inp.get("text"):
+        inp["text"] = process_html_content(inp["text"])  # 聊天消息里的图片标签换成文字占位
     body["tier"] = body.get("tier") or ("compose" if kind == "compose" else "deep")
     body["thread_id"] = str(body["thread_id"])
     return body
 
 
 async def create_run(app, payload: Dict[str, Any]) -> Dict[str, Any]:
-    """建 Run 并在后台开始（/runs 与旧接口适配层共用）。超出并发上限抛 ValueError。"""
+    """建 Run 并在后台开始（/runs 与 /invoke 共用）。超出并发上限抛 ValueError。"""
     rs = st.RunStore(app.state.redis_manager.client)
     userid = payload["user"]["userid"]
     key = rs._user_key(userid)
@@ -147,6 +151,23 @@ async def runs_cancel(request: Request, run_id: str, authorization: str = Header
     if ok is None:
         return _err("not_found", "Run 不存在或已过期", 404)
     return {"ok": True, "data": {"cancelled": ok}}
+
+
+@router.post("/threads/reset")
+async def threads_reset(request: Request, authorization: str = Header(default="")):
+    """清空一个会话线程的上下文（聊天里的 :clear 一类指令）。"""
+    if not _authorized(authorization):
+        return _err("unauthorized", "鉴权失败", 401)
+    try:
+        thread_id = str((await request.json()).get("thread_id") or "")
+    except (AttributeError, json.JSONDecodeError):
+        thread_id = ""
+    if not thread_id:
+        return _err("invalid_args", "缺少 thread_id")
+    checkpointer = getattr(request.app.state, "checkpointer", None)
+    if checkpointer is not None:
+        await checkpointer.adelete_thread(thread_id)
+    return {"ok": True, "data": {}}
 
 
 async def cancel_run(app, run_id: str) -> Optional[bool]:

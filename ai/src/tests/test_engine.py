@@ -261,6 +261,72 @@ async def test_card_in_run_parts(env):
     assert tool["title"] == "展示结果卡片"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("decision", ["approved", "rejected"])
+async def test_employee_send_always_confirms(env, decision):
+    from engine.api import create_run, decide
+
+    def sent():
+        lines = env.log.read_text().splitlines() if env.log.exists() else []
+        return [line for line in lines if line.startswith("message send")]
+
+    send = AIMessage(content="", tool_calls=[{"id": "call_send", "name": "doo",
+                                              "args": {"args": ["message", "send", "--dialog", "7", "--text", "开会", "-y"]}}])
+    env.holder["model"] = ScriptedModel(script=[send, AIMessage(content="好了")])
+    run = await create_run(env.app, payload(employee={"name": "小项", "skills": ["message"]}, input={"text": "通知开会"}))
+    waiting = await wait_status(env.app, run["id"], {"waiting_confirm", "error", "done"})
+    assert waiting["status"] == "waiting_confirm", waiting.get("error")
+    assert sent() == []
+    confirm = next(p for p in waiting["parts"] if p["type"] == "confirm")
+    assert "会话 #7" in confirm["summary"] and "开会" in confirm["summary"]
+
+    await decide(env.app, run["id"], {"call_send": decision}, by=990001)
+    done = await wait_status(env.app, run["id"], {"done", "error"})
+    assert done["status"] == "done", done.get("error")
+    assert sent() == (["message send --dialog 7 --text 开会 --yes --json"] if decision == "approved" else [])
+
+
+@pytest.mark.asyncio
+async def test_employee_without_skill_never_runs_command(env):
+    from engine.api import create_run
+
+    env.holder["model"] = ScriptedModel(script=[delete_call(), AIMessage(content="我不会做这个")])
+    run = await create_run(env.app, payload(employee={"name": "小项", "skills": ["message"]}))
+    done = await wait_status(env.app, run["id"], {"waiting_confirm", "done", "error"})
+    assert done["status"] == "done", done.get("error")
+    assert "task delete" not in (env.log.read_text() if env.log.exists() else "")
+
+
+@pytest.mark.asyncio
+async def test_usage_recorded_once(env):
+    from engine import usage
+    from engine.api import create_run
+    from engine.runner import notify
+    from engine.store import RunStore
+
+    client = env.app.state.redis_manager.client
+    employee, member = uuid.uuid4().int % 10**9, uuid.uuid4().int % 10**9
+    env.holder["model"] = ScriptedModel(script=[AIMessage(content="好")])
+    run = await create_run(env.app, payload(
+        employee={"userid": employee, "skills": []},
+        user={"userid": member, "token": "t"},
+        input={"text": "你好"},
+    ))
+    await wait_status(env.app, run["id"], {"done"})
+    await notify(env.app, await RunStore(client).get(run["id"]))  # 重复通知不重复记
+    data = await usage.summary(client)
+    assert [r["runs"] for r in data["employees"] if r["userid"] == employee] == [1]
+    assert [r["runs"] for r in data["users"] if r["userid"] == member] == [1]
+
+
+@pytest.mark.asyncio
+async def test_bot_input_strips_image_tags():
+    from engine.api import normalize_payload
+
+    body = normalize_payload(payload(kind="bot", input={"text": '看 <img src="x.png">'}))
+    assert "<img" not in body["input"]["text"]
+
+
 def test_render_markdown_fallback():
     from engine.events import render_markdown
 

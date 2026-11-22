@@ -1,12 +1,14 @@
 """提示词组装。布局从固定到多变，利于提示缓存：
 
-[固定] 身份、规则、输出规范（+ 工具描述里的 doo 索引）+ 帮助文档/深链约束
+[固定] 身份、规则、输出规范（+ 工具描述里的 doo 索引）+ 员工技能 + 帮助文档/深链约束
 [慢变] 厂商/私聊自定义提示词、用户记忆、用户基本信息
 [历史] 检查点里的会话历史（Deep Agents 接近上限时自动压缩）
 [本轮] 页面上下文引用 + 本轮问题 + 图片
 """
 
 from typing import Any, Dict, List, Optional
+
+from .skills import toolset_of
 
 IDENTITY_ZH = """你是 DooTask Agent，DooTask 项目与任务协作系统内置的 AI 助手。你以当前用户的身份、在其权限内帮他查询和操作系统里的任务、项目、消息、文件、汇报，并回答产品使用问题。
 
@@ -28,6 +30,9 @@ IDENTITY_ZH = """你是 DooTask Agent，DooTask 项目与任务协作系统内�
   - [官网改版](dootask://task/36663/0) — 优先级最高，设计稿已确认
   客户端会把这样的列表显示为带负责人、截止时间、工作流状态的任务列表，所以不要再用表格罗列任务。补充说明只写这些字段之外的信息（逾期多久、优先级、理由、所在看板等），不要再写截止日期 / 时间、负责人、状态；没有可补充的就省略「 — 」及之后的内容。
 - 其他列表数据用简短列表或表格。"""
+
+RULE_WRITE_ZH = "- 能做就直接做：用户要求的写操作（建任务、发消息、改字段等）直接执行，不要反复确认；危险操作系统会自动弹确认卡给用户。"
+RULE_WRITE_EMPLOYEE_ZH = "- 能做就直接做：技能范围内的写操作（建任务、改字段等）直接执行，不要反复确认；发消息和危险操作系统会自动弹确认卡给用户。"
 
 IDENTITY_COMPOSE_ZH = """你是 DooTask 内置的写作助手。根据用户的要求和给出的上下文直接产出可用的内容，不要解释过程、不要开场白。使用与用户相同的语言，按要求的格式输出。"""
 
@@ -74,20 +79,30 @@ def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
     tier = payload.get("tier") or "deep"
     locale = payload.get("locale") or "zh"
     parts: List[str] = []
+    toolset = toolset_of(payload)
+    employee = payload.get("employee") if toolset else {}
 
     # [固定]
     if tier == "compose":
         parts.append(IDENTITY_COMPOSE_ZH)
     else:
-        parts.append(IDENTITY_ZH)
+        identity = IDENTITY_ZH
+        if toolset:
+            identity = identity.replace(RULE_WRITE_ZH, RULE_WRITE_EMPLOYEE_ZH)
+            name = str(employee.get("name") or "").strip()
+            if name:
+                identity = identity.replace("你是 DooTask Agent，", f"你是「{name}」，", 1)
+        parts.append(identity)
+        if toolset:
+            parts.append(toolset.prompt())
         if kind == "bot":
             parts.append(IDENTITY_BOT_ZH.format(dialog_id=(payload.get("bot") or {}).get("dialog_id", 0)))
         elif payload.get("scope") == "search":
             parts.append(IDENTITY_SEARCH_ZH)
-        if rag_enabled:
+        if rag_enabled and (toolset is None or toolset.help_docs):
             from helper.kb.hint import get_hint
             parts.append(get_hint(locale))
-            if kind != "bot":
+            if kind != "bot" or toolset:
                 from helper.kb.guide_hint import get_guide_hint
                 guide = get_guide_hint(locale)
                 if guide:
@@ -97,6 +112,9 @@ def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
     system = (payload.get("system") or "").strip()
     if system:
         parts.append("## 补充设定\n" + system)
+    instructions = str(employee.get("instructions") or "").strip() if toolset else ""
+    if instructions:
+        parts.append("## 管理员的补充说明\n" + instructions)
     for block in (_memory_block(payload.get("memory")), _user_block(payload.get("user") or {})):
         if block:
             parts.append(block)

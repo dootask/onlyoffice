@@ -2,7 +2,7 @@ import json
 import logging
 import re
 from functools import wraps
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Collection, Dict, List, Optional
 
 from langchain_core.tools import BaseTool, ToolException
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -165,8 +165,9 @@ def _load_custom_mcp_config(mcp_entry: Dict[str, object], server_key: str) -> Op
 
 async def load_mcp_tools_for_model(
     model_name: str,
+    server_ids: Optional[Collection[str]] = None,
 ) -> List[object]:
-    """加载管理员自接的外部 MCP 工具（DooTask 自身能力由引擎的 doo 工具承担）。"""
+    """加载管理员自接的外部 MCP 工具（DooTask 自身能力由引擎的 doo 工具承担）。server_ids 为 None 时不按服务器过滤。"""
     try:
         config_data = load_mcp_config_data(fallback_empty=True)
     except MCPConfigError:
@@ -183,6 +184,8 @@ async def load_mcp_tools_for_model(
         if not isinstance(mcp, dict):
             continue
         if mcp.get("enabled") is False:
+            continue
+        if server_ids is not None and str(mcp.get("id") or "").strip() not in server_ids:
             continue
         if not _mcp_supports_model(mcp, model_name):
             continue
