@@ -21,16 +21,20 @@ fields:
 
 # 0.7.0 起：应用窗口新配置（key / chrome / permissions）+ @dootask/tools 2.x，设置页接口只认管理员应用令牌
 permissions:
-  - assistant/models # 助手卡片上的模型标签
-  - users/search/ai # 「开始聊天」找到对应的 AI 机器人
-  - system/setting/aibot # 读写模型设置（主程序自己限管理员）
+  - system/setting/aibot # 读写模型来源（主程序自己限管理员）
+  - employee/lists # 管理员看全部员工和可选模型
+  - employee/available # 成员看自己能用的员工
+  - employee/create # 新建员工（主程序自己限管理员）
+  - employee/update # 修改、停用员工（主程序自己限管理员）
+  - users/department/list # 设置「谁能用」时选部门
+  - system/imgupload # 上传员工头像
 
 menu_items:
   - key: home
     location: application
     label:
-      en: AI Assistants
-      zh: AI 助手
+      en: AI
+      zh: AI
     url: "ai/?theme={system_theme}&lang={system_lang}"
     chrome: immersive
 require_version:

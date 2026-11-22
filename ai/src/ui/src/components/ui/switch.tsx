@@ -6,10 +6,11 @@ export interface SwitchProps {
   onCheckedChange?: (checked: boolean) => void
   disabled?: boolean
   className?: string
+  "aria-label"?: string
 }
 
 export const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
-  ({ id, checked, onCheckedChange, disabled, className = "" }, ref) => {
+  ({ id, checked, onCheckedChange, disabled, className = "", "aria-label": label }, ref) => {
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       onCheckedChange?.(e.target.checked)
     }
@@ -23,6 +24,8 @@ export const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
           ref={ref}
           id={id}
           type="checkbox"
+          role="switch"
+          aria-label={label}
           checked={checked}
           onChange={handleChange}
           disabled={disabled}

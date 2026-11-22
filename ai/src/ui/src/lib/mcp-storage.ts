@@ -1,97 +1,33 @@
-import { pluginFetch } from "@/lib/dootask"
-import {
-  type MCPConfig,
-  type MCPConfigList,
-  createMcpId,
-} from "@/data/mcp-config"
+import { pluginData, pluginFetch } from "@/lib/dootask"
+import { type MCPConfig, type MCPConfigList, createMcpId } from "@/data/mcp-config"
 
-const normalizeMcpConfig = (mcp: Partial<MCPConfig>): MCPConfig => {
-  return {
-    id: mcp.id ?? createMcpId(),
-    name: typeof mcp.name === "string" ? mcp.name : "",
-    config: typeof mcp.config === "string" ? mcp.config : "",
-    supportedModels: Array.isArray(mcp.supportedModels) ? mcp.supportedModels : [],
-    enabled: mcp.enabled ?? true,
-  }
-}
+const normalize = (mcp: Partial<MCPConfig>): MCPConfig => ({
+  id: mcp.id ?? createMcpId(),
+  name: typeof mcp.name === "string" ? mcp.name : "",
+  config: typeof mcp.config === "string" ? mcp.config : "",
+  supportedModels: Array.isArray(mcp.supportedModels) ? mcp.supportedModels : [],
+  enabled: mcp.enabled ?? true,
+})
 
-const ensureMcpIds = (mcps: Partial<MCPConfig>[] = []) => mcps.map((mcp) => normalizeMcpConfig(mcp))
-
-/**
- * 从本地文件加载MCP配置列表
- */
+// 保存是整份覆盖：读失败必须报出来，不能当成空列表，否则下一次保存会把原有配置冲掉
 export const loadMCPConfigs = async (): Promise<MCPConfig[]> => {
-  try {
-    const response = await pluginFetch(`/ai/mcp/config`)
-    if (!response.ok) {
-      if (response.status === 404) {
-        return []
-      }
-      throw new Error(`Failed to load MCP configs: ${response.statusText}`)
-    }
-    const result = await response.json()
-    if (result.code === 200 && result.data) {
-      const data: MCPConfigList = result.data
-      return ensureMcpIds(data.mcps)
-    }
-    return []
-  } catch (error) {
-    console.error("Error loading MCP configs:", error)
-    return []
-  }
+  const response = await pluginFetch("/ai/mcp/config")
+  if (response.status === 404) return []
+  const result: { code?: number; error?: string; data?: MCPConfigList } | null = await response
+    .json()
+    .catch(() => null)
+  if (!response.ok || result?.code !== 200) throw new Error(result?.error || "")
+  return (result.data?.mcps ?? []).map(normalize)
 }
 
-/**
- * 保存MCP配置列表到本地文件
- */
 export const saveMCPConfigs = async (mcps: MCPConfig[]): Promise<void> => {
-  try {
-    const response = await pluginFetch(`/ai/mcp/config`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ mcps }),
-    })
-    if (!response.ok) {
-      throw new Error(`Failed to save MCP configs: ${response.statusText}`)
-    }
-    const result = await response.json()
-    if (result.code !== 200) {
-      throw new Error(result.error || "Failed to save MCP configs")
-    }
-  } catch (error) {
-    console.error("Error saving MCP configs:", error)
-    throw error
-  }
+  await pluginData("/ai/mcp/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mcps }),
+  })
 }
 
-/**
- * 添加或更新MCP配置
- */
-export const saveMCPConfig = async (mcp: MCPConfig, existingMcps: MCPConfig[]): Promise<MCPConfig[]> => {
-  const target = normalizeMcpConfig(mcp)
-  const index = existingMcps.findIndex((existing) => existing.id === target.id)
-  let newMcps: MCPConfig[]
-
-  if (index >= 0) {
-    // 更新现有配置
-    newMcps = [...existingMcps]
-    newMcps[index] = target
-  } else {
-    // 添加新配置
-    newMcps = [...existingMcps, target]
-  }
-
-  await saveMCPConfigs(newMcps)
-  return newMcps
-}
-
-/**
- * 删除MCP配置
- */
-export const deleteMCPConfig = async (id: string, existingMcps: MCPConfig[]): Promise<MCPConfig[]> => {
-  const newMcps = existingMcps.filter((m) => m.id !== id)
-  await saveMCPConfigs(newMcps)
-  return newMcps
-}
+/** 列表为空表示所有模型都能用 */
+export const mcpSupports = (mcp: MCPConfig, modelId: string) =>
+  mcp.supportedModels.length === 0 || mcp.supportedModels.some((model) => model.id === modelId)

@@ -38,7 +38,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { ArrowDown, ArrowUp, Eye, EyeOff, Move, Plug, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, Move, Plug, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -65,7 +65,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { parseModelNames, serializeModels, THINKING_EFFORTS, type ThinkingEffort } from "@/lib/aibot"
+import { mcpSupports } from "@/lib/mcp-storage"
+import { parseModelNames, serializeModels, THINKING_EFFORTS, type ThinkingEffort } from "@/lib/models"
+import { useMediaQuery } from "@/lib/use-media-query"
 import type { MCPConfig } from "@/data/mcp-config"
 import { useI18n } from "@/lib/i18n-context"
 import { cn } from "@/lib/utils"
@@ -182,20 +184,12 @@ function DragHandle({ label, disabled }: { label: string; disabled?: boolean }) 
 export interface ModelListTableProps {
   value: string
   onChange: (next: string) => void
-  modelLabel: string
-  displayLabel: string
-  actionLabel: string
-  addButtonLabel: string
-  emptyLabel: string
-  removeLabel: string
-  removeSelectedLabel: string
-  modelPlaceholder: string
-  labelPlaceholder: string
-  maxLength?: number
+  maxLength: number
   disabled?: boolean
-  mcps?: MCPConfig[]
-  onToggleModelMcp?: (modelId: string, mcpId: string, checked: boolean) => void
-  onApplyModelMcpToAll?: (sourceModelId: string, allModelIds: string[]) => void
+  /** null = 没读到 MCP 配置，不能改 */
+  mcps: MCPConfig[] | null
+  onToggleModelMcp: (model: { id: string; name: string }, mcpId: string, checked: boolean) => void
+  onApplyModelMcpToAll: (sourceModelId: string, models: { id: string; name: string }[]) => void
   // 新拉取加入的模型 code，命中行用背景色高亮
   highlightedValues?: string[]
 }
@@ -208,15 +202,6 @@ export interface ModelListTableHandle {
 export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTableProps>(({
   value,
   onChange,
-  modelLabel,
-  displayLabel,
-  actionLabel,
-  addButtonLabel,
-  emptyLabel,
-  removeLabel,
-  removeSelectedLabel,
-  modelPlaceholder,
-  labelPlaceholder,
   maxLength,
   disabled,
   mcps,
@@ -230,7 +215,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
     [highlightedValues],
   )
   const enabledMcps = useMemo(
-    () => (mcps ?? []).filter((mcp) => mcp.enabled !== false),
+    () => mcps?.filter((mcp) => mcp.enabled) ?? null,
     [mcps],
   )
   // MCP 相关数据/回调放进 ref，避免它们进 columns 依赖：勾选 MCP 会改变 enabledMcps，
@@ -395,18 +380,11 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
     [updateRows],
   )
 
-  // 仅桌面端（有精确指针的鼠标环境）启用拖拽排序；触摸端沿用上/下箭头
-  const [isDesktopPointer, setIsDesktopPointer] = useState(false)
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-      return
-    }
-    const query = window.matchMedia("(pointer: fine)")
-    const update = () => setIsDesktopPointer(query.matches)
-    update()
-    query.addEventListener?.("change", update)
-    return () => query.removeEventListener?.("change", update)
-  }, [])
+  const narrow = useMediaQuery("(max-width: 767px)")
+  const finePointer = useMediaQuery("(pointer: fine)")
+  // 宽屏且有鼠标才拖拽排序；触屏和窄屏用上下箭头
+  const draggable = finePointer && !narrow
+  const [expandedId, setExpandedId] = useState<string | null>(null)
 
   // 指针需移动 4px 才算拖拽，避免点击手柄误触；键盘可 Tab 到手柄后用方向键排序
   const sensors = useSensors(
@@ -436,7 +414,9 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
   )
 
   const handleAddRow = useCallback(() => {
-    updateRows((prev) => [...prev, createRow()], true)
+    const row = createRow()
+    updateRows((prev) => [...prev, row], true)
+    setExpandedId(row.id)
   }, [updateRows])
 
   const handleToggleAll = useCallback((checked: boolean) => {
@@ -506,11 +486,11 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
       },
       {
         accessorKey: "value",
-        header: () => modelLabel,
+        header: () => t("models.model"),
         cell: ({ row }) => (
           <Input
             value={row.original.value}
-            placeholder={modelPlaceholder}
+            placeholder={t("models.modelPlaceholder")}
             onChange={(event) => handleCellChange(row.original.id, "value", event.target.value)}
             disabled={disabled}
             onFocus={() => handleCellFocus(row.original.id, "value")}
@@ -525,11 +505,11 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
       },
       {
         accessorKey: "label",
-        header: () => displayLabel,
+        header: () => t("models.label"),
         cell: ({ row }) => (
           <Input
             value={row.original.label}
-            placeholder={labelPlaceholder}
+            placeholder={t("models.labelPlaceholder")}
             onChange={(event) => handleCellChange(row.original.id, "label", event.target.value)}
             disabled={disabled}
             onFocus={() => handleCellFocus(row.original.id, "label")}
@@ -544,7 +524,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
       },
       {
         id: "thinking",
-        header: () => t("sheet.models.column.thinking"),
+        header: () => t("models.thinking"),
         cell: ({ row }) => (
           <Select
             value={row.original.thinking}
@@ -557,7 +537,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
             <SelectContent>
               {THINKING_EFFORTS.map((level) => (
                 <SelectItem key={level} value={level}>
-                  {t(`sheet.models.thinking.${level}`)}
+                  {t(`models.effort.${level}`)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -569,15 +549,11 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
       },
       {
         id: "mcp",
-        header: () => t("sheet.models.column.mcp"),
+        header: () => t("models.mcp"),
         cell: ({ row, table }) => {
           const modelId = row.original.value.trim()
           const enabledMcpsNow = enabledMcpsRef.current
-          const count = modelId
-            ? enabledMcpsNow.filter((mcp) =>
-                (mcp.supportedModels ?? []).some((m) => m.id === modelId),
-              ).length
-            : 0
+          const count = modelId ? (enabledMcpsNow?.filter((mcp) => mcpSupports(mcp, modelId)).length ?? 0) : 0
           return (
             <Popover modal>
               <PopoverTrigger asChild>
@@ -599,64 +575,69 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                 onOpenAutoFocus={(event) => event.preventDefault()}
               >
                 <div className="px-3 pt-3 text-sm font-medium">
-                  {t("sheet.models.mcpPickerTitle")}
+                  {t("models.mcpPickerTitle")}
                   {modelId && <span className="text-text-2"> · {modelId}</span>}
                 </div>
                 {!modelId ? (
                   <p className="px-3 py-3 text-sm text-text-2">
-                    {t("sheet.models.mcpNeedId")}
+                    {t("models.mcpNeedId")}
                   </p>
+                ) : !enabledMcpsNow ? (
+                  <p className="px-3 py-3 text-sm text-text-2">{t("models.mcpUnavailable")}</p>
                 ) : enabledMcpsNow.length === 0 ? (
                   <p className="px-3 py-3 text-sm text-text-2">
-                    {t("sheet.models.mcpEmpty")}
+                    {t("models.mcpEmpty")}
                   </p>
                 ) : (
                   <>
                     <ScrollArea className="max-h-60">
                       <ul className="space-y-2 px-3 py-3">
                         {enabledMcpsNow.map((mcp) => {
-                          const checked = (mcp.supportedModels ?? []).some((m) => m.id === modelId)
+                          const unrestricted = mcp.supportedModels.length === 0
                           return (
-                            <li key={mcp.id} className="flex items-center gap-2">
+                            <li key={mcp.id}>
                               <Checkbox
-                                id={`mcp-${mcp.id}-${row.original.id}`}
-                                checked={checked}
-                                disabled={disabled}
+                                checked={mcpSupports(mcp, modelId)}
+                                disabled={disabled || unrestricted}
                                 onCheckedChange={(next) =>
-                                  onToggleModelMcpRef.current?.(modelId, mcp.id, next === true)
+                                  onToggleModelMcpRef.current(
+                                    { id: modelId, name: row.original.label.trim() || modelId },
+                                    mcp.id,
+                                    next,
+                                  )
                                 }
-                              />
-                              <label
-                                htmlFor={`mcp-${mcp.id}-${row.original.id}`}
-                                className="cursor-pointer text-sm leading-none"
                               >
                                 {mcp.name}
-                              </label>
+                                {unrestricted && (
+                                  <span className="ml-2 text-xs text-text-3">{t("models.mcpUnrestricted")}</span>
+                                )}
+                              </Checkbox>
                             </li>
                           )
                         })}
                       </ul>
                     </ScrollArea>
-                    {onApplyModelMcpToAllRef.current && (
-                      <div className="p-2 pt-0">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="w-full"
-                          disabled={disabled}
-                          onClick={() => {
-                            const allModelIds = table
-                              .getRowModel()
-                              .rows.map((item) => item.original.value.trim())
-                              .filter(Boolean)
-                            onApplyModelMcpToAllRef.current?.(modelId, allModelIds)
-                          }}
-                        >
-                          {t("sheet.models.mcpApplyAll")}
-                        </Button>
-                      </div>
-                    )}
+                    <div className="p-2 pt-0">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="w-full"
+                        disabled={disabled}
+                        onClick={() => {
+                          const models = table
+                            .getRowModel()
+                            .rows.map(({ original }) => ({
+                              id: original.value.trim(),
+                              name: original.label.trim() || original.value.trim(),
+                            }))
+                            .filter((model) => model.id)
+                          onApplyModelMcpToAllRef.current(modelId, models)
+                        }}
+                      >
+                        {t("models.mcpApplyAll")}
+                      </Button>
+                    </div>
                   </>
                 )}
               </PopoverContent>
@@ -670,7 +651,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
       },
       {
         id: "actions",
-        header: () => <span className="sr-only">{actionLabel}</span>,
+        header: () => <span className="sr-only">{t("models.actions")}</span>,
         cell: ({ row, table }) => {
           const index = table.getRowModel().rows.findIndex((item) => item.id === row.id)
           const isFirst = index === 0
@@ -678,8 +659,8 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
           const isHidden = row.original.hidden
           return (
             <div className="flex items-center justify-center gap-1">
-              {isDesktopPointer && (
-                <DragHandle label={t("sheet.models.dragHandle")} disabled={disabled} />
+              {draggable && (
+                <DragHandle label={t("models.dragHandle")} disabled={disabled} />
               )}
               <Button
                 type="button"
@@ -687,7 +668,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                 size="icon"
                 onClick={() => handleToggleHidden(row.original.id)}
                 disabled={disabled}
-                title={isHidden ? t("sheet.models.show") : t("sheet.models.hide")}
+                title={isHidden ? t("models.show") : t("models.hide")}
               >
                 {isHidden ? (
                   <EyeOff className="h-4 w-4 text-text-2" />
@@ -695,10 +676,10 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                   <Eye className="h-4 w-4" />
                 )}
                 <span className="sr-only">
-                  {isHidden ? t("sheet.models.show") : t("sheet.models.hide")}
+                  {isHidden ? t("models.show") : t("models.hide")}
                 </span>
               </Button>
-              {!isDesktopPointer && (
+              {!draggable && (
                 <>
                   <Button
                     type="button"
@@ -708,7 +689,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                     disabled={disabled || isFirst}
                   >
                     <ArrowUp className="h-4 w-4" />
-                    <span className="sr-only">Move up</span>
+                    <span className="sr-only">{t("models.moveUp")}</span>
                   </Button>
                   <Button
                     type="button"
@@ -718,7 +699,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                     disabled={disabled || isLast}
                   >
                     <ArrowDown className="h-4 w-4" />
-                    <span className="sr-only">Move down</span>
+                    <span className="sr-only">{t("models.moveDown")}</span>
                   </Button>
                 </>
               )}
@@ -730,21 +711,20 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                 disabled={disabled}
               >
                 <Trash2 className="h-4 w-4" />
-                <span className="sr-only">{removeLabel}</span>
+                <span className="sr-only">{t("models.remove")}</span>
               </Button>
             </div>
           )
         },
         meta: {
-          headerClassName: isDesktopPointer ? "w-[120px]" : "w-[156px]",
+          headerClassName: draggable ? "w-[120px]" : "w-[156px]",
           cellClassName: "text-center",
         },
       },
     ],
     [
-      actionLabel,
       disabled,
-      displayLabel,
+      draggable,
       selectedIds,
       handleToggleAll,
       handleToggleRow,
@@ -755,11 +735,6 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
       handleRemoveRow,
       handleToggleHidden,
       handleThinkingChange,
-      isDesktopPointer,
-      labelPlaceholder,
-      modelLabel,
-      modelPlaceholder,
-      removeLabel,
       t,
     ],
   )
@@ -798,7 +773,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
   const currentLength = serializedValue.length
   const isAddDisabled =
     disabled ||
-    (typeof maxLength === "number" && maxLength > 0 && currentLength >= maxLength)
+    currentLength >= maxLength
 
   const rowClassName = (row: Row<ModelTableRow>) =>
     cn(
@@ -816,66 +791,116 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
       </TableCell>
     ))
 
+  // 窄屏每个模型一行，点开后用和表格相同的单元格编辑
+  const renderNarrowRow = (row: Row<ModelTableRow>) => {
+    const cells = new Map(row.getVisibleCells().map((cell) => [cell.column.id, cell]))
+    const render = (id: string) => {
+      const cell = cells.get(id)
+      return cell && flexRender(cell.column.columnDef.cell, cell.getContext())
+    }
+    const expanded = expandedId === row.id
+    const { value: modelId, label, hidden } = row.original
+    return (
+      <li key={row.id} className={cn("py-2.5", rowClassName(row))}>
+        <div className="flex items-center gap-3">
+          {render("select")}
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+            aria-expanded={expanded}
+            onClick={() => setExpandedId(expanded ? null : row.id)}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm">{label || modelId || t("models.unnamed")}</span>
+              <span className="block truncate font-mono text-xs text-text-3">{modelId}</span>
+            </span>
+            {hidden && <EyeOff className="h-4 w-4 shrink-0 text-text-3" />}
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-text-3 transition-transform", expanded && "rotate-180")} />
+          </button>
+        </div>
+        {expanded && (
+          <div className="space-y-2 pb-1 pt-3">
+            {render("value")}
+            {render("label")}
+            <div className="flex flex-wrap items-center gap-2">
+              {render("thinking")}
+              {render("mcp")}
+              <div className="ml-auto">{render("actions")}</div>
+            </div>
+          </div>
+        )}
+      </li>
+    )
+  }
+
   return (
     <div>
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead
-                    key={header.id}
-                    className={cn(
-                      "whitespace-nowrap",
-                      header.column.columnDef.meta?.headerClassName,
-                    )}
+      {narrow ? (
+        rows.length ? (
+          <ul className="divide-y divide-separator">{table.getRowModel().rows.map(renderNarrowRow)}</ul>
+        ) : (
+          <p className="py-6 text-center text-sm text-text-2">{t("models.empty")}</p>
+        )
+      ) : (
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => (
+                    <TableHead
+                      key={header.id}
+                      className={cn(
+                        "whitespace-nowrap",
+                        header.column.columnDef.meta?.headerClassName,
+                      )}
+                    >
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(header.column.columnDef.header, header.getContext())}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {table.getRowModel().rows.length ? (
+                draggable ? (
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+                    onDragEnd={handleDragEnd}
                   >
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length ? (
-              isDesktopPointer ? (
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  modifiers={[restrictToVerticalAxis, restrictToParentElement]}
-                  onDragEnd={handleDragEnd}
-                >
-                  <SortableContext
-                    items={table.getRowModel().rows.map((row) => row.original.id)}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    {table.getRowModel().rows.map((row) => (
-                      <SortableRow key={row.id} id={row.original.id} className={rowClassName(row)}>
-                        {renderRowCells(row)}
-                      </SortableRow>
-                    ))}
-                  </SortableContext>
-                </DndContext>
+                    <SortableContext
+                      items={table.getRowModel().rows.map((row) => row.original.id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      {table.getRowModel().rows.map((row) => (
+                        <SortableRow key={row.id} id={row.original.id} className={rowClassName(row)}>
+                          {renderRowCells(row)}
+                        </SortableRow>
+                      ))}
+                    </SortableContext>
+                  </DndContext>
+                ) : (
+                  table.getRowModel().rows.map((row) => (
+                    <TableRow key={row.id} className={rowClassName(row)}>
+                      {renderRowCells(row)}
+                    </TableRow>
+                  ))
+                )
               ) : (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.id} className={rowClassName(row)}>
-                    {renderRowCells(row)}
-                  </TableRow>
-                ))
-              )
-            ) : (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-16 text-center text-sm text-text-2">
-                  {emptyLabel}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
+                <TableRow>
+                  <TableCell colSpan={columns.length} className="h-16 text-center text-sm text-text-2">
+                    {t("models.empty")}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -884,7 +909,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
           onClick={handleAddRow}
           disabled={isAddDisabled}
         >
-          {addButtonLabel}
+          {t("models.add")}
         </Button>
         {selectedCount > 0 && (
           <>
@@ -896,7 +921,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
               disabled={disabled}
             >
               <EyeOff className="h-4 w-4" />
-              {t("sheet.models.hideSelected")}
+              {t("models.hideSelected")}
             </Button>
             <Button
               type="button"
@@ -906,7 +931,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
               disabled={disabled}
             >
               <Eye className="h-4 w-4" />
-              {t("sheet.models.showSelected")}
+              {t("models.showSelected")}
             </Button>
             <Button
               type="button"
@@ -915,7 +940,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
               onClick={handleRemoveSelected}
               disabled={disabled}
             >
-              {removeSelectedLabel} ({selectedCount})
+              {t("models.removeSelected", { count: selectedCount })}
             </Button>
           </>
         )}

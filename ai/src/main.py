@@ -206,16 +206,6 @@ async def gateway_email_send(request: Request, gateway_token: str = Header(defau
     return await _gateway_call("POST", "/email/send", json_body=body, token=gateway_token)
 
 
-@app.get('/gateway/me', dependencies=[Depends(require_admin)])
-async def gateway_me(gateway_token: str = Header(default="", alias="X-Gateway-Token")):
-    return await _gateway_call("GET", "/me", token=gateway_token)
-
-
-@app.get('/gateway/balance', dependencies=[Depends(require_admin)])
-async def gateway_balance(gateway_token: str = Header(default="", alias="X-Gateway-Token")):
-    return await _gateway_call("GET", "/balance", token=gateway_token)
-
-
 @app.get('/gateway/overview', dependencies=[Depends(require_admin)])
 async def gateway_overview(gateway_token: str = Header(default="", alias="X-Gateway-Token")):
     return await _gateway_call("GET", "/overview", token=gateway_token)

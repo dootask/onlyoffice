@@ -14,6 +14,7 @@ from helper.utils import process_html_content
 
 from . import events as ev
 from . import store as st
+from . import threads
 from .runner import agent_key, execute, notify, result_of
 
 logger = logging.getLogger("ai")
@@ -77,6 +78,8 @@ async def create_run(app, payload: Dict[str, Any]) -> Dict[str, Any]:
     await rs.client.zremrangebyscore(key, 0, time.time() - st.SEGMENT_LOCK_TTL)
     if await rs.client.zcard(key) >= st.USER_CONCURRENCY:
         raise OverflowError(f"同时运行的任务过多（上限 {st.USER_CONCURRENCY} 个），请稍后再试")
+    resolve = threads.reset if payload.get("reset") else threads.current
+    payload["checkpoint_thread"] = await resolve(rs.client, payload["thread_id"])
     run = {"payload": payload}
     if payload.get("run_id"):
         run["id"] = str(payload["run_id"])
@@ -164,9 +167,7 @@ async def threads_reset(request: Request, authorization: str = Header(default=""
         thread_id = ""
     if not thread_id:
         return _err("invalid_args", "缺少 thread_id")
-    checkpointer = getattr(request.app.state, "checkpointer", None)
-    if checkpointer is not None:
-        await checkpointer.adelete_thread(thread_id)
+    await threads.reset(request.app.state.redis_manager.client, thread_id)
     return {"ok": True, "data": {}}
 
 
@@ -252,7 +253,7 @@ async def decide(app, run_id: str, decisions: Dict[Any, str], by: Any = None):
 
 
 async def sweep_expired(app) -> None:
-    """周期扫描等待确认超时的 Run：未决项按"已过期"（视为拒绝）继续执行。"""
+    """周期扫描：等待确认超时的 Run 按"已过期"（视为拒绝）继续执行；删除重置后退役的线程。"""
     while True:
         try:
             await asyncio.sleep(SWEEP_INTERVAL)
@@ -265,7 +266,8 @@ async def sweep_expired(app) -> None:
                 undecided = {p["id"]: "expired" for p in run.get("pending_confirms") or []
                              if p["id"] not in (run.get("decisions") or {})}
                 await decide(app, run_id, undecided)
+            await threads.sweep(rs.client, app.state.checkpointer)
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001
-            logger.warning("确认超时扫描失败：%s", e)
+            logger.warning("周期扫描失败：%s", e)

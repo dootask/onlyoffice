@@ -18,7 +18,7 @@ from helper.utils import get_model_instance
 from .cards import ShowCardTool
 from .doo import DooTool, describe_tool
 from .prompts import build_system_prompt, page_context_text
-from .skills import toolset_of
+from .skills import change_note, toolset_of
 
 logger = logging.getLogger("ai")
 
@@ -117,7 +117,7 @@ async def prepare(payload: Dict[str, Any], *, checkpointer, rag_enabled: bool) -
 
     tools = await _tools(payload, rag_enabled) if tier != "compose" else []
     graph = build_agent(payload, tools, checkpointer=checkpointer if tier != "compose" else None, rag_enabled=rag_enabled)
-    config = {"configurable": {"thread_id": payload["thread_id"]}, "recursion_limit": 200}
+    config = {"configurable": {"thread_id": payload["checkpoint_thread"]}, "recursion_limit": 200}
     return graph, config
 
 
@@ -143,6 +143,20 @@ async def build_input(payload: Dict[str, Any], graph, config: Dict[str, Any], *,
     if page:
         text = f"{page}\n\n{text}"
 
+    previous: List[BaseMessage] = []
+    if tier != "compose" and checkpointer is not None:
+        state = await graph.aget_state(config)
+        previous = (state.values.get("messages") or []) if state else []
+
+    # 每轮输入都记下当时的技能，下一轮据此知道有没有被调整
+    meta: Dict[str, Any] = {}
+    toolset = toolset_of(payload)
+    if toolset:
+        meta["skills"] = sorted(str(key) for key in payload["employee"].get("skills") or [])
+        last = next((m for m in reversed(previous) if isinstance(m, HumanMessage)), None)
+        if last is not None and last.additional_kwargs.get("skills") != meta["skills"]:
+            text = f"{change_note(toolset)}\n\n{text}"
+
     content: Any = text
     images = inp.get("images") or []
     if images:
@@ -155,13 +169,7 @@ async def build_input(payload: Dict[str, Any], graph, config: Dict[str, Any], *,
         content = blocks
 
     messages: List[BaseMessage] = []
-    seeded = False
-    if tier != "compose" and checkpointer is not None:
-        if payload.get("reset"):
-            await checkpointer.adelete_thread(payload["thread_id"])
-        state = await graph.aget_state(config)
-        seeded = bool(state and state.values.get("messages"))
-    if not seeded:
+    if not previous:
         messages.extend(_history_messages(payload.get("history")))
-    messages.append(HumanMessage(content=content))
+    messages.append(HumanMessage(content=content, additional_kwargs=meta))
     return {"messages": messages}

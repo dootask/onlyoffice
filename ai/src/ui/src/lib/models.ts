@@ -1,11 +1,3 @@
-import type { AIBotItem } from "@/data/aibots"
-import type { FieldConfig, BotConfig } from "@/data/aibot-config"
-
-export interface GeneratedField extends FieldConfig {
-  prop: string
-  originalProp: string
-}
-
 export type ThinkingEffort = "off" | "low" | "medium" | "high"
 
 export const THINKING_EFFORTS: ThinkingEffort[] = ["off", "low", "medium", "high"]
@@ -16,8 +8,6 @@ const normalizeThinking = (value: unknown): ThinkingEffort =>
 export interface ModelItem {
   id: string
   name: string
-  support_mcp: boolean
-  support_vision: boolean
   thinking: ThinkingEffort
   // 隐藏模型：仍保存在列表中，但 DooTask 核心展示给终端用户时会跳过（不删除、便于随时恢复）
   hidden?: boolean
@@ -26,8 +16,6 @@ export interface ModelItem {
 export interface ModelOption {
   value: string
   label: string
-  support_mcp: boolean
-  support_vision: boolean
   thinking: ThinkingEffort
   hidden: boolean
 }
@@ -38,8 +26,6 @@ const mapModelArray = (items: Partial<ModelItem>[]): ModelOption[] =>
     .map((item) => ({
       value: String(item.id),
       label: item.name || String(item.id),
-      support_mcp: item.support_mcp ?? false,
-      support_vision: item.support_vision ?? false,
       thinking: normalizeThinking(item.thinking),
       hidden: Boolean(item.hidden),
     }))
@@ -100,79 +86,9 @@ export const parseModelNames = (raw: string | ModelItem[] | undefined | null): M
       return {
         value,
         label: label || value,
-        support_mcp: false,
-        support_vision: false,
         thinking: "off" as ThinkingEffort,
         hidden: false,
       }
     })
     .filter((item) => item.value)
-}
-
-export const mergeFields = (
-  baseFields: FieldConfig[],
-  botConfig: BotConfig | undefined,
-  type: AIBotItem["value"],
-): GeneratedField[] => {
-  const prefixed = baseFields.map((field) => ({
-    ...field,
-    prop: `${type}_${field.prop}`,
-    originalProp: field.prop,
-  }))
-
-  botConfig?.extraFields?.forEach((extra) => {
-    const targetProp = `${type}_${extra.prop}`
-    const existingIndex = prefixed.findIndex((field) => field.prop === targetProp)
-    const newField = {
-      ...extra,
-      prop: targetProp,
-      originalProp: extra.prop,
-    } as Partial<GeneratedField>
-
-    if (existingIndex >= 0) {
-      const definedEntries = Object.entries(newField).filter(
-        ([, value]) => value !== undefined,
-      )
-      prefixed[existingIndex] = Object.assign(
-        {},
-        prefixed[existingIndex],
-        Object.fromEntries(definedEntries),
-      )
-    } else if (extra.after) {
-      const afterIndex = prefixed.findIndex(
-        (field) => field.prop === `${type}_${extra.after}`,
-      )
-      if (afterIndex >= 0) {
-        prefixed.splice(afterIndex + 1, 0, {
-          label: extra.label ?? extra.prop,
-          ...newField,
-        } as GeneratedField)
-        return
-      }
-      prefixed.push({
-        label: extra.label ?? extra.prop,
-        ...newField,
-      } as GeneratedField)
-    } else {
-      prefixed.push({
-        label: extra.label ?? extra.prop,
-        ...newField,
-      } as GeneratedField)
-    }
-  })
-
-  let sortIndex = 999999
-  prefixed.forEach((field) => {
-    if (typeof field.sort === "undefined") {
-      field.sort = ++sortIndex
-    }
-  })
-
-  // 隐藏字段：值仍保留在 formValues 中（如官方厂商的 key/base_url 由账号面板自动写入），仅不在表单里展示
-  const hidden = new Set(botConfig?.hiddenFields ?? [])
-  const visible = hidden.size
-    ? prefixed.filter((field) => !hidden.has(field.originalProp))
-    : prefixed
-
-  return visible.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
 }

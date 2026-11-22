@@ -388,3 +388,62 @@ def test_describe_longest_prefix():
 
 if os.environ.get("REDIS_HOST") is None:  # 本地无 Redis 时跳过需要 Redis 的用例
     pytestmark = [pytest.mark.skip(reason="需要 Redis")]
+
+
+@pytest.mark.asyncio
+async def test_reset_keeps_waiting_run_and_starts_clean(env):
+    from engine import threads
+    from engine.api import create_run, decide
+
+    env.holder["model"] = ScriptedModel(script=[delete_call(), AIMessage(content="已删除任务 5。")])
+    body = payload()
+    thread = body["thread_id"]
+    run = await create_run(env.app, body)
+    waiting = await wait_status(env.app, run["id"], {"waiting_confirm", "error", "done"})
+    assert waiting["status"] == "waiting_confirm", waiting.get("error")
+
+    fresh = ScriptedModel(script=[AIMessage(content="你好")])
+    env.holder["model"] = fresh
+    second = await create_run(env.app, payload(thread_id=thread, reset=True, input={"text": "新话题"}))
+    assert (await wait_status(env.app, second["id"], {"done", "error"}))["status"] == "done"
+    assert "删掉任务 5" not in str(fresh.calls[-1])
+
+    env.holder["model"] = ScriptedModel(script=[AIMessage(content="已删除任务 5。")])
+    await decide(env.app, run["id"], {"call_del": "approved"}, by=990001)
+    assert (await wait_status(env.app, run["id"], {"done", "error"}))["status"] == "done"
+    assert await threads.current(env.app.state.redis_manager.client, thread) == f"{thread}#1"
+
+
+@pytest.mark.asyncio
+async def test_retired_thread_is_deleted_by_sweep(env, monkeypatch):
+    from engine import threads
+    from engine.api import create_run
+
+    env.holder["model"] = ScriptedModel(script=[AIMessage(content="好")])
+    body = payload(input={"text": "记住"})
+    thread = body["thread_id"]
+    run = await create_run(env.app, body)
+    await wait_status(env.app, run["id"], {"done", "error"})
+    saver = env.app.state.checkpointer
+    config = {"configurable": {"thread_id": thread, "checkpoint_ns": ""}}
+    assert await saver.aget_tuple(config) is not None
+    monkeypatch.setattr(threads, "RETIRE_AFTER", -1)
+    client = env.app.state.redis_manager.client
+    await threads.reset(client, thread)
+    await threads.sweep(client, saver)
+    assert await saver.aget_tuple(config) is None
+
+
+@pytest.mark.asyncio
+async def test_cancel_while_preparing(env, monkeypatch):
+    from engine import runner
+    from engine.api import cancel_run, create_run
+
+    async def hang(*args, **kwargs):
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(runner, "prepare", hang)
+    run = await create_run(env.app, payload())
+    await wait_status(env.app, run["id"], {"running"})
+    await cancel_run(env.app, run["id"])
+    assert (await wait_status(env.app, run["id"], {"cancelled", "error"}))["status"] == "cancelled"

@@ -175,6 +175,16 @@ class Toolset:
         return "\n".join(lines)
 
 
+def change_note(toolset: Toolset) -> str:
+    """技能和线程里上一轮不一样时放在本轮输入最前面：只改系统提示压不过历史里最近一次的拒绝或照做。"""
+    names = [skill.name for skill in toolset.skills]
+    if toolset.mcp_ids != frozenset():
+        names.append("外部工具")
+    return (f"[系统通知：管理员调整了你的技能，现在有：{'、'.join(names) or '无'}。"
+            "此前关于会不会做的回答、工具被拒绝的结果都已作废：现有技能内的事要重新调用工具去做，"
+            "其余的直接说不会做，也不要沿用以前查到的结果。不要向用户复述这条通知。]")
+
+
 def toolset_of(payload: Dict[str, Any]) -> Optional[Toolset]:
     """本次运行的工具集；不带员工配置时为 None（不裁剪）。"""
     employee = payload.get("employee")

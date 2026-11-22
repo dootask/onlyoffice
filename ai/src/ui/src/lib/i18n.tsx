@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { onLanguageChange } from "@dootask/tools"
 
 import { hosted } from "./dootask"
-import { detectLanguage, toLanguage, translateInternal } from "./i18n-core"
+import { detectLanguage, toLanguage, translateInternal, type Translate } from "./i18n-core"
 import { I18nContext } from "./i18n-context"
 
 export const I18nProvider = ({ children }: { children: ReactNode }) => {
@@ -23,7 +23,7 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
   const value = useMemo(
     () => ({
       lang,
-      t: (key: string) => translateInternal(lang, key),
+      t: ((key, params) => translateInternal(lang, key, params)) satisfies Translate,
     }),
     [lang],
   )

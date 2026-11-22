@@ -283,13 +283,11 @@ async def _stream(app, rs: st.RunStore, seg: Segment, payload: Dict[str, Any], r
     """跑图并转事件，返回 (状态, 错误信息)。"""
     rag_enabled = bool(getattr(app.state, "kb_loaded", False)) and bool(payload.get("rag_enabled", 1))
     checkpointer = getattr(app.state, "checkpointer", None)
-    try:
-        graph, config = await prepare(payload, checkpointer=checkpointer, rag_enabled=rag_enabled)
-    except CapabilityError as e:
-        return st.ERROR, str(e)
-    graph_input = Command(resume=resume) if resume is not None else await build_input(payload, graph, config, checkpointer=checkpointer)
 
+    # 组装和读检查点也在任务里：卡住时照样能停止、受超时约束，不一直占着并发名额
     async def consume():
+        graph, config = await prepare(payload, checkpointer=checkpointer, rag_enabled=rag_enabled)
+        graph_input = Command(resume=resume) if resume is not None else await build_input(payload, graph, config, checkpointer=checkpointer)
         async for mode, chunk in graph.astream(graph_input, config, stream_mode=["messages", "updates", "custom"]):
             if mode == "messages":
                 await seg.on_message(*chunk)
@@ -324,6 +322,8 @@ async def _stream(app, rs: st.RunStore, seg: Segment, payload: Dict[str, Any], r
     if task.cancelled():
         return (st.CANCELLED, None) if cancelled else (st.ERROR, "运行超时（超过 10 分钟）")
     exc = task.exception()
+    if isinstance(exc, CapabilityError):
+        return st.ERROR, str(exc)
     if exc is not None:
         logger.error("run %s 模型/工具异常：%s", seg.run_id, exc, exc_info=exc)
         return st.ERROR, _friendly_error(exc)

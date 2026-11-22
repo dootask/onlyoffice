@@ -1,8 +1,12 @@
 # tests/test_skills.py
 """员工技能：工具裁剪、argv 绕过、发消息确认内容、提示词。不需要 Redis。"""
 
+import asyncio
+from types import SimpleNamespace
+
 import pytest
 
+from engine.agent import build_input
 from engine.doo import check_args, describe_tool, flag_values, is_help, scope_search, send_request
 from engine.prompts import RULE_WRITE_ZH, IDENTITY_ZH, build_system_prompt
 from engine.skills import SKILLS, Toolset, catalog, toolset_of
@@ -140,3 +144,22 @@ def test_prompt_and_description_follow_skills():
     assert "你是「小项」" in prompt and "### 项目管理" in prompt and "### 消息" not in prompt
     assert "只说中文" in prompt and RULE_WRITE_ZH not in prompt
     assert "- message" not in describe_tool(Toolset(["project"]))
+
+
+def test_skill_change_is_noted_in_the_turn_input():
+    state = SimpleNamespace(values={"messages": []})
+
+    async def aget_state(_config):
+        return state
+
+    def turn(skills):
+        payload = {"thread_id": "t", "input": {"text": "查任务"}, "employee": {"skills": skills}}
+        sent = asyncio.run(build_input(payload, SimpleNamespace(aget_state=aget_state), {}, checkpointer=object()))
+        state.values["messages"] += sent["messages"]
+        return sent["messages"][-1].content
+
+    assert turn(["help"]) == "查任务"
+    assert turn(["help"]) == "查任务"
+    assert "现在有：使用帮助、任务" in turn(["task", "help"])
+    assert turn(["help", "task"]) == "查任务"
+    assert "现在有：无" in turn([])
