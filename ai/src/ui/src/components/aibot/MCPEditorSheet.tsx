@@ -174,7 +174,6 @@ export const MCPEditorSheet = ({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full max-w-2xl sm:max-w-4xl lg:max-w-4xl flex-col gap-6 overflow-hidden pt-[calc(var(--safe-area-top)+1.5rem)] pb-[calc(var(--safe-area-bottom)+1.5rem)]"
         onEscapeKeyDown={(event) => event.preventDefault()}
         onPointerDownOutside={(event) => event.preventDefault()}
       >
@@ -183,11 +182,11 @@ export const MCPEditorSheet = ({
           <SheetDescription>{t("mcp.description")}</SheetDescription>
         </SheetHeader>
 
-        <ScrollArea className="flex-1">
-          <div className="flex flex-col gap-6 pl-0.5 pr-3 pb-6">
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="flex flex-col gap-5 px-drawer pb-6 pt-2">
             {/* MCP名称 */}
             <div className="space-y-2">
-              <Label htmlFor="mcp-name" className="text-sm font-medium">
+              <Label htmlFor="mcp-name">
                 {t("mcp.name")}
               </Label>
               <Input
@@ -202,34 +201,31 @@ export const MCPEditorSheet = ({
             {/* MCP配置 */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <Label htmlFor="mcp-config" className="text-sm font-medium">
+                <Label htmlFor="mcp-config">
                   {t("mcp.config")}
                 </Label>
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-2">
                     <span>{t("mcp.exampleLabel")}</span>
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
-                      className="h-6 px-2 text-xs"
                       onClick={() => handleConfigChange(CONFIG_EXAMPLES.http)}
                     >
                       {t("mcp.exampleHttp")}
                     </Button>
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
-                      className="h-6 px-2 text-xs"
                       onClick={() => handleConfigChange(CONFIG_EXAMPLES.sse)}
                     >
                       {t("mcp.exampleSse")}
                     </Button>
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
-                      className="h-6 px-2 text-xs"
                       onClick={() => handleConfigChange(CONFIG_EXAMPLES.stdio)}
                     >
                       {t("mcp.exampleStdio")}
@@ -242,25 +238,25 @@ export const MCPEditorSheet = ({
                   onChange={(e) => handleConfigChange(e.target.value)}
                   placeholder={t("mcp.configPlaceholder")}
                   rows={10}
-                  className={configError ? "border-red-500" : ""}
+                  aria-invalid={Boolean(configError)}
                 />
                 {configError && (
-                  <p className="text-xs text-red-500">{configError}</p>
+                  <p className="text-xs text-danger-text">{configError}</p>
                 )}
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   {t("mcp.configTip")}
                 </p>
             </div>
 
             {/* 支持的模型 */}
             <div className="space-y-3">
-              <Label className="text-sm font-medium">
+              <Label>
                 {t("mcp.supportedModels")}
               </Label>
-              <div className="space-y-4 rounded-md border p-4 max-h-96 overflow-y-auto">
+              <div className="space-y-4 rounded-lg bg-block p-4 max-h-96 overflow-y-auto">
                 {Object.entries(modelsByBot).map(([botValue, botInfo]) => (
                   <div key={botValue} className="space-y-2">
-                    <div className="font-medium text-sm text-muted-foreground">
+                    <div className="font-medium text-sm text-text-2">
                       {botInfo.label}
                     </div>
                     <div className="space-y-2 pl-4">
@@ -278,22 +274,22 @@ export const MCPEditorSheet = ({
                   </div>
                 ))}
                 {Object.keys(modelsByBot).length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-4">
+                  <p className="text-sm text-text-2 text-center py-4">
                     {t("sheet.models.empty")}
                   </p>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-text-2">
                 {t("mcp.supportedModelsTip")}
               </p>
             </div>
           </div>
         </ScrollArea>
 
-        <SheetFooter className="gap-3 border-t pt-4">
-          <div className="flex flex-1 flex-wrap justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <Label htmlFor="mcp-enabled" className="text-sm font-medium">
+        <SheetFooter>
+          <div className="flex flex-1 flex-wrap justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Label htmlFor="mcp-enabled">
                 {t("mcp.enabled")}
               </Label>
               <Switch
@@ -302,10 +298,10 @@ export const MCPEditorSheet = ({
                 onCheckedChange={setEnabled}
               />
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={() => onOpenChange(false)}
               >
                 {t("mcp.cancel")}

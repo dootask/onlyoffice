@@ -23,12 +23,12 @@ const AccordionTrigger = React.forwardRef<
     <AccordionPrimitive.Trigger
       ref={ref}
       className={cn(
-        "flex flex-1 items-center gap-2 py-2.5 text-left text-sm font-medium transition-colors hover:text-foreground/80 [&[data-state=closed]>svg]:-rotate-90",
+        "flex flex-1 items-center gap-2 py-2.5 text-left text-sm font-medium transition-colors hover:text-text-2 [&[data-state=closed]>svg]:-rotate-90",
         className,
       )}
       {...props}
     >
-      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200" />
+      <ChevronDown className="h-4 w-4 shrink-0 text-text-3 transition-transform duration-200" />
       {children}
     </AccordionPrimitive.Trigger>
   </AccordionPrimitive.Header>

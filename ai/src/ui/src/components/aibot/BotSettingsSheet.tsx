@@ -497,9 +497,9 @@ export const BotSettingsSheet = ({
       const displayModels = parseModelNames(fieldValue)
       return (
         <div key={field.prop} className="space-y-2">
-          <Label className="text-sm font-medium">{field.label}</Label>
+          <Label>{field.label}</Label>
           <div className="space-y-3">
-            <div className="rounded-md border bg-muted/30 p-3 text-sm max-h-44 overflow-y-auto">
+            <div className="rounded-lg bg-block p-3 text-sm max-h-44 overflow-y-auto">
               {displayModels.length ? (
                 <ul className="space-y-2">
                   {displayModels.map((item) => {
@@ -515,18 +515,18 @@ export const BotSettingsSheet = ({
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="font-medium truncate">{item.label || item.value}</span>
                           {item.label && item.label !== item.value && (
-                            <span className="text-muted-foreground text-xs truncate">{item.value}</span>
+                            <span className="text-text-2 text-xs truncate">{item.value}</span>
                           )}
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           {item.hidden && (
-                            <Badge variant="outline" className="gap-1 font-normal text-muted-foreground">
+                            <Badge variant="secondary" className="gap-1 font-normal text-text-2">
                               <EyeOff className="h-3 w-3" />
                               {t("sheet.models.hiddenBadge")}
                             </Badge>
                           )}
                           {item.thinking !== "off" && (
-                            <Badge variant="outline" className="font-normal">
+                            <Badge variant="secondary" className="font-normal">
                               {t("sheet.models.column.thinking")}: {t(`sheet.models.thinking.${item.thinking}`)}
                             </Badge>
                           )}
@@ -542,12 +542,12 @@ export const BotSettingsSheet = ({
                   })}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("sheet.models.empty")}</p>
+                <p className="text-sm text-text-2">{t("sheet.models.empty")}</p>
               )}
             </div>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => handleOpenModelEditor(bot, field)}
             >
@@ -555,7 +555,7 @@ export const BotSettingsSheet = ({
             </Button>
           </div>
           {(field.link || field.tip) && (
-            <p className="text-xs text-muted-foreground break-all">
+            <p className="text-xs text-text-2 break-all">
               {field.link ? (
                 <>
                   {field.tipPrefix ?? t("sheet.tipPrefix")}{" "}
@@ -563,7 +563,7 @@ export const BotSettingsSheet = ({
                     href={field.link}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-primary underline"
+                    className="text-link hover:underline"
                   >
                     {field.link}
                   </a>
@@ -604,14 +604,14 @@ export const BotSettingsSheet = ({
                 rows={4}
               />
               {showWordLimit && maxLength && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   {fieldValue.length}/{maxLength}
                 </p>
               )}
               {field.functions && field.originalProp !== "models" && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   disabled={defaultsLoadingMap[bot.value]}
                   onClick={() => onUseDefaultModels(bot.value)}
@@ -656,10 +656,10 @@ export const BotSettingsSheet = ({
 
     return (
       <div key={field.prop} className="space-y-2">
-        <Label className="text-sm font-medium">{field.label}</Label>
+        <Label>{field.label}</Label>
         {renderControl()}
         {(field.link || field.tip) && (
-          <p className="text-xs text-muted-foreground break-all">
+          <p className="text-xs text-text-2 break-all">
             {field.link ? (
               <>
                 {field.tipPrefix ?? t("sheet.tipPrefix")}{" "}
@@ -667,7 +667,7 @@ export const BotSettingsSheet = ({
                   href={field.link}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-primary underline"
+                  className="text-link hover:underline"
                 >
                   {field.link}
                 </a>
@@ -686,7 +686,6 @@ export const BotSettingsSheet = ({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="right"
-          className="flex w-full max-w-2xl sm:max-w-4xl lg:max-w-4xl flex-col gap-6 overflow-hidden pt-[calc(var(--safe-area-top)+1.5rem)] pb-[calc(var(--safe-area-bottom)+1.5rem)]"
           onEscapeKeyDown={(event) => event.preventDefault()}
           onPointerDownOutside={(event) => event.preventDefault()}
         >
@@ -696,16 +695,18 @@ export const BotSettingsSheet = ({
           <Tabs
             value={activeBot}
             onValueChange={(value) => onActiveBotChange(value as AIBotKey)}
-            className="flex h-full flex-col overflow-hidden"
+            className="flex min-h-0 flex-1 flex-col"
           >
             <ScrollArea className="w-full shrink-0 whitespace-nowrap pb-3">
-              <TabsList className="inline-flex w-max gap-2">
-                {bots.map((bot) => (
-                  <TabsTrigger key={bot.value} value={bot.value} className="text-sm">
-                    {bot.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
+              <div className="w-max px-drawer">
+                <TabsList>
+                  {bots.map((bot) => (
+                    <TabsTrigger key={bot.value} value={bot.value}>
+                      {bot.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </div>
               <ScrollBar orientation="horizontal" />
             </ScrollArea>
             {bots.map((bot) => {
@@ -718,17 +719,17 @@ export const BotSettingsSheet = ({
                   className="overflow-hidden data-[state=active]:min-h-0 data-[state=active]:flex"
                 >
                   {isLoading ? (
-                    <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+                    <div className="flex flex-1 items-center justify-center text-sm text-text-2">
                       {t("sheet.loading")}
                     </div>
                   ) : fields.length === 0 ? (
-                    <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+                    <div className="flex flex-1 items-center justify-center text-sm text-text-2">
                       {t("sheet.empty")}
                     </div>
                   ) : (
-                    <div className="flex flex-1 flex-col min-h-0">
-                      <ScrollArea className="h-full">
-                        <div className="flex flex-col gap-6 pb-10 pl-0.5 pr-3">
+                    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                      <ScrollArea className="min-h-0 flex-1">
+                        <div className="flex flex-col gap-5 px-drawer pb-6 pt-2">
                           {bot.value === "dooai" && (
                             <AccountPanel
                               token={formValues[bot.value]?.["dooai_key"] ?? ""}
@@ -740,12 +741,12 @@ export const BotSettingsSheet = ({
                           {fields.map((field) => renderField(bot, field))}
                         </div>
                       </ScrollArea>
-                      <SheetFooter className="gap-3 border-t pt-4">
-                        <div className="flex flex-1 flex-wrap justify-between gap-4">
-                          <div className="flex items-center gap-3">
+                      <SheetFooter>
+                        <div className="flex flex-1 flex-wrap justify-between gap-3">
+                          <div className="flex items-center gap-2">
                             <Button
                               type="button"
-                              variant="outline"
+                              variant="secondary"
                               onClick={() => onReload(bot.value)}
                               disabled={loadingMap[bot.value] || savingMap[bot.value]}
                             >
@@ -760,8 +761,8 @@ export const BotSettingsSheet = ({
                               {t("sheet.reset")}
                             </Button>
                           </div>
-                          <div className="flex items-center gap-3">
-                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                          <div className="flex items-center gap-2">
+                            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
                               {t("sheet.back")}
                             </Button>
                             <Button
@@ -788,11 +789,10 @@ export const BotSettingsSheet = ({
       <Sheet open={isModelEditorOpen} onOpenChange={(next) => !next && handleCloseModelEditor()}>
         <SheetContent
           side="right"
-          className="flex w-full max-w-2xl sm:max-w-4xl lg:max-w-4xl flex-col gap-0 overflow-hidden pt-[calc(var(--safe-area-top)+1.5rem)] pb-[calc(var(--safe-area-bottom)+1.5rem)]"
           onEscapeKeyDown={(event) => event.preventDefault()}
           onPointerDownOutside={(event) => event.preventDefault()}
         >
-          <SheetHeader className="pb-6">
+          <SheetHeader>
             <SheetTitle>{t("sheet.models.drawerTitle")}</SheetTitle>
             {modelEditor && (
               <SheetDescription>
@@ -801,10 +801,10 @@ export const BotSettingsSheet = ({
             )}
           </SheetHeader>
           {modelEditor && (
-            <ScrollArea className="flex-1">
-              <div className="space-y-4 pr-3 pb-6">
+            <ScrollArea className="min-h-0 flex-1">
+              <div className="space-y-4 px-drawer pb-6">
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">{modelEditor.field.label}</Label>
+                  <Label>{modelEditor.field.label}</Label>
                   <ModelListTable
                     ref={modelTableRef}
                     value={modelEditorValue}
@@ -831,13 +831,13 @@ export const BotSettingsSheet = ({
               <ScrollBar orientation="horizontal" />
             </ScrollArea>
           )}
-          <SheetFooter className="gap-3 border-t pt-4">
-            <div className="flex flex-1 flex-wrap justify-between gap-4">
-              <div className="flex items-center gap-3">
+          <SheetFooter>
+            <div className="flex flex-1 flex-wrap justify-between gap-3">
+              <div className="flex items-center gap-2">
                 {modelEditor?.field.functions && (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     disabled={modelEditorDefaultsLoading || modelEditorSaving}
                     onClick={handleUseDefaultModelsInternal}
                   >
@@ -847,8 +847,8 @@ export const BotSettingsSheet = ({
                   </Button>
                 )}
               </div>
-              <div className="flex items-center gap-3">
-                <Button type="button" variant="outline" onClick={handleCloseModelEditor}>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="secondary" onClick={handleCloseModelEditor}>
                   {t("sheet.models.cancel")}
                 </Button>
                 <Button
@@ -869,14 +869,14 @@ export const BotSettingsSheet = ({
         onOpenChange={(next) => !next && handleCloseFetchDialog()}
       >
         <DialogContent
-          className="flex max-h-[80vh] w-full max-w-2xl flex-col gap-0 overflow-hidden p-0"
+          className="flex max-h-[80dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0"
           onEscapeKeyDown={(event) => event.preventDefault()}
           onPointerDownOutside={(event) => event.preventDefault()}
         >
-          <DialogHeader className="space-y-1.5 border-b px-6 py-4 text-left">
+          <DialogHeader className="px-5 pb-3 pt-5">
             <div className="flex items-center justify-between gap-2">
               <DialogTitle>{t("sheet.models.fetchDialogTitle")}</DialogTitle>
-              <span className="text-sm font-medium text-muted-foreground">
+              <span className="text-sm font-medium text-text-2">
                 {t("sheet.models.fetchFetched")} ({fetchDialog?.models.length ?? 0})
               </span>
             </div>
@@ -886,20 +886,20 @@ export const BotSettingsSheet = ({
           </DialogHeader>
           {fetchDialog && (
             <>
-              <div className="border-b px-6 py-3">
+              <div className="px-5 pb-2">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-2" />
                   <Input
                     value={fetchSearch}
                     onChange={(e) => setFetchSearch(e.target.value)}
                     placeholder={t("sheet.models.fetchSearchPlaceholder")}
-                    className="pl-9"
+                    className="pl-9 pointer-coarse:pl-9"
                   />
                 </div>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-1">
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-1">
                 {fetchGroups.length === 0 ? (
-                  <div className="py-8 text-center text-sm text-muted-foreground">
+                  <div className="py-8 text-center text-sm text-text-2">
                     {t("sheet.models.fetchNoResult")}
                   </div>
                 ) : (
@@ -919,7 +919,7 @@ export const BotSettingsSheet = ({
                                 {categoryLabel(key)} ({models.length})
                               </span>
                             </AccordionTrigger>
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-xs text-text-2">
                               {selCount} / {selectable.length}
                             </span>
                             <Checkbox
@@ -968,8 +968,8 @@ export const BotSettingsSheet = ({
                   </Accordion>
                 )}
               </div>
-              <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
-                <span className="text-muted-foreground">
+              <div className="flex items-center justify-between px-5 py-3 text-sm">
+                <span className="text-text-2">
                   {t("sheet.models.fetchSelectedCount")} {fetchSelected.size} /{" "}
                   {fetchSelectableValues.length}
                 </span>
@@ -982,8 +982,8 @@ export const BotSettingsSheet = ({
               </div>
             </>
           )}
-          <DialogFooter className="gap-3 border-t px-6 py-4">
-            <Button type="button" variant="outline" onClick={handleCloseFetchDialog}>
+          <DialogFooter className="px-5 pb-5 pt-2">
+            <Button type="button" variant="secondary" onClick={handleCloseFetchDialog}>
               {t("sheet.models.cancel")}
             </Button>
             <Button

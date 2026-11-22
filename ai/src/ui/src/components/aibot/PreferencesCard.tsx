@@ -24,8 +24,8 @@ export function PreferencesCard({ floatButtonVisible, loading, onFloatButtonChan
       <CardContent>
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <Label htmlFor="float-button-visible">{t("preferences.floatButton")}</Label>
-            <p className="text-xs text-muted-foreground">{t("preferences.floatButtonTip")}</p>
+            <Label htmlFor="float-button-visible" className="text-foreground">{t("preferences.floatButton")}</Label>
+            <p className="text-xs text-text-2">{t("preferences.floatButtonTip")}</p>
           </div>
           <Switch
             id="float-button-visible"

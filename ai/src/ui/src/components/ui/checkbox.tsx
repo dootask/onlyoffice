@@ -49,7 +49,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
           checked={checked}
           onChange={handleChange}
           disabled={disabled}
-          className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary disabled:cursor-not-allowed"
+          className="h-4 w-4 shrink-0 accent-primary disabled:cursor-not-allowed"
         />
         {children && <span className="text-sm">{children}</span>}
       </label>

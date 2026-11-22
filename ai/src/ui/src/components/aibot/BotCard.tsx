@@ -34,21 +34,21 @@ export const BotCard = ({
           alt={bot.label}
           className="h-14 w-14 shrink-0 rounded-full object-contain"
         />
-        <div className="flex flex-1 flex-col gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
           <CardTitle className="text-base font-semibold">{bot.label}</CardTitle>
           {tagLabel && (
             <div className="flex items-center gap-2">
               <Badge
                 variant="secondary"
-                className="cursor-pointer rounded-full px-3 py-1 text-xs font-medium"
+                className="block min-w-0 cursor-pointer truncate"
                 onClick={() => onOpenSettings(bot)}
               >
                 {tagLabel}
               </Badge>
               {extraTagCount > 0 && (
                 <Badge
-                  variant="outline"
-                  className="rounded-full px-3 py-1 text-xs font-medium"
+                  variant="secondary"
+                  className="shrink-0 cursor-pointer"
                   onClick={() => onOpenSettings(bot)}
                 >
                   +{extraTagCount}
@@ -61,7 +61,7 @@ export const BotCard = ({
       <CardContent className="flex-1">
         <p
           className={cn(
-            "line-clamp-3 text-sm text-muted-foreground",
+            "line-clamp-3 text-sm text-text-2",
             "hover:text-foreground cursor-pointer transition-colors"
           )}
           onClick={() => onShowDescription(bot)}
@@ -75,7 +75,7 @@ export const BotCard = ({
         </Button>
         {isAdmin && (
           <Button
-            variant="outline"
+            variant="secondary"
             className="flex-1"
             onClick={() => onOpenSettings(bot)}
           >

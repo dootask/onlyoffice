@@ -4,69 +4,82 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --font-sans: v-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
     --safe-area-top: 0px;
     --safe-area-bottom: 0px;
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
+    --drawer-x: var(--capsule-right, 16px);
+    --canvas: #ffffff;
+    --block: #f7f8fa;
+    --segment: #ffffff;
+    --surface: #ffffff;
+    --overlay: #ffffff;
+    --mask: rgba(0, 0, 0, 0.4);
+    --fill: rgba(8, 20, 56, 0.06);
+    --fill-hover: rgba(8, 20, 56, 0.04);
+    --fill-button: rgba(8, 20, 56, 0.09);
+    --fill-button-hover: rgba(8, 20, 56, 0.13);
+    --fill-button-pressed: rgba(8, 20, 56, 0.17);
+    --fill-strong: rgba(8, 20, 56, 0.17);
+    --separator: rgba(8, 20, 56, 0.06);
+    --text: #1f2329;
+    --text-2: #646a73;
+    --text-3: #8f959e;
+    --text-4: #bbbfc4;
+    --primary: #84c56a;
+    --primary-hover: #96ce80;
+    --primary-pressed: #79b461;
+    --primary-text: #347d1a;
+    --primary-soft: rgba(132, 197, 106, 0.14);
+    --warning: #f5a524;
+    --danger: #f04a4a;
+    --danger-hover: #f26565;
+    --danger-text: #d12c32;
+    --link: #1c6bd5;
+    --input-border-hover: rgba(132, 197, 106, 0.75);
+    --input-border-focus: #84c56a;
+    --shadow-overlay: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
   }
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-  }
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply min-h-screen bg-background text-foreground;
-  }
-  [data-theme="dark"] {
     color-scheme: dark;
+    --canvas: #0f0f11;
+    --block: #1c1c1e;
+    --segment: #3a3a3c;
+    --surface: #1c1c1e;
+    --overlay: #2c2c2e;
+    --mask: rgba(0, 0, 0, 0.6);
+    --fill: rgba(255, 255, 255, 0.08);
+    --fill-hover: rgba(255, 255, 255, 0.06);
+    --fill-button: rgba(255, 255, 255, 0.12);
+    --fill-button-hover: rgba(255, 255, 255, 0.16);
+    --fill-button-pressed: rgba(255, 255, 255, 0.2);
+    --fill-strong: rgba(255, 255, 255, 0.2);
+    --separator: rgba(255, 255, 255, 0.04);
+    --text: #f2f2f2;
+    --text-2: #aeaeb2;
+    --text-3: #98989d;
+    --text-4: #5c5c60;
+    --primary: #5e9e48;
+    --primary-hover: #6baa54;
+    --primary-pressed: #558f41;
+    --primary-text: #9ad682;
+    --primary-soft: rgba(132, 197, 106, 0.16);
+    --warning: #c98419;
+    --danger: #d9473f;
+    --danger-hover: #e5534b;
+    --danger-text: #ff7a72;
+    --link: #6aa6f5;
+    --input-border-hover: rgba(132, 197, 106, 0.6);
+    --shadow-overlay: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+  @media (min-width: 768px) {
+    :root {
+      --drawer-x: 24px;
+    }
+  }
+  /* 不铺底色，透出 DooTask 的画布 */
+  body {
+    @apply bg-transparent text-foreground;
   }
   .loading-indicator {
     width: 48px;
@@ -81,7 +94,7 @@
     width: 48px;
     height: 48px;
     border-radius: 50%;
-    background: var(--fg);
+    background: var(--text-4);
     position: absolute;
     left: 0;
     top: 0;

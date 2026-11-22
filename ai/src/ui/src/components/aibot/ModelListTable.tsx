@@ -148,7 +148,7 @@ function SortableRow({
         style={style}
         className={cn(
           className,
-          isDragging && "relative z-10 bg-background shadow-lg",
+          isDragging && "relative z-10 bg-overlay shadow-overlay",
         )}
       >
         {children}
@@ -172,7 +172,7 @@ function DragHandle({ label, disabled }: { label: string; disabled?: boolean }) 
       aria-label={label}
       {...(dnd?.attributes ?? {})}
       {...(disabled ? {} : (dnd?.listeners ?? {}))}
-      className="h-8 w-8 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+      className="cursor-grab touch-none text-text-2 active:cursor-grabbing"
     >
       <Move className="h-4 w-4" />
     </Button>
@@ -551,7 +551,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
             onValueChange={(next) => handleThinkingChange(row.original.id, next as ThinkingEffort)}
             disabled={disabled}
           >
-            <SelectTrigger className="h-9 w-[88px]">
+            <SelectTrigger className="w-[88px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -583,9 +583,8 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
               <PopoverTrigger asChild>
                 <Button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-9 gap-1.5 px-2.5"
+                  variant="secondary"
+                  className="px-2.5"
                   disabled={disabled}
                 >
                   <Plug className="h-3.5 w-3.5" />
@@ -599,16 +598,16 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                 className="pointer-events-auto w-72 p-0"
                 onOpenAutoFocus={(event) => event.preventDefault()}
               >
-                <div className="border-b px-3 py-2.5 text-sm font-medium">
+                <div className="px-3 pt-3 text-sm font-medium">
                   {t("sheet.models.mcpPickerTitle")}
-                  {modelId && <span className="text-muted-foreground"> · {modelId}</span>}
+                  {modelId && <span className="text-text-2"> · {modelId}</span>}
                 </div>
                 {!modelId ? (
-                  <p className="px-3 py-3 text-sm text-muted-foreground">
+                  <p className="px-3 py-3 text-sm text-text-2">
                     {t("sheet.models.mcpNeedId")}
                   </p>
                 ) : enabledMcpsNow.length === 0 ? (
-                  <p className="px-3 py-3 text-sm text-muted-foreground">
+                  <p className="px-3 py-3 text-sm text-text-2">
                     {t("sheet.models.mcpEmpty")}
                   </p>
                 ) : (
@@ -639,7 +638,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                       </ul>
                     </ScrollArea>
                     {onApplyModelMcpToAllRef.current && (
-                      <div className="border-t p-2">
+                      <div className="p-2 pt-0">
                         <Button
                           type="button"
                           variant="ghost"
@@ -686,13 +685,12 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
                 onClick={() => handleToggleHidden(row.original.id)}
                 disabled={disabled}
                 title={isHidden ? t("sheet.models.show") : t("sheet.models.hide")}
               >
                 {isHidden ? (
-                  <EyeOff className="h-4 w-4 text-muted-foreground" />
+                  <EyeOff className="h-4 w-4 text-text-2" />
                 ) : (
                   <Eye className="h-4 w-4" />
                 )}
@@ -706,7 +704,6 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
                     onClick={() => handleMoveRow(row.original.id, -1)}
                     disabled={disabled || isFirst}
                   >
@@ -717,7 +714,6 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
                     onClick={() => handleMoveRow(row.original.id, 1)}
                     disabled={disabled || isLast}
                   >
@@ -732,7 +728,6 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                 size="icon"
                 onClick={() => handleRemoveRow(row.original.id)}
                 disabled={disabled}
-                className="h-8 w-8"
               >
                 <Trash2 className="h-4 w-4" />
                 <span className="sr-only">{removeLabel}</span>
@@ -807,7 +802,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
 
   const rowClassName = (row: Row<ModelTableRow>) =>
     cn(
-      highlightedSet.has(row.original.value.trim()) && "bg-muted/50",
+      highlightedSet.has(row.original.value.trim()) && "bg-primary-soft",
       row.original.hidden && "opacity-55",
     )
 
@@ -822,8 +817,8 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
     ))
 
   return (
-    <div className="rounded-md border">
-      <div className="overflow-x-auto border-b">
+    <div>
+      <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -873,7 +868,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
               )
             ) : (
               <TableRow>
-                <TableCell colSpan={columns.length} className="h-16 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={columns.length} className="h-16 text-center text-sm text-text-2">
                   {emptyLabel}
                 </TableCell>
               </TableRow>
@@ -881,10 +876,10 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
           </TableBody>
         </Table>
       </div>
-      <div className="m-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={handleAddRow}
           disabled={isAddDisabled}
@@ -895,7 +890,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
           <>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => handleSetSelectedHidden(true)}
               disabled={disabled}
@@ -905,7 +900,7 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => handleSetSelectedHidden(false)}
               disabled={disabled}

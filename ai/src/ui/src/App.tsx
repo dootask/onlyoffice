@@ -2,16 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import {
   dialog,
+  getCapsuleRect,
   getSafeArea,
   getTheme,
   getUserInfo,
+  onCapsuleChange,
   onNativeBack,
   onSafeAreaChange,
   onThemeChange,
   openDialogWithUser,
   request,
   toast,
-  type SafeArea,
 } from "@dootask/tools"
 
 import { BotCard } from "@/components/aibot/BotCard"
@@ -25,6 +26,7 @@ import { getAISystemConfig, type SystemConfig } from "@/data/aibot-config"
 import type { MCPConfig } from "@/data/mcp-config"
 import { hosted, pluginFetch } from "@/lib/dootask"
 import { loadFloatButtonVisible, saveFloatButtonVisible } from "@/lib/float-button"
+import { applyCapsule, applySafeArea } from "@/lib/host-layout"
 import { mergeFields, parseModelNames, serializeModels, THINKING_EFFORTS } from "@/lib/aibot"
 import type { GeneratedField, ThinkingEffort } from "@/lib/aibot"
 import { useI18n } from "@/lib/i18n-context"
@@ -37,12 +39,6 @@ type LoadingState = Record<AIBotKey, boolean>
 const getThemeFromSearch = () => {
   const params = new URLSearchParams(window.location.search)
   return params.get("theme") === "dark" ? "dark" : "light"
-}
-
-const applySafeArea = (area: SafeArea) => {
-  const rootStyle = document.documentElement.style
-  rootStyle.setProperty("--safe-area-top", `${area.top}px`)
-  rootStyle.setProperty("--safe-area-bottom", `${area.bottom}px`)
 }
 
 const applyTheme = (theme: "dark" | "light") => {
@@ -141,19 +137,21 @@ function App() {
     applyTheme(getThemeFromSearch())
   }, [])
 
-  // 主题、安全距离跟随 DooTask
+  // 主题、安全距离、胶囊位置跟随 DooTask
   useEffect(() => {
     const offs: Array<() => void> = []
     let cancelled = false
     const subscribe = async () => {
       if (!(await hosted())) return
-      const [theme, area] = await Promise.all([getTheme(), getSafeArea()])
+      const [theme, area, capsule] = await Promise.all([getTheme(), getSafeArea(), getCapsuleRect()])
       if (cancelled) return
       applyTheme(theme)
       applySafeArea(area)
+      applyCapsule(capsule)
       offs.push(
         onThemeChange(applyTheme),
         onSafeAreaChange(applySafeArea),
+        onCapsuleChange(applyCapsule),
       )
     }
     subscribe()
@@ -764,21 +762,21 @@ function App() {
 
   if (!safeAreaReady) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center z-50 bg-background">
+      <div className="fixed inset-0 flex items-center justify-center z-50">
         <div className="loading-indicator"></div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 sm:px-10 pt-[calc(var(--safe-area-top)+1.5rem)] pb-[calc(var(--safe-area-bottom)+1.5rem)] sm:pt-[calc(var(--safe-area-top)+2.5rem)] sm:pb-[calc(var(--safe-area-bottom)+2.5rem)]">
-        <header className="space-y-3">
-          <h1 className="text-2xl font-semibold">{t("app.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("app.description")}</p>
-        </header>
+    <div className="flex h-dvh flex-col">
+      <header className="shrink-0 pb-3 pl-capsule-side pr-capsule-inset pt-capsule-top md:pl-4 lg:pl-7">
+        <h1 className="truncate text-xl font-semibold leading-capsule">{t("app.title")}</h1>
+      </header>
+      <main className="min-h-0 flex-1 space-y-3 overflow-y-auto px-capsule-side pb-safe-bottom md:px-4 lg:px-7">
+        <p className="pb-2 text-sm text-text-2">{t("app.description")}</p>
         <section>
-          <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {bots.map((bot) => (
               <BotCard
                 key={bot.value}
@@ -792,12 +790,12 @@ function App() {
             ))}
           </div>
           {!bots.length && (
-            <div className="flex items-center justify-center rounded-lg border border-dashed py-16 text-sm text-muted-foreground">
+            <div className="flex items-center justify-center rounded-2xl bg-block py-16 text-sm text-text-2">
               {t("app.empty")}
             </div>
           )}
         </section>
-        <section className="space-y-6">
+        <section className="space-y-3">
           <PreferencesCard
             floatButtonVisible={floatButtonVisible}
             loading={floatButtonLoading}
@@ -816,7 +814,7 @@ function App() {
             </>
           )}
         </section>
-      </div>
+      </main>
       {isAdmin && (
         <>
           <BotSettingsSheet

@@ -11,6 +11,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { useI18n } from "@/lib/i18n-context"
+import { cn } from "@/lib/utils"
+import { fieldClass } from "@/components/ui/styles"
+
+const codeFieldClass = cn(fieldClass, "flex h-8 items-center focus-within:border-field-focus focus-within:bg-surface pointer-coarse:h-10")
 
 interface QuotaBucket {
   kind: string
@@ -384,34 +388,29 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
     return kind
   }
 
-  // 额度健康色随主题分亮/暗两套（主题由 URL 注入、每次挂载固定，读一次 class 即可）：
-  // 充足=绿 / 偏低=琥珀 / 紧张=红。仅进度条着色，其余保持单色克制。
-  const isDark = typeof document !== "undefined" && document.documentElement.classList.contains("dark")
-  const health = isDark
-    ? { green: "#40c057", amber: "#f0a92b", red: "#fa5252" }
-    : { green: "#2f9e44", amber: "#e8850c", red: "#e03131" }
+  // 额度健康色：充足=主色 / 偏低=警告 / 紧张=危险。仅进度条着色，其余保持单色克制。
   const quotaColor = (percent: number): string =>
-    percent >= 50 ? health.green : percent >= 20 ? health.amber : health.red
+    percent >= 50 ? "bg-primary" : percent >= 20 ? "bg-warning" : "bg-danger"
 
   return (
-    <div className="rounded-lg border bg-muted/30 p-4 space-y-3">
+    <div className="space-y-3 rounded-2xl bg-block p-4">
       <div className="flex items-center justify-between gap-2">
-        <Label className="text-sm font-semibold">{t("sheet.account.title")}</Label>
+        <Label className="font-semibold text-foreground">{t("sheet.account.title")}</Label>
         {signedIn ? (
-          <Badge variant={isAnonymous ? "outline" : "secondary"} className="font-normal">
+          <Badge variant={isAnonymous ? "secondary" : "default"}>
             {account?.subscription_name || (isAnonymous ? t("sheet.account.anonymous") : t("sheet.account.claimed"))}
           </Badge>
         ) : (
-          <Badge variant="outline" className="font-normal">
+          <Badge variant="secondary">
             {t("sheet.account.notSignedIn")}
           </Badge>
         )}
       </div>
 
-      <p className="text-xs text-muted-foreground">{t("sheet.account.privacyNote")}</p>
+      <p className="text-xs text-text-2">{t("sheet.account.privacyNote")}</p>
 
       {!signedIn && (
-        <p className="text-xs text-muted-foreground">{t("sheet.account.intro")}</p>
+        <p className="text-xs text-text-2">{t("sheet.account.intro")}</p>
       )}
 
       {/* 已登录：所属账号 + 额度/积分（Codex 风：左标题+重置，右进度条+剩余%） */}
@@ -422,7 +421,7 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
         return (
           <div className="space-y-2">
             {account.email && (
-              <div className="text-xs text-muted-foreground">
+              <div className="text-xs text-text-2">
                 {t("sheet.account.boundAccount")}: {account.email}
                 {account.instance_id && (
                   <span className="ml-1 font-mono">({account.instance_id})</span>
@@ -430,25 +429,25 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
               </div>
             )}
             {rowCount > 0 && (
-              <div className="divide-y divide-border rounded-lg border bg-background">
+              <div className="divide-y divide-separator">
                 {buckets.map((b) => {
                   const percent = b.amount > 0 ? Math.min(100, Math.max(0, Math.round((b.balance / b.amount) * 100))) : 0
                   const reset = fmtReset(b.next_reset_at, lang)
                   const color = quotaColor(percent)
                   return (
-                    <div key={b.kind} className="flex items-center gap-4 px-4 py-3">
+                    <div key={b.kind} className="flex items-center gap-3 py-3">
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium leading-tight">{bucketLabel(b.kind)}</div>
                         {reset && (
-                          <div className="mt-1 text-xs text-muted-foreground">{t("sheet.account.resetPrefix")}{reset}</div>
+                          <div className="mt-1 text-xs text-text-2">{t("sheet.account.resetPrefix")}{reset}</div>
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2.5">
                         {/* 进度条按余量着色，其余单色 */}
-                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
-                          <div className="h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: color }} />
+                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-fill sm:w-24">
+                          <div className={cn("h-full rounded-full", color)} style={{ width: `${percent}%` }} />
                         </div>
-                        <span className="w-[3.75rem] text-right text-xs text-muted-foreground tabular-nums">
+                        <span className="w-[3.75rem] text-right text-xs text-text-2 tabular-nums">
                           {t("sheet.account.remaining")} {percent}%
                         </span>
                       </div>
@@ -457,11 +456,11 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
                 })}
                 {/* 积分钱包：同排版，右侧为绝对余额（无进度条）；优先级仅在与订阅额度并存时作副标题 */}
                 {hasCredit && (
-                  <div className="flex items-center gap-4 px-4 py-3">
+                  <div className="flex items-center gap-3 py-3">
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium leading-tight">{t("sheet.account.creditBalance")}</div>
                       {buckets.length > 0 && (account.credit_balance ?? 0) > 0 && (
-                        <div className="mt-1 text-xs text-muted-foreground">
+                        <div className="mt-1 text-xs text-text-2">
                           {t("sheet.account.walletPriorityLabel")}{lang === "zh" ? "：" : ": "}
                           {account.wallet_priority === "wallet_first"
                             ? t("sheet.account.walletPriorityWallet")
@@ -471,7 +470,7 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
                     </div>
                     <span className="shrink-0 text-sm font-semibold tabular-nums">
                       {account.credit_balance}
-                      <span className="ml-1 text-xs font-normal text-muted-foreground">{t("sheet.account.creditUnit")}</span>
+                      <span className="ml-1 text-xs font-normal text-text-2">{t("sheet.account.creditUnit")}</span>
                     </span>
                   </div>
                 )}
@@ -489,14 +488,14 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
             value={loginForm.email}
             onChange={(e) => setLoginForm((p) => ({ ...p, email: e.target.value }))}
           />
-          <div className="flex items-center rounded-md border border-input bg-transparent shadow-sm transition-colors focus-within:ring-1 focus-within:ring-ring">
+          <div className={codeFieldClass}>
             <Input
               placeholder={t("sheet.account.code")}
               value={loginForm.code}
               onChange={(e) => setLoginForm((p) => ({ ...p, code: e.target.value }))}
-              className="border-0 shadow-none focus-visible:ring-0"
+              className="h-full border-0 bg-transparent focus-visible:bg-transparent pointer-coarse:h-full"
             />
-            <Button type="button" variant="ghost" className="shrink-0 rounded-none rounded-r-md border-l border-input" disabled={pending || cooldown > 0 || !loginForm.email} onClick={handleSendLoginCode}>
+            <Button type="button" variant="ghost" className="h-full shrink-0 text-primary-text pointer-coarse:h-full" disabled={pending || cooldown > 0 || !loginForm.email} onClick={handleSendLoginCode}>
               {sendingCode && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {cooldown > 0 ? `${cooldown}s` : t("sheet.account.sendCode")}
             </Button>
@@ -507,19 +506,19 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
       {/* 多账号选择 */}
       {!signedIn && mode === "select" && (
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">{t("sheet.account.selectTitle")}</p>
+          <p className="text-xs text-text-2">{t("sheet.account.selectTitle")}</p>
           {selectAccounts.map((a) => (
             <Button
               key={a.id}
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={pending}
               className="w-full justify-between"
               onClick={() => handleSelectAccount(a.id)}
             >
               <span>{a.subscription_name || a.subscription_code || t("sheet.account.selectFallback")}</span>
-              <span className="text-xs text-muted-foreground font-mono">{a.instance_id}</span>
+              <span className="text-xs text-text-2 font-mono">{a.instance_id}</span>
             </Button>
           ))}
         </div>
@@ -533,14 +532,14 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
             value={claimForm.email}
             onChange={(e) => setClaimForm((p) => ({ ...p, email: e.target.value }))}
           />
-          <div className="flex items-center rounded-md border border-input bg-transparent shadow-sm transition-colors focus-within:ring-1 focus-within:ring-ring">
+          <div className={codeFieldClass}>
             <Input
               placeholder={t("sheet.account.code")}
               value={claimForm.code}
               onChange={(e) => setClaimForm((p) => ({ ...p, code: e.target.value }))}
-              className="border-0 shadow-none focus-visible:ring-0"
+              className="h-full border-0 bg-transparent focus-visible:bg-transparent pointer-coarse:h-full"
             />
-            <Button type="button" variant="ghost" className="shrink-0 rounded-none rounded-r-md border-l border-input" disabled={pending || cooldown > 0 || !claimForm.email} onClick={handleSendCode}>
+            <Button type="button" variant="ghost" className="h-full shrink-0 text-primary-text pointer-coarse:h-full" disabled={pending || cooldown > 0 || !claimForm.email} onClick={handleSendCode}>
               {sendingCode && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {cooldown > 0 ? `${cooldown}s` : t("sheet.account.sendCode")}
             </Button>
@@ -556,7 +555,7 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {t("sheet.account.provision")}
             </Button>
-            <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setMode("login")}>
+            <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => setMode("login")}>
               {t("sheet.account.login")}
             </Button>
           </>
@@ -596,7 +595,7 @@ export const AccountPanel = ({ token, onAuth, onLogout, onSyncModels }: AccountP
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={pending || refreshing}
               onClick={handleRefresh}
             >

@@ -41,10 +41,10 @@ export const MCPListCard = ({
       <CardContent>
         {mcps.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-center">
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="text-sm text-text-2 mb-4">
               {t("mcp.empty")}
             </p>
-            <Button onClick={onAdd} variant="outline" size="sm">
+            <Button onClick={onAdd} variant="secondary" size="sm">
               {t("mcp.addButton")}
             </Button>
           </div>
@@ -57,28 +57,27 @@ export const MCPListCard = ({
                 key={mcp.id}
                 className="flex items-start justify-between py-3 first:pt-0 last:pb-0"
               >
-                <div className="flex-1 space-y-3">
+                <div className="min-w-0 flex-1 space-y-3">
                   <h4 className="font-medium text-sm">{mcp.name}</h4>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground">{t("mcp.enabled")}:</span>
+                    <span className="text-sm text-text-2">{t("mcp.enabled")}:</span>
                     <Badge variant={mcp.enabled ? "default" : "secondary"}>
                       {mcp.enabled ? t("mcp.statusEnabled") : t("mcp.statusDisabled")}
                     </Badge>
                   </div>
                   {filtered.length > 0 && (
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm text-muted-foreground">{t("mcp.supportedModels")}:</span>
+                      <span className="text-sm text-text-2">{t("mcp.supportedModels")}:</span>
                       {filtered.slice(0, 3).map((model) => (
                         <Badge
                           key={model.id}
-                          variant="outline"
-                          className="text-xs"
+                          variant="secondary"
                         >
                           {model.name}
                         </Badge>
                       ))}
                       {filtered.length > 3 && (
-                        <Badge variant="outline" className="text-xs">
+                        <Badge variant="secondary">
                           +{filtered.length - 3}
                         </Badge>
                       )}
