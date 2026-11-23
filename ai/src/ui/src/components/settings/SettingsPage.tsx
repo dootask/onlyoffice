@@ -5,6 +5,7 @@ import { BackgroundModelsSection } from "./BackgroundModelsSection"
 import { FloatButtonRow } from "./FloatButtonRow"
 import { MCPEditorSheet } from "./MCPEditorSheet"
 import { LoadState } from "@/components/layout/LoadState"
+import { ProactiveSettingSection } from "@/components/proactive/ProactiveSettingSection"
 import { Rows, Section } from "@/components/layout/Section"
 import { Button } from "@/components/ui/button"
 import type { MCPConfig } from "@/data/mcp-config"
@@ -16,9 +17,10 @@ interface Props {
   employees: Employee[]
   models: EnabledModel[]
   onSaveMcps: (mcps: MCPConfig[]) => Promise<void>
+  onOpenProactive: () => void
 }
 
-export const SettingsPage = ({ mcps, employees, models, onSaveMcps }: Props) => {
+export const SettingsPage = ({ mcps, employees, models, onSaveMcps, onOpenProactive }: Props) => {
   const { t } = useI18n()
   const [editing, setEditing] = useState<{ mcp: MCPConfig | null } | null>(null)
   const list = mcps.data
@@ -67,6 +69,8 @@ export const SettingsPage = ({ mcps, employees, models, onSaveMcps }: Props) => 
       </Section>
 
       <BackgroundModelsSection />
+
+      <ProactiveSettingSection onOpenMine={onOpenProactive} />
 
       <Section title={t("settings.personal")}>
         <Rows>

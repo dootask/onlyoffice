@@ -15,7 +15,7 @@ from helper.config import DEFAULT_MODELS, MAIN_SERVER_URL
 from helper.image import load_image
 from helper.utils import get_model_instance
 
-from .cards import ShowCardTool
+from .cards import ASSISTANT_PRESET, ProposeRoutineTool, ShowCardTool
 from .doo import DooTool, describe_tool
 from .prompts import build_system_prompt, page_context_text
 from .skills import change_note, toolset_of
@@ -56,15 +56,19 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
     user = payload.get("user") or {}
     kind = payload.get("kind") or "chat"
     toolset = toolset_of(payload)
+    read_only = kind == "proactive"
     tools: List[Any] = [DooTool(
-        description=describe_tool(toolset),
+        description=describe_tool(toolset, read_only=read_only),
         toolset=toolset,
+        read_only=read_only,
         token=user.get("token") or "",
         session_fd=int(payload.get("fd") or 0),  # 浮窗里提问才带，主程序已核对是本人的连接
         server=MAIN_SERVER_URL,
     )]
-    if toolset is None or toolset.cards:
+    if not read_only and (toolset is None or toolset.cards):
         tools.append(ShowCardTool())
+    if kind == "bot" and (payload.get("employee") or {}).get("preset") == ASSISTANT_PRESET:
+        tools.append(ProposeRoutineTool())
     if rag_enabled and (toolset is None or toolset.help_docs):
         from helper.tools import SearchHelpDocsTool
         tools.append(SearchHelpDocsTool(log_context={
@@ -74,6 +78,8 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
             "context_key": payload.get("thread_id", ""),
             "source": "bot" if kind == "bot" else "assistant",
         }))
+    if read_only:
+        return tools  # 外部 MCP 分不清读写，主动运行不给
     # 管理员自接的外部 MCP 服务器
     try:
         from helper.mcp import load_mcp_tools_for_model
@@ -156,6 +162,11 @@ async def build_input(payload: Dict[str, Any], graph, config: Dict[str, Any], *,
         last = next((m for m in reversed(previous) if isinstance(m, HumanMessage)), None)
         if last is not None and last.additional_kwargs.get("skills") != meta["skills"]:
             text = f"{change_note(toolset)}\n\n{text}"
+
+    # 上一问之后主动发过的消息：没有检查点时历史播种已经带着，有检查点时放在本轮输入前面
+    context = str(payload.get("proactive_context") or "").strip()
+    if context and previous:
+        text = f"[你在用户这次提问之前主动发给他的消息：\n{context}\n]\n\n{text}"
 
     content: Any = text
     images = inp.get("images") or []

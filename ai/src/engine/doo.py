@@ -297,15 +297,22 @@ DOO_INDEX = """命令速查：
 - system version|settings"""
 
 
-def describe_tool(toolset: Optional[Toolset] = None) -> str:
+READ_ONLY_NOTE = "这次运行只能用查询类命令，创建、修改、删除、发送类命令都会被拒绝。"
+
+
+def describe_tool(toolset: Optional[Toolset] = None, *, read_only: bool = False) -> str:
     if toolset is None:
-        return _DESCRIPTION.replace("{index}", DOO_INDEX)
-    lines = ["你能用的命令（其他命令不可用）："]
-    for group, names in toolset.commands.items():
-        lines.append(f"- {group} " + ("全部子命令（用 --help 查看）" if "*" in names else "|".join(sorted(names))))
-    if toolset.search_types:
-        lines.append(f"- search <词> 全局搜索（{','.join(sorted(toolset.search_types))}）")
-    return _DESCRIPTION.replace("{index}", "\n".join(lines))
+        index = DOO_INDEX
+    else:
+        lines = ["你能用的命令（其他命令不可用）："]
+        for group, names in toolset.commands.items():
+            lines.append(f"- {group} " + ("全部子命令（用 --help 查看）" if "*" in names else "|".join(sorted(names))))
+        if toolset.search_types:
+            lines.append(f"- search <词> 全局搜索（{','.join(sorted(toolset.search_types))}）")
+        index = "\n".join(lines)
+    if read_only:
+        index += "\n\n" + READ_ONLY_NOTE
+    return _DESCRIPTION.replace("{index}", index)
 
 
 class DooToolInput(BaseModel):
@@ -336,6 +343,7 @@ class DooTool(BaseTool):
     session_fd: int = Field(default=0, exclude=True)
     server: str = Field(default="http://nginx", exclude=True)
     toolset: Optional[Toolset] = Field(default=None, exclude=True)
+    read_only: bool = Field(default=False, exclude=True)
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -406,6 +414,8 @@ class DooTool(BaseTool):
         meta = await load_meta()
         path, title, risk = describe(argv, meta)
         artifact: Dict[str, Any] = {"command": path, "title": title, "risk": risk}
+        if self.read_only and risk != "read" and not is_help(args):
+            return _text(f"不能使用：{path}。{READ_ONLY_NOTE}需要用户动手的事写成建议。"), None
 
         if self.toolset is not None and tuple(args[:2]) in SEND_COMMANDS and not is_help(args):
             # 员工发消息一律先确认；已确认的带 --yes 执行，不会再问第二次

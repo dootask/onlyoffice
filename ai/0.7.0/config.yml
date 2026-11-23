@@ -28,6 +28,15 @@ permissions:
   - employee/update # 修改、停用员工（主程序自己限管理员）
   - users/department/list # 设置「谁能用」时选部门
   - system/imgupload # 上传员工头像
+  - employee/background # 后台功能用的模型（主程序自己限管理员）
+  - employee/background/save
+  - proactive/settings # 我的主动消息设置
+  - proactive/toggle
+  - proactive/custom/save
+  - proactive/custom/delete
+  - proactive/runs # 我的运行记录
+  - proactive/setting # 主动消息总开关、每日上限（主程序自己限管理员）
+  - proactive/setting/save
 
 menu_items:
   - key: home

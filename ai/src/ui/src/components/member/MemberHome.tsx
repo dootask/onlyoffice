@@ -1,10 +1,12 @@
-import { MessageCircle, Sparkles } from "lucide-react"
+import { useState } from "react"
+import { ChevronRight, MessageCircle, Sparkles } from "lucide-react"
 import { openAI, openDialogWithUser } from "@dootask/tools"
 
 import { EmployeeAvatar } from "@/components/layout/EmployeeAvatar"
 import { LoadState } from "@/components/layout/LoadState"
 import { Page } from "@/components/layout/Page"
-import { Row, Rows, Section } from "@/components/layout/Section"
+import { Rows, Section } from "@/components/layout/Section"
+import { ProactivePage } from "@/components/proactive/ProactivePage"
 import { FloatButtonRow } from "@/components/settings/FloatButtonRow"
 import { Button } from "@/components/ui/button"
 import { loadAvailableEmployees } from "@/lib/employees"
@@ -20,11 +22,14 @@ export const MemberHome = () => {
   const { t } = useI18n()
   const { showError } = useFeedback()
   const { data, error, reload } = useResource(loadAvailableEmployees)
+  const [proactive, setProactive] = useState(false)
 
   const run = (action: Promise<void>) => action.catch((reason) => showError(reason, t("common.error")))
 
   const assistant = data?.find((employee) => employee.preset === "assistant")
   const others = data?.filter((employee) => employee !== assistant) ?? []
+
+  if (proactive) return <ProactivePage parent={t("app.title")} onClose={() => setProactive(false)} />
 
   return (
     <Page header={<h1 className="truncate pr-capsule-inset text-xl font-semibold leading-capsule">{t("app.title")}</h1>}>
@@ -75,9 +80,17 @@ export const MemberHome = () => {
             </Section>
           )}
 
-          <Rows>
-            <Row title={t("home.proactive")} hint={t("home.proactiveHint")} />
-          </Rows>
+          {assistant && (
+            <Rows>
+              <button type="button" className="flex min-h-14 w-full items-center gap-3 py-3 text-left" onClick={() => setProactive(true)}>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm">{t("home.proactive")}</span>
+                  <span className="mt-0.5 block text-xs text-text-2">{t("home.proactiveHint")}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-text-3" />
+              </button>
+            </Rows>
+          )}
 
           {others.length > 0 && (
             <Section title={t("home.others")} hint={t("home.othersHint")}>

@@ -2,6 +2,7 @@
 
 卡片目录：
 - batch_preview 批量预览：将要创建的多个任务，用户可逐条勾选、改名后「全部创建」，由客户端调用建任务接口
+- routine_proposal 定时事项提议（propose_routine，只有 AI 助手有）：用户点「创建」后由客户端调主程序建自定义主动消息
 
 任务列表不再走卡片：模型在正文里按约定格式写任务链接列表，客户端边生成边渲染（见 prompts.py 输出规范）；
 历史数据里的 task_list 卡片仍由客户端渲染。
@@ -11,6 +12,7 @@
 """
 
 import logging
+import re
 from typing import Annotated, Any, Dict, List, Literal, Optional, Type
 
 from langchain_core.tools import BaseTool, InjectedToolCallId
@@ -116,3 +118,79 @@ class ShowCardTool(BaseTool):
         except Exception:  # noqa: BLE001 —— 图外调用（测试）时没有 writer
             logger.debug("show_card 无 stream writer")
         return "卡片已展示给用户。正文不要再重复卡片内容，只用一两句话总结即可。"
+
+
+# ---------------------------------------------------------------------------
+# 定时事项提议
+# ---------------------------------------------------------------------------
+
+ASSISTANT_PRESET = "assistant"
+ROUTINE_PROMPT_MAX = 500
+ROUTINE_TITLE_MAX = 20
+_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_REPEAT_TEXT = {"daily": "每天", "workday": "工作日"}
+_WEEKDAYS = "一二三四五六日"
+
+
+class ProposeRoutineInput(BaseModel):
+    title: str = Field(description="名称，20 字以内，如「每周一项目风险巡检」")
+    prompt: str = Field(description="到点后要做的事，写成给 AI 的完整要求（查什么、怎么整理、什么情况下才提醒），500 字以内")
+    repeat: Literal["daily", "workday", "weekly"] = Field(description="daily 每天；workday 工作日；weekly 每周的某几天")
+    days: Optional[List[int]] = Field(default=None, description="repeat=weekly 时的星期，1（周一）–7（周日）")
+    time: str = Field(description="几点，HH:mm，24 小时制")
+    tool_call_id: Annotated[str, InjectedToolCallId] = ""
+
+
+_ROUTINE_DESCRIPTION = """提议一个定时事项：到点后由你只读地查询、整理，再主动私聊发给用户。
+
+用户说「每天 / 每周…提醒我 / 帮我看看 / 定时整理…」这类想让你定期做的事时使用；用户点卡片上的「创建」才会真正建立，不要说已经建好。
+到点运行时只能查询，不能改数据、发消息，要做的事要写成查询和整理。时间没说清时按最合理的猜，用户建好后可以在「主动消息」设置里改。"""
+
+
+def build_routine(params: Dict[str, Any], card_id: str) -> Dict[str, Any]:
+    """校验并组装 routine_proposal 卡片；不合格抛 ValueError。"""
+    prompt = str(params.get("prompt") or "").strip()
+    if not prompt:
+        raise ValueError("prompt 不能为空")
+    if len(prompt) > ROUTINE_PROMPT_MAX:
+        raise ValueError(f"prompt 不能超过 {ROUTINE_PROMPT_MAX} 字")
+    title = str(params.get("title") or "").strip()[:ROUTINE_TITLE_MAX] or prompt[:ROUTINE_TITLE_MAX]
+    repeat = params.get("repeat")
+    if repeat not in ("daily", "workday", "weekly"):
+        raise ValueError("repeat 只能是 daily、workday、weekly")
+    days: List[int] = []
+    if repeat == "weekly":
+        days = sorted({int(d) for d in params.get("days") or [] if 1 <= int(d) <= 7})
+        if not days:
+            raise ValueError("repeat=weekly 时 days 至少一天（1–7）")
+    time = str(params.get("time") or "").strip()
+    if not _TIME.match(time):
+        raise ValueError("time 格式为 HH:mm")
+    schedule = {"repeat": repeat, "days": days, "time": time}
+    when = _REPEAT_TEXT.get(repeat) or "每周" + "、".join(_WEEKDAYS[d - 1] for d in days)
+    fallback = f"**定时事项：{title}**\n{when} {time}\n\n{prompt}"
+    return {"id": card_id, "card": "routine_proposal", "title": "",
+            "data": {"title": title, "prompt": prompt, "schedule": schedule}, "fallback": fallback}
+
+
+class ProposeRoutineTool(BaseTool):
+    name: str = "propose_routine"
+    description: str = _ROUTINE_DESCRIPTION
+    args_schema: Type[BaseModel] = ProposeRoutineInput
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    def _run(self, **kwargs) -> str:
+        raise NotImplementedError("Use async version")
+
+    async def _arun(self, tool_call_id: str = "", **kwargs: Any) -> str:
+        try:
+            value = build_routine(kwargs, tool_call_id or "routine")
+        except (ValueError, TypeError) as e:
+            return f"卡片参数错误：{e}"
+        try:
+            from langgraph.config import get_stream_writer
+            get_stream_writer()({"dootask_card": value})
+        except Exception:  # noqa: BLE001 —— 图外调用（测试）时没有 writer
+            logger.debug("propose_routine 无 stream writer")
+        return "提议卡片已展示给用户，用户点「创建」才会建立。正文只用一句话说明，不要重复卡片内容。"

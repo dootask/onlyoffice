@@ -8,6 +8,7 @@
 
 from typing import Any, Dict, List, Optional
 
+from . import proactive
 from .skills import toolset_of
 
 IDENTITY_ZH = """你是 DooTask Agent，DooTask 项目与任务协作系统内置的 AI 助手。你以当前用户的身份、在其权限内帮他查询和操作系统里的任务、项目、消息、文件、汇报，并回答产品使用问题。
@@ -103,6 +104,8 @@ def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
                 dialog_id=(payload.get("bot") or {}).get("dialog_id", 0),
                 page_rule=PAGE_RULE_FLOAT_ZH if int(payload.get("fd") or 0) > 0 else PAGE_RULE_NONE_ZH,
             ))
+        elif kind == "proactive":
+            parts.append(proactive.scene_prompt(payload))
         elif payload.get("scope") == "search":
             parts.append(IDENTITY_SEARCH_ZH)
         if rag_enabled and (toolset is None or toolset.help_docs):

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from helper.utils import process_html_content
 
 from . import events as ev
+from . import proactive
 from . import store as st
 from . import threads
 from .runner import agent_key, execute, notify, result_of
@@ -56,13 +57,17 @@ def normalize_payload(body: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError("缺少模型配置")
     if not user.get("userid") or not user.get("token"):
         raise ValueError("缺少用户身份")
-    inp = body.get("input") or {}
-    if not inp.get("text") and not inp.get("images"):
-        raise ValueError("缺少输入内容")
     kind = body.get("kind") or "chat"
-    if kind not in ("chat", "compose", "bot"):
+    if kind not in ("chat", "compose", "bot", "proactive"):
         raise ValueError("kind 不合法")
     body["kind"] = kind
+    inp = body.get("input") or {}
+    if kind == "proactive":
+        if not isinstance(body.get("proactive"), dict):
+            raise ValueError("缺少主动消息参数")
+        inp = body["input"] = {"text": proactive.input_text(body["proactive"]), "images": []}
+    if not inp.get("text") and not inp.get("images"):
+        raise ValueError("缺少输入内容")
     if kind == "bot" and inp.get("text"):
         inp["text"] = process_html_content(inp["text"])  # 聊天消息里的图片标签换成文字占位
     body["tier"] = body.get("tier") or ("compose" if kind == "compose" else "deep")

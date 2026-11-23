@@ -19,6 +19,7 @@ from helper import quota
 from helper.config import APP_KEY
 
 from . import events as ev
+from . import proactive
 from . import store as st
 from . import usage
 from .agent import CapabilityError, build_input, prepare
@@ -386,12 +387,15 @@ async def _finish(app, rs: st.RunStore, seg: Segment, status: str, error: Option
 
 def result_of(run: Dict[str, Any]) -> Dict[str, Any]:
     parts = run.get("parts") or []
+    text = render_markdown(parts, final=True)
     return {
         "run_id": run["id"],
         "thread_id": run["payload"].get("thread_id"),
         "status": run["status"],
         "parts": parts,
-        "text": render_markdown(parts, final=True),
+        "text": text,
+        # 主动运行判断没什么可说
+        "empty": run["payload"].get("kind") == "proactive" and run["status"] == st.DONE and proactive.is_nothing(text),
         "usage": run.get("usage") or {},
         "model": (run["payload"].get("model") or {}).get("name"),
         "actions": run.get("actions") or [],

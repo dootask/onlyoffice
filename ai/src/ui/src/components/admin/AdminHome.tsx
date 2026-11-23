@@ -5,6 +5,7 @@ import { EmployeeList } from "@/components/employee/EmployeeList"
 import { TemplatePicker } from "@/components/employee/TemplatePicker"
 import { LoadState } from "@/components/layout/LoadState"
 import { Page } from "@/components/layout/Page"
+import { ProactivePage } from "@/components/proactive/ProactivePage"
 import { SettingsPage } from "@/components/settings/SettingsPage"
 import { QuotaBanner } from "@/components/sources/QuotaBanner"
 import { SourcesPage } from "@/components/sources/SourcesPage"
@@ -27,6 +28,7 @@ export const AdminHome = () => {
   const { t } = useI18n()
   const [tab, setTab] = useState<Tab>("employees")
   const [picking, setPicking] = useState(false)
+  const [proactive, setProactive] = useState(false)
   const [editing, setEditing] = useState<Employee | (EmployeeDraft & { preset: EmployeePreset }) | null>(null)
 
   const staff = useResource(loadEmployees)
@@ -76,6 +78,8 @@ export const AdminHome = () => {
     )
   }
 
+  if (proactive) return <ProactivePage parent={t("tabs.settings")} onClose={() => setProactive(false)} />
+
   const content = () => {
     if (!staff.data) return <LoadState error={staff.error} onRetry={staff.reload} />
     const { employees, models } = staff.data
@@ -95,7 +99,7 @@ export const AdminHome = () => {
       case "usage":
         return <UsagePage employees={employees} />
       case "settings":
-        return <SettingsPage mcps={mcps} employees={employees} models={models} onSaveMcps={saveMcps} />
+        return <SettingsPage mcps={mcps} employees={employees} models={models} onSaveMcps={saveMcps} onOpenProactive={() => setProactive(true)} />
     }
   }
 
