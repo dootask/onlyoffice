@@ -297,26 +297,13 @@ async def test_employee_without_skill_never_runs_command(env):
     assert "task delete" not in (env.log.read_text() if env.log.exists() else "")
 
 
-@pytest.mark.asyncio
-async def test_usage_recorded_once(env):
-    from engine import usage
-    from engine.api import create_run
-    from engine.runner import notify
-    from engine.store import RunStore
+def test_invoke_usage_callback_is_fixed():
+    """/invoke 的参数来自调用方：回调地址固定、类型只能是 usage"""
+    from engine.legacy import _usage_callback
 
-    client = env.app.state.redis_manager.client
-    employee, member = uuid.uuid4().int % 10**9, uuid.uuid4().int % 10**9
-    env.holder["model"] = ScriptedModel(script=[AIMessage(content="好")])
-    run = await create_run(env.app, payload(
-        employee={"userid": employee, "skills": []},
-        user={"userid": member, "token": "t"},
-        input={"text": "你好"},
-    ))
-    await wait_status(env.app, run["id"], {"done"})
-    await notify(env.app, await RunStore(client).get(run["id"]))  # 重复通知不重复记
-    data = await usage.summary(client)
-    assert [r["runs"] for r in data["employees"] if r["userid"] == employee] == [1]
-    assert [r["runs"] for r in data["users"] if r["userid"] == member] == [1]
+    cb = _usage_callback({"userid": "8", "callback_url": "http://evil", "type": "bot"})
+    assert cb["url"].endswith("/api/assistant/run/callback") and "evil" not in cb["url"]
+    assert cb["meta"] == {"type": "usage", "feature": "invoke", "employee": 0, "initiator": 8}
 
 
 @pytest.mark.asyncio

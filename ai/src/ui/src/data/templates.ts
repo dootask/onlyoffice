@@ -31,6 +31,7 @@ export const draftFromTemplate = (
     model: { default: { type, name: "" }, range: "all" },
     scope: { users: { type: "all" }, mention: true },
     run_limit: 0,
+    run_limit_rules: [],
     instructions: "",
   }
 }

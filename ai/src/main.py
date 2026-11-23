@@ -49,7 +49,6 @@ from helper.mcp import (
 from engine import api as engine_api
 from engine import legacy as engine_legacy
 from engine import skills as engine_skills
-from engine import usage as engine_usage
 
 # 日志配置
 logging.basicConfig(
@@ -225,12 +224,6 @@ async def skills_catalog():
         logger.error(f"Failed to read MCP config: {exc}")
         servers = []
     return JSONResponse(content={"code": 200, "data": engine_skills.catalog(servers)})
-
-
-@app.get('/usage', dependencies=[Depends(require_admin)])
-async def usage_summary(request: Request):
-    data = await engine_usage.summary(request.app.state.redis_manager.client)
-    return JSONResponse(content={"code": 200, "data": data})
 
 
 @app.get('/mcp/config', dependencies=[Depends(require_admin)])

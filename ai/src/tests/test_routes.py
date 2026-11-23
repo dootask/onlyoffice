@@ -10,7 +10,7 @@ client = TestClient(app)
 
 
 @pytest.mark.parametrize("method,path", [
-    ("GET", "/skills"), ("GET", "/usage"), ("GET", "/gateway/overview"),
+    ("GET", "/skills"), ("GET", "/gateway/overview"),
     ("POST", "/gateway/checkout-link"), ("POST", "/threads/reset"),
 ])
 def test_requires_auth(method, path):

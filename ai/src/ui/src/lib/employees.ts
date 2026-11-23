@@ -19,6 +19,13 @@ export type EmployeePreset = "" | "assistant" | "project"
 
 export type EmployeeUsers = { type: "all" } | { type: "custom"; departments: number[]; userids: number[] }
 
+/** 上限例外：这些部门或成员另设上限，0 为不限；同时命中多条取最宽松的 */
+export interface RunLimitRule {
+  departments: number[]
+  userids: number[]
+  limit: number
+}
+
 export interface Employee {
   userid: number
   name: string
@@ -30,6 +37,7 @@ export interface Employee {
   current_model: EnabledModel | null
   scope: { users: EmployeeUsers; mention: boolean }
   run_limit: number
+  run_limit_rules: RunLimitRule[]
   instructions: string
   status: 0 | 1
 }
@@ -37,7 +45,7 @@ export interface Employee {
 /** 新建和修改时提交的字段 */
 export type EmployeeDraft = Pick<
   Employee,
-  "name" | "avatar" | "intro" | "skills" | "model" | "scope" | "run_limit" | "instructions"
+  "name" | "avatar" | "intro" | "skills" | "model" | "scope" | "run_limit" | "run_limit_rules" | "instructions"
 >
 
 export interface MemberEmployee {
@@ -46,6 +54,8 @@ export interface MemberEmployee {
   avatar: string
   preset: EmployeePreset
   intro: string
+  /** 今天的上限和剩余，limit 为 0 表示不限 */
+  today: { limit: number; left: number }
 }
 
 export interface Skill {
@@ -75,6 +85,9 @@ export const updateEmployee = (userid: number, data: Partial<EmployeeDraft & { s
   request<Employee>("employee/update", { method: "POST", data: { ...data, userid } })
 
 export const loadSkills = () => pluginData<Skill[]>("/ai/skills")
+
+/** 输入框里的每天次数：只留数字，0 为不限 */
+export const parseLimit = (text: string) => Math.min(100000, Number(text.replace(/\D/g, "")))
 
 export const loadDepartments = () => request<Department[]>("users/department/list")
 

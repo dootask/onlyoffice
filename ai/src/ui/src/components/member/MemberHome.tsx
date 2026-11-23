@@ -9,7 +9,7 @@ import { Rows, Section } from "@/components/layout/Section"
 import { ProactivePage } from "@/components/proactive/ProactivePage"
 import { FloatButtonRow } from "@/components/settings/FloatButtonRow"
 import { Button } from "@/components/ui/button"
-import { loadAvailableEmployees } from "@/lib/employees"
+import { loadAvailableEmployees, type MemberEmployee } from "@/lib/employees"
 import { useI18n } from "@/lib/i18n-context"
 import { useFeedback } from "@/lib/use-feedback"
 import { useResource } from "@/lib/use-resource"
@@ -23,6 +23,11 @@ export const MemberHome = () => {
   const { showError } = useFeedback()
   const { data, error, reload } = useResource(loadAvailableEmployees)
   const [proactive, setProactive] = useState(false)
+
+  const todayText = ({ today }: MemberEmployee) =>
+    today.limit > 0
+      ? t(today.left > 0 ? "home.todayLeft" : "home.todayOut", { left: today.left, limit: today.limit })
+      : ""
 
   const run = (action: Promise<void>) => action.catch((reason) => showError(reason, t("common.error")))
 
@@ -45,6 +50,9 @@ export const MemberHome = () => {
                 <p className="mt-1 text-sm text-text-2">
                   {assistant ? assistant.intro || t("home.assistantIntro") : t("home.noAssistant")}
                 </p>
+                {assistant && todayText(assistant) && (
+                  <p className="mt-1 text-xs tabular-nums text-text-3">{todayText(assistant)}</p>
+                )}
               </div>
               {assistant && (
                 <Button type="button" onClick={() => void run(openAI())}>
@@ -95,19 +103,29 @@ export const MemberHome = () => {
           {others.length > 0 && (
             <Section title={t("home.others")} hint={t("home.othersHint")}>
               <Rows>
-                {others.map(({ userid, name, avatar, intro }) => (
-                  <div key={userid} className="flex items-center gap-3 py-3">
-                    <EmployeeAvatar src={avatar} className="h-10 w-10" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm">{name}</div>
-                      <div className="mt-0.5 line-clamp-2 text-xs text-text-2">{intro}</div>
+                {others.map((employee) => {
+                  const { userid, name, avatar, intro } = employee
+                  const today = todayText(employee)
+                  return (
+                    <div key={userid} className="flex items-center gap-3 py-3">
+                      <EmployeeAvatar src={avatar} className="h-10 w-10" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm">{name}</div>
+                        <div className="mt-0.5 line-clamp-2 text-xs text-text-2">{intro}</div>
+                        {today && <div className="mt-0.5 text-xs tabular-nums text-text-3">{today}</div>}
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void run(openDialogWithUser(userid))}
+                      >
+                        <MessageCircle />
+                        {t("home.chat")}
+                      </Button>
                     </div>
-                    <Button type="button" size="sm" variant="secondary" onClick={() => void run(openDialogWithUser(userid))}>
-                      <MessageCircle />
-                      {t("home.chat")}
-                    </Button>
-                  </div>
-                ))}
+                  )
+                })}
               </Rows>
             </Section>
           )}

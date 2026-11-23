@@ -21,7 +21,6 @@ from helper.config import APP_KEY
 from . import events as ev
 from . import proactive
 from . import store as st
-from . import usage
 from .agent import CapabilityError, build_input, prepare
 from .doo import describe, load_meta
 from .events import EventLog, PartsBuilder, make_event, render_markdown
@@ -408,8 +407,6 @@ def result_of(run: Dict[str, Any]) -> Dict[str, Any]:
 
 async def notify(app, run: Dict[str, Any]) -> None:
     payload = run["payload"]
-    if run["status"] in st.TERMINAL:
-        await usage.record(app.state.redis_manager.client, run)
     result = result_of(run)
     callback = payload.get("callback") or {}
     if callback.get("url"):

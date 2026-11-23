@@ -1,19 +1,44 @@
-import { fetchUsers } from "@dootask/tools"
+import { fetchUsers, request } from "@dootask/tools"
 
-import { pluginData } from "./dootask"
+export type UsageDays = 7 | 30
 
-export interface UsageSummary {
-  days: number
+export interface UsageCount {
   runs: number
-  members: number
-  employees: { userid: number; runs: number }[]
-  users: { userid: number; runs: number }[]
+  tokens: number
 }
 
-export const loadUsage = async () => {
-  const summary = await pluginData<UsageSummary>("/ai/usage")
-  const ids = [...new Set([...summary.employees, ...summary.users].map((row) => row.userid).filter(Boolean))]
+export interface UsageSummary extends UsageCount {
+  days: UsageDays
+  members: number
+  trend: (UsageCount & { date: string })[]
+  features: (UsageCount & { feature: string })[]
+  employees: (UsageCount & { userid: number })[]
+  users: (UsageCount & { userid: number })[]
+  /** 用到上限被拒的人，按成员 + 员工分行 */
+  limited: {
+    userid: number
+    employee: number
+    times: number
+    days: number
+    last_date: string
+  }[]
+}
+
+export const loadUsage = async (days: UsageDays) => {
+  const summary = await request<UsageSummary>("employee/usage", {
+    data: { days },
+  })
+  const ids = [
+    ...new Set(
+      [...summary.employees, ...summary.users, ...summary.limited]
+        .flatMap((row) => ("employee" in row ? [row.userid, row.employee] : [row.userid]))
+        .filter(Boolean),
+    ),
+  ]
   // 名字取不到不影响看数字，退回显示 ID
   const users = ids.length ? await fetchUsers(ids).catch(() => []) : []
-  return { summary, names: new Map(users.map((user) => [user.userid, user.nickname])) }
+  return {
+    summary,
+    names: new Map(users.map((user) => [user.userid, user.nickname])),
+  }
 }

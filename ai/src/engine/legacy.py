@@ -10,6 +10,7 @@ from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
+from helper.config import MAIN_SERVER_URL
 from helper.invoke import parse_context
 from helper.utils import json_content, json_empty, json_error
 
@@ -120,6 +121,14 @@ def _text_of(content: List[Any]) -> str:
                    for b in content)
 
 
+def _usage_callback(params: Dict[str, Any]) -> Dict[str, Any]:
+    """运行结束时回调主程序记用量。参数来自调用方，所以地址固定、类型只能是 usage，不会动到会话消息。"""
+    return {
+        "url": f"{MAIN_SERVER_URL.rstrip('/')}/api/assistant/run/callback",
+        "meta": {"type": "usage", "feature": "invoke", "employee": 0, "initiator": _int(params.get("userid"))},
+    }
+
+
 @router.api_route("/invoke/auth", methods=["GET", "POST"])
 async def invoke_auth(request: Request, token: str = Header(..., alias="Authorization")):
     params = await _params(request)
@@ -148,6 +157,7 @@ async def invoke_auth(request: Request, token: str = Header(..., alias="Authoriz
         "fd": _int(params.get("fd")),
         "locale": params.get("locale", "zh"),
         "rag_enabled": _int(params.get("rag_enabled"), 1),
+        "callback": _usage_callback(params),
     }
     from .api import normalize_payload
     try:

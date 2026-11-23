@@ -11,7 +11,7 @@ import { useI18n } from "@/lib/i18n-context"
 import { useFeedback } from "@/lib/use-feedback"
 import { useResource } from "@/lib/use-resource"
 
-type CustomUsers = Extract<EmployeeUsers, { type: "custom" }>
+export type CustomUsers = Extract<EmployeeUsers, { type: "custom" }>
 
 /** 按上下级排平，带上层级和所有上级 */
 const flatten = (departments: Department[]) => {
@@ -24,7 +24,7 @@ const flatten = (departments: Department[]) => {
   return visit(0, [])
 }
 
-const CustomScope = ({ value, onChange }: { value: CustomUsers; onChange: (value: CustomUsers) => void }) => {
+export const CustomScope = ({ value, onChange }: { value: CustomUsers; onChange: (value: CustomUsers) => void }) => {
   const { t } = useI18n()
   const { showError } = useFeedback()
   const departments = useResource(loadDepartments)

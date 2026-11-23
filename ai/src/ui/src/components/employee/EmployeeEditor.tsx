@@ -3,6 +3,7 @@ import { ArrowLeft, Loader2 } from "lucide-react"
 import { toast } from "@dootask/tools"
 
 import { AvatarPicker } from "./AvatarPicker"
+import { LimitRules } from "./LimitRules"
 import { ModelPicker } from "./ModelPicker"
 import { ScopePicker } from "./ScopePicker"
 import { SkillPicker } from "./SkillPicker"
@@ -16,6 +17,7 @@ import type { MCPConfig } from "@/data/mcp-config"
 import { useBackLayer } from "@/lib/back-stack"
 import {
   createEmployee,
+  parseLimit,
   updateEmployee,
   type Employee,
   type EmployeeDraft,
@@ -28,7 +30,7 @@ import { useFeedback } from "@/lib/use-feedback"
 
 const INSTRUCTIONS_MAX = 20000
 
-const FIELDS = ["name", "avatar", "intro", "skills", "model", "scope", "run_limit", "instructions"] as const
+const FIELDS = ["name", "avatar", "intro", "skills", "model", "scope", "run_limit", "run_limit_rules", "instructions"] as const
 
 interface Props {
   /** 已有员工带 userid；新建时是模板给的初值 */
@@ -180,11 +182,10 @@ export const EmployeeEditor = ({ initial, models, skills, mcps, onClose, onSaved
                 value={draft.run_limit || ""}
                 placeholder={t("employee.runLimitPlaceholder")}
                 aria-label={t("employee.runLimit")}
-                onChange={(event) =>
-                  set({ run_limit: Math.min(100000, Number(event.target.value.replace(/\D/g, ""))) })
-                }
+                onChange={(event) => set({ run_limit: parseLimit(event.target.value) })}
               />
             </Row>
+            <LimitRules value={draft.run_limit_rules} onChange={(run_limit_rules) => set({ run_limit_rules })} />
           </Rows>
         </Section>
 
