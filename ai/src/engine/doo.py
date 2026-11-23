@@ -31,7 +31,7 @@ STDERR_LIMIT = 4 * 1024
 
 ALLOWED_TOP = {
     "task", "project", "column", "dialog", "message", "group",
-    "user", "bot", "file", "report", "search", "page", "app", "system",
+    "user", "bot", "file", "report", "search", "page", "app", "system", "flow", "tag",
     "--help", "-h", "--version",
 }
 _STRIP_FLAGS = {"--yes", "-y", "--json", "--yes=true", "--json=true"}
@@ -284,6 +284,7 @@ _DESCRIPTION = """通过 DooTask 命令行 `doo` 执行操作（以当前用户�
 DOO_INDEX = """命令速查：
 - task 任务 list|view|create|subtask|update|move|done|undone|files|dialog|notify|archive|delete
 - project 项目 list|view|create|update|exit|delete；column 看板列 list|create|update|delete
+- flow 工作流 list；tag 任务标签 list|create|update|delete
 - dialog 对话 list|search|view|users|inbox|mytodo|unread|read
 - message 消息 send|send-user|list|search|view|withdraw|forward|todo|todolist|todo-remind|done
 - group 群组 create|edit|add-user|remove-user|exit|transfer|disband

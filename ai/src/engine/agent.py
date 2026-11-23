@@ -60,7 +60,7 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
         description=describe_tool(toolset),
         toolset=toolset,
         token=user.get("token") or "",
-        session_fd=int(payload.get("fd") or 0) if kind == "chat" else 0,  # 聊天机器人无浏览器会话
+        session_fd=int(payload.get("fd") or 0),  # 浮窗里提问才带，主程序已核对是本人的连接
         server=MAIN_SERVER_URL,
     )]
     if toolset is None or toolset.cards:

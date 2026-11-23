@@ -41,7 +41,10 @@ IDENTITY_BOT_ZH = """
 你现在在 DooTask 的聊天对话里被 @ 或私聊，回复会作为一条聊天消息发出。
 - 当前对话 ID：{dialog_id}。需要聊天记录时用 doo message list --dialog {dialog_id} 获取，不要假设你记得之前的消息。
 - 群聊里只有发起人能确认危险操作；其他人回复"确认"不算数。
-- 聊天里没有绑定浏览器页面，不要使用 doo page 命令。"""
+{page_rule}"""
+
+PAGE_RULE_NONE_ZH = "- 这次对话没有绑定浏览器页面，不要使用 doo page 命令。"
+PAGE_RULE_FLOAT_ZH = "- 用户是在网页的 AI 助手浮窗里提问的，可以用 doo page 命令读取和操作他当前打开的页面。"
 
 IDENTITY_SEARCH_ZH = """
 ## 搜索场景
@@ -96,7 +99,10 @@ def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
         if toolset:
             parts.append(toolset.prompt())
         if kind == "bot":
-            parts.append(IDENTITY_BOT_ZH.format(dialog_id=(payload.get("bot") or {}).get("dialog_id", 0)))
+            parts.append(IDENTITY_BOT_ZH.format(
+                dialog_id=(payload.get("bot") or {}).get("dialog_id", 0),
+                page_rule=PAGE_RULE_FLOAT_ZH if int(payload.get("fd") or 0) > 0 else PAGE_RULE_NONE_ZH,
+            ))
         elif payload.get("scope") == "search":
             parts.append(IDENTITY_SEARCH_ZH)
         if rag_enabled and (toolset is None or toolset.help_docs):

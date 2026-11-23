@@ -163,3 +163,30 @@ def test_skill_change_is_noted_in_the_turn_input():
     assert "现在有：使用帮助、任务" in turn(["task", "help"])
     assert turn(["help", "task"]) == "查任务"
     assert "现在有：无" in turn([])
+
+
+def test_task_skill_covers_flow_and_tags():
+    task = Toolset(["task"])
+    assert check_args(["flow", "list"], task) is None
+    assert check_args(["tag", "list"], task) is None
+    assert check_args(["tag", "delete", "3"], task) is None
+    assert check_args(["tag", "create", "--name", "x"], task)
+
+
+def test_admin_skill_manages_bots_and_apps():
+    admin = Toolset(["admin"])
+    assert check_args(["bot", "create", "--name", "x"], admin) is None
+    assert check_args(["app", "install", "memos"], admin) is None
+    assert check_args(["app", "upload", "/tmp/x.zip"], admin)
+    assert check_args(["auth", "login"], admin)
+    assert check_args(["bot", "create", "--name", "x"], Toolset(["message"]))
+
+
+def test_page_needs_browser_session():
+    employee = {"skills": ["task"]}
+    assert check_args(["page", "context"], toolset_of({"employee": employee}))
+    assert check_args(["page", "context"], toolset_of({"employee": employee, "fd": 12})) is None
+    prompt = build_system_prompt({"kind": "bot", "employee": employee, "fd": 12}, rag_enabled=False)
+    assert "可以用 doo page" in prompt
+    prompt = build_system_prompt({"kind": "bot", "employee": employee}, rag_enabled=False)
+    assert "不要使用 doo page" in prompt

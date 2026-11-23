@@ -3,7 +3,8 @@
 - 技能只决定员工"会不会做"：工具永远以发起人的身份执行，权限由后端校验
 - 工具集按 doo 的「命令组 + 子命令」白名单裁剪，没列出的一律不可用
 - 外部 MCP 每个服务器是一项技能，key 为 mcp:<服务器 ID>；mcp:* 表示全部（含以后新增的）
-- 不带员工配置的运行（浮窗、AI 搜索）不裁剪
+- 页面命令（page）不算技能：浮窗里的运行绑定了用户正在看的页面（带 fd）才开放
+- 不带员工配置的运行（AI 搜索）不裁剪
 """
 
 from dataclasses import dataclass, field
@@ -64,6 +65,8 @@ SKILLS: List[Skill] = [
                           "files", "dialog", "archive", "delete"),
             "project": ALL,
             "column": ALL,
+            "flow": _only("list"),
+            "tag": _only("list", "delete"),
         },
         search_types=_only("task", "project"),
         cards=_only("batch_preview"),
@@ -136,16 +139,28 @@ SKILLS: List[Skill] = [
         },
         search_types=_only("task", "project"),
     ),
+    Skill(
+        key="admin",
+        name="系统管理",
+        name_en="System admin",
+        description="管理机器人和应用；只有管理员能用的操作仍需管理员身份",
+        description_en="Manages bots and apps; admin-only actions still need an admin",
+        when="用户要创建、修改、删除机器人，或者查看、安装、更新、卸载应用。",
+        instructions="安装、更新、卸载应用和删除机器人前先说明影响；没有权限时如实告诉用户需要管理员操作。",
+        commands={"bot": ALL, "app": ALL},
+    ),
 ]
 
 
 class Toolset:
     """一组技能合起来能用的工具。"""
 
-    def __init__(self, keys: Iterable[str]):
+    def __init__(self, keys: Iterable[str], *, page: bool = False):
         keys = [str(key) for key in keys]
         self.skills = [skill for skill in SKILLS if skill.key in keys]
         commands = dict(BASE_COMMANDS)
+        if page:
+            commands["page"] = ALL
         for skill in self.skills:
             for group, names in skill.commands.items():
                 commands[group] = commands.get(group, frozenset()) | names
@@ -191,7 +206,7 @@ def toolset_of(payload: Dict[str, Any]) -> Optional[Toolset]:
     if not isinstance(employee, dict):
         return None
     keys = employee.get("skills")
-    return Toolset(keys if isinstance(keys, list) else [])
+    return Toolset(keys if isinstance(keys, list) else [], page=int(payload.get("fd") or 0) > 0)
 
 
 def catalog(mcp_servers: Iterable[Mapping[str, Any]]) -> List[Dict[str, Any]]:
