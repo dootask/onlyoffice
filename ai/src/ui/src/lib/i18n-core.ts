@@ -251,6 +251,14 @@ const zh = {
     empty: "还没有记录",
     runsValue: "{count} 次",
   },
+  background: {
+    title: "后台功能用的模型",
+    hint: "不经过 AI 员工的功能",
+    feature: { translate: "翻译", text: "会话标题等短文本", voice: "语音转文字" },
+    auto: "自动",
+    autoCurrent: "自动 · 当前 {model}",
+    none: "没有可用的模型，先在「模型来源」里开启",
+  },
   settings: {
     personal: "个人偏好",
     floatButton: "显示悬浮按钮",
@@ -549,6 +557,14 @@ const en: typeof zh = {
     others: "{count} others",
     empty: "No records yet",
     runsValue: "Runs: {count}",
+  },
+  background: {
+    title: "Models for background features",
+    hint: "Features that don't go through AI staff",
+    feature: { translate: "Translation", text: "Chat titles and short text", voice: "Speech to text" },
+    auto: "Auto",
+    autoCurrent: "Auto · now {model}",
+    none: "No model available. Turn one on under Models first.",
   },
   settings: {
     personal: "Preferences",

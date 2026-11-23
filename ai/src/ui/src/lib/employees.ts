@@ -100,3 +100,19 @@ export const modelKey = (model: ModelRef) => `${model.type}/${model.name}`
 /** name 为空时是该来源排第一的模型（主程序把来源的默认模型排在最前） */
 export const findModel = (wanted: ModelRef, models: EnabledModel[]) =>
   models.find((model) => model.type === wanted.type && (!wanted.name || model.name === wanted.name))
+
+export type BackgroundFeatureKey = "translate" | "text" | "voice"
+
+export interface BackgroundFeature {
+  key: BackgroundFeatureKey
+  /** 管理员指定的模型，null 为自动 */
+  choice: ModelRef | null
+  /** 本次实际会用的；没有能用的来源时为 null */
+  current: EnabledModel | null
+  options: EnabledModel[]
+}
+
+export const loadBackgroundModels = () => request<{ features: BackgroundFeature[] }>("employee/background")
+
+export const saveBackgroundModel = (key: BackgroundFeatureKey, choice: ModelRef | null) =>
+  request<{ features: BackgroundFeature[] }>("employee/background/save", { method: "POST", data: { [key]: choice } })

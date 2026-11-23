@@ -9,6 +9,7 @@ from langchain_community.chat_models import (
     ChatTongyi,
     ChatCohere
 )
+from . import quota
 from .request import RequestClient
 from .redis import RedisManager
 from .config import THINK_START_PATTERN, THINK_END_PATTERN, REASONING_PATTERN, TOOL_CALL_PATTERN
@@ -261,6 +262,9 @@ def get_model_instance(model_type, model_name, api_key, **kwargs):
             # 官方网关走 OpenAI 风格 reasoning_effort，由上游网关翻译给各上游
             if thinking_level != "off":
                 config.update({"reasoning_effort": thinking_level})
+            # 共用带额度钩子的客户端；走代理时用 SDK 默认客户端（代理在创建时从环境变量读取）
+            if not agency:
+                config.update({"http_async_client": quota.http_client()})
 
         common_params = {
             "model": model_name,

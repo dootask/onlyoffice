@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { ChevronRight, Plus } from "lucide-react"
 
+import { BackgroundModelsSection } from "./BackgroundModelsSection"
 import { FloatButtonRow } from "./FloatButtonRow"
 import { MCPEditorSheet } from "./MCPEditorSheet"
 import { LoadState } from "@/components/layout/LoadState"
@@ -64,6 +65,8 @@ export const SettingsPage = ({ mcps, employees, models, onSaveMcps }: Props) => 
           </Rows>
         )}
       </Section>
+
+      <BackgroundModelsSection />
 
       <Section title={t("settings.personal")}>
         <Rows>

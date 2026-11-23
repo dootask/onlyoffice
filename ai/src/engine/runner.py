@@ -15,6 +15,7 @@ import httpx
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langgraph.types import Command
 
+from helper import quota
 from helper.config import APP_KEY
 
 from . import events as ev
@@ -284,8 +285,11 @@ async def _stream(app, rs: st.RunStore, seg: Segment, payload: Dict[str, Any], r
     rag_enabled = bool(getattr(app.state, "kb_loaded", False)) and bool(payload.get("rag_enabled", 1))
     checkpointer = getattr(app.state, "checkpointer", None)
 
+    sink: Dict[str, Any] = {}
+
     # 组装和读检查点也在任务里：卡住时照样能停止、受超时约束，不一直占着并发名额
     async def consume():
+        quota.collect(sink)
         graph, config = await prepare(payload, checkpointer=checkpointer, rag_enabled=rag_enabled)
         graph_input = Command(resume=resume) if resume is not None else await build_input(payload, graph, config, checkpointer=checkpointer)
         async for mode, chunk in graph.astream(graph_input, config, stream_mode=["messages", "updates", "custom"]):
@@ -317,6 +321,8 @@ async def _stream(app, rs: st.RunStore, seg: Segment, payload: Dict[str, Any], r
             pass
     finally:
         seg.run["active_ms"] = int(seg.run.get("active_ms") or 0) + int((time.monotonic() - started) * 1000)
+        if sink.get("quota"):
+            seg.run["quota"] = sink["quota"]
         await seg.close_open()
 
     if task.cancelled():
@@ -326,6 +332,8 @@ async def _stream(app, rs: st.RunStore, seg: Segment, payload: Dict[str, Any], r
         return st.ERROR, str(exc)
     if exc is not None:
         logger.error("run %s 模型/工具异常：%s", seg.run_id, exc, exc_info=exc)
+        if (sink.get("quota") or {}).get("exhausted"):
+            return st.ERROR, quota.QUOTA_EXHAUSTED_MSG
         return st.ERROR, _friendly_error(exc)
     if seg.interrupts:
         return st.WAITING_CONFIRM, None
@@ -347,7 +355,7 @@ def _friendly_error(exc: BaseException) -> str:
 async def _finish(app, rs: st.RunStore, seg: Segment, status: str, error: Optional[str]) -> None:
     run_id = seg.run_id
     fields: Dict[str, Any] = {"status": status, "usage": seg.usage, "actions": seg.actions,
-                              "active_ms": seg.run.get("active_ms", 0)}
+                              "active_ms": seg.run.get("active_ms", 0), "quota": seg.run.get("quota")}
     if status == st.WAITING_CONFIRM:
         expires_at = int(time.time()) + st.CONFIRM_TIMEOUT
         pending = []
@@ -388,6 +396,7 @@ def result_of(run: Dict[str, Any]) -> Dict[str, Any]:
         "model": (run["payload"].get("model") or {}).get("name"),
         "actions": run.get("actions") or [],
         "error": run.get("error"),
+        "quota": run.get("quota"),
         "pending_confirms": [{k: v for k, v in p.items() if k != "interrupt_id"} for p in run.get("pending_confirms") or []]
         if run["status"] == st.WAITING_CONFIRM else [],
     }
