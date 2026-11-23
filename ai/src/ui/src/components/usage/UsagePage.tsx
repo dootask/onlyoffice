@@ -17,6 +17,7 @@ const FEATURES = [
   "floater",
   "group",
   "proactive",
+  "project",
   "compose",
   "invoke",
   "translate",

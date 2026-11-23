@@ -175,6 +175,13 @@ export const EmployeeEditor = ({ initial, models, skills, mcps, onClose, onSaved
                 onCheckedChange={(mention) => set({ scope: { ...draft.scope, mention } })}
               />
             </Row>
+            <Row title={t("employee.project")} hint={t("employee.projectHint")}>
+              <Switch
+                aria-label={t("employee.project")}
+                checked={draft.scope.project}
+                onCheckedChange={(project) => set({ scope: { ...draft.scope, project } })}
+              />
+            </Row>
             <Row title={t("employee.runLimit")}>
               <Input
                 className="w-28"

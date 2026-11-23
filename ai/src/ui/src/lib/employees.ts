@@ -35,7 +35,8 @@ export interface Employee {
   skills: string[]
   model: { default: ModelRef; range: "all" | ModelRef[] }
   current_model: EnabledModel | null
-  scope: { users: EmployeeUsers; mention: boolean }
+  /** project：能被项目负责人放进项目（项目设置里选） */
+  scope: { users: EmployeeUsers; mention: boolean; project: boolean }
   run_limit: number
   run_limit_rules: RunLimitRule[]
   instructions: string

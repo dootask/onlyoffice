@@ -29,7 +29,7 @@ export const draftFromTemplate = (
     avatar: "",
     skills: [...template.skills],
     model: { default: { type, name: "" }, range: "all" },
-    scope: { users: { type: "all" }, mention: true },
+    scope: { users: { type: "all" }, mention: true, project: template.preset === "project" },
     run_limit: 0,
     run_limit_rules: [],
     instructions: "",

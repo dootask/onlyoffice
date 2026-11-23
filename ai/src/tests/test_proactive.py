@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from engine import doo
+from engine import doo, proactive
 from engine.agent import _tools, build_input
 from engine.api import normalize_payload
 from engine.cards import ProposeRoutineTool, ShowCardTool, build_routine
@@ -137,3 +137,19 @@ def test_reply_after_proactive_message_carries_it():
 
     seeded = asyncio.run(turn([]))
     assert [m.content for m in seeded] == ["**先处理逾期任务**", "第一个怎么处理"]
+
+
+def test_project_duties_use_group_scene_and_inputs():
+    payload = {"proactive": {"key": proactive.PROJECT_ANSWER}}
+    prompt = proactive.scene_prompt(payload)
+    assert "项目群场景" in prompt and "回答项目群里没人回的问题" in prompt and "主动消息场景" not in prompt
+    assert "项目周报" in proactive.scene_prompt({"proactive": {"key": proactive.PROJECT_WEEKLY}})
+
+    text = proactive.input_text({"key": proactive.PROJECT_ANSWER, "title": "官网改版", "project_id": 12, "now": "2026-11-23 10:00 Monday",
+                                 "facts": {"asker": "小王", "question": "测试环境账号在哪？"}})
+    assert "项目「官网改版」（ID 12）群里没人回的问题" in text and "测试环境账号在哪？" in text and "小王" in text
+
+    risk = proactive.input_text({"key": proactive.PROJECT_RISK, "title": "官网改版", "facts": {"tasks": [{"id": 7, "kind": "unowned"}]}})
+    assert '"kind": "unowned"' in risk
+    weekly = proactive.input_text({"key": proactive.PROJECT_WEEKLY, "title": "官网改版", "facts": {"counts": {"done": 2}}})
+    assert '"done": []' in weekly and '"done": 2' in weekly
