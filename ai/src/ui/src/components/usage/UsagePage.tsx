@@ -18,6 +18,7 @@ const FEATURES = [
   "group",
   "proactive",
   "project",
+  "task",
   "compose",
   "invoke",
   "translate",

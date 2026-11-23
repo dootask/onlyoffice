@@ -21,6 +21,7 @@ from langchain_core.tools import BaseTool, InjectedToolCallId
 from pydantic import BaseModel, ConfigDict, Field
 
 from .skills import Toolset
+from .task_work import allows_write
 
 logger = logging.getLogger("ai")
 
@@ -300,7 +301,7 @@ DOO_INDEX = """命令速查：
 READ_ONLY_NOTE = "这次运行只能用查询类命令，创建、修改、删除、发送类命令都会被拒绝。"
 
 
-def describe_tool(toolset: Optional[Toolset] = None, *, read_only: bool = False) -> str:
+def describe_tool(toolset: Optional[Toolset] = None, *, read_only: bool = False, subtask_of: int = 0) -> str:
     if toolset is None:
         index = DOO_INDEX
     else:
@@ -312,6 +313,8 @@ def describe_tool(toolset: Optional[Toolset] = None, *, read_only: bool = False)
         index = "\n".join(lines)
     if read_only:
         index += "\n\n" + READ_ONLY_NOTE
+        if subtask_of:
+            index += f"例外：可以用 task subtask {subtask_of} <名称> 给这个任务建子任务。"
     return _DESCRIPTION.replace("{index}", index)
 
 
@@ -344,6 +347,7 @@ class DooTool(BaseTool):
     server: str = Field(default="http://nginx", exclude=True)
     toolset: Optional[Toolset] = Field(default=None, exclude=True)
     read_only: bool = Field(default=False, exclude=True)
+    subtask_of: int = Field(default=0, exclude=True)  # 只读运行里允许建子任务的任务（kind=task）
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -414,7 +418,7 @@ class DooTool(BaseTool):
         meta = await load_meta()
         path, title, risk = describe(argv, meta)
         artifact: Dict[str, Any] = {"command": path, "title": title, "risk": risk}
-        if self.read_only and risk != "read" and not is_help(args):
+        if self.read_only and risk != "read" and not is_help(args) and not allows_write(args, self.subtask_of):
             return _text(f"不能使用：{path}。{READ_ONLY_NOTE}需要用户动手的事写成建议。"), None
 
         if self.toolset is not None and tuple(args[:2]) in SEND_COMMANDS and not is_help(args):

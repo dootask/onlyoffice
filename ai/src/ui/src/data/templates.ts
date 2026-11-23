@@ -10,6 +10,12 @@ export const TEMPLATES = [
     intro: "template.projectIntro",
     skills: ["project", "task", "message"],
   },
+  {
+    preset: "researcher",
+    name: "template.researcherName",
+    intro: "template.researcherIntro",
+    skills: ["task", "project", "file", "message"],
+  },
 ] as const
 
 export type Template = (typeof TEMPLATES)[number]
@@ -29,7 +35,12 @@ export const draftFromTemplate = (
     avatar: "",
     skills: [...template.skills],
     model: { default: { type, name: "" }, range: "all" },
-    scope: { users: { type: "all" }, mention: true, project: template.preset === "project" },
+    scope: {
+      users: { type: "all" },
+      mention: true,
+      project: template.preset === "project",
+      task: template.preset === "researcher",
+    },
     run_limit: 0,
     run_limit_rules: [],
     instructions: "",

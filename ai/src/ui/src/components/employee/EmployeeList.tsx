@@ -84,7 +84,7 @@ export const EmployeeList = ({ employees, skills, onOpen, onCreate, onChanged }:
                 </button>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {employee.preset === "assistant" && <Badge>{t("employees.badgeDefault")}</Badge>}
-                  {employee.preset === "project" && <Badge>{t("employees.badgePreset")}</Badge>}
+                  {(employee.preset === "project" || employee.preset === "researcher") && <Badge>{t("employees.badgePreset")}</Badge>}
                   {!employee.status && <Badge variant="secondary">{t("employees.disabled")}</Badge>}
                 </div>
               </div>

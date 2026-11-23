@@ -83,6 +83,7 @@ class Segment:
         self.parts = PartsBuilder(run.get("parts") or [])
         self.usage = dict(run.get("usage") or {"input_tokens": 0, "output_tokens": 0})
         self.actions: List[Dict[str, Any]] = list(run.get("actions") or [])
+        self.task: Optional[Dict[str, Any]] = run.get("task")  # submit_task 交回的结果（kind=task）
         self.interrupts: List[Dict[str, Any]] = []
         # 流式状态
         self._open: Optional[tuple] = None          # ("text"|"reasoning", message_id)
@@ -207,6 +208,8 @@ class Segment:
             return
         if chunk.get("dootask_action"):
             self.actions.append({**chunk["dootask_action"], "at": int(time.time())})
+        if chunk.get("dootask_task"):
+            self.task = chunk["dootask_task"]
         if chunk.get("dootask_card"):
             await self.close_open()
             card = chunk["dootask_card"]
@@ -355,7 +358,7 @@ def _friendly_error(exc: BaseException) -> str:
 async def _finish(app, rs: st.RunStore, seg: Segment, status: str, error: Optional[str]) -> None:
     run_id = seg.run_id
     fields: Dict[str, Any] = {"status": status, "usage": seg.usage, "actions": seg.actions,
-                              "active_ms": seg.run.get("active_ms", 0), "quota": seg.run.get("quota")}
+                              "active_ms": seg.run.get("active_ms", 0), "quota": seg.run.get("quota"), "task": seg.task}
     if status == st.WAITING_CONFIRM:
         expires_at = int(time.time()) + st.CONFIRM_TIMEOUT
         pending = []
@@ -398,6 +401,7 @@ def result_of(run: Dict[str, Any]) -> Dict[str, Any]:
         "usage": run.get("usage") or {},
         "model": (run["payload"].get("model") or {}).get("name"),
         "actions": run.get("actions") or [],
+        "task": run.get("task"),
         "error": run.get("error"),
         "quota": run.get("quota"),
         "pending_confirms": [{k: v for k, v in p.items() if k != "interrupt_id"} for p in run.get("pending_confirms") or []]

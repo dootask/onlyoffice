@@ -19,6 +19,7 @@ from .cards import ASSISTANT_PRESET, ProposeRoutineTool, ShowCardTool
 from .doo import DooTool, describe_tool
 from .prompts import build_system_prompt, page_context_text
 from .skills import change_note, toolset_of
+from .task_work import SubmitTaskTool
 
 logger = logging.getLogger("ai")
 
@@ -56,17 +57,21 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
     user = payload.get("user") or {}
     kind = payload.get("kind") or "chat"
     toolset = toolset_of(payload)
-    read_only = kind == "proactive"
+    read_only = kind in ("proactive", "task")
+    subtask_of = int((payload.get("task") or {}).get("task_id") or 0) if kind == "task" else 0
     tools: List[Any] = [DooTool(
-        description=describe_tool(toolset, read_only=read_only),
+        description=describe_tool(toolset, read_only=read_only, subtask_of=subtask_of),
         toolset=toolset,
         read_only=read_only,
+        subtask_of=subtask_of,
         token=user.get("token") or "",
         session_fd=int(payload.get("fd") or 0),  # 浮窗里提问才带，主程序已核对是本人的连接
         server=MAIN_SERVER_URL,
     )]
     if not read_only and (toolset is None or toolset.cards):
         tools.append(ShowCardTool())
+    if kind == "task":
+        tools.append(SubmitTaskTool())
     if kind == "bot" and (payload.get("employee") or {}).get("preset") == ASSISTANT_PRESET:
         tools.append(ProposeRoutineTool())
     if rag_enabled and (toolset is None or toolset.help_docs):
@@ -79,7 +84,7 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
             "source": "bot" if kind == "bot" else "assistant",
         }))
     if read_only:
-        return tools  # 外部 MCP 分不清读写，主动运行不给
+        return tools  # 外部 MCP 分不清读写，主动运行和任务运行不给
     # 管理员自接的外部 MCP 服务器
     try:
         from helper.mcp import load_mcp_tools_for_model

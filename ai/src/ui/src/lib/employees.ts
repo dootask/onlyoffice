@@ -15,7 +15,7 @@ export interface EnabledModel extends ModelRef {
   source: string
 }
 
-export type EmployeePreset = "" | "assistant" | "project"
+export type EmployeePreset = "" | "assistant" | "project" | "researcher"
 
 export type EmployeeUsers = { type: "all" } | { type: "custom"; departments: number[]; userids: number[] }
 
@@ -35,8 +35,8 @@ export interface Employee {
   skills: string[]
   model: { default: ModelRef; range: "all" | ModelRef[] }
   current_model: EnabledModel | null
-  /** project：能被项目负责人放进项目（项目设置里选） */
-  scope: { users: EmployeeUsers; mention: boolean; project: boolean }
+  /** project：能被项目负责人放进项目（项目设置里选）；task：能被指派任务（任务详情里交给它） */
+  scope: { users: EmployeeUsers; mention: boolean; project: boolean; task: boolean }
   run_limit: number
   run_limit_rules: RunLimitRule[]
   instructions: string

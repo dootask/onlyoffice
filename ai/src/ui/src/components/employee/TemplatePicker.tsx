@@ -1,4 +1,4 @@
-import { Bot, FolderKanban } from "lucide-react"
+import { Bot, FileText, FolderKanban } from "lucide-react"
 
 import {
   Dialog,
@@ -10,6 +10,8 @@ import {
 import { TEMPLATES, type Template } from "@/data/templates"
 import { useBackLayer } from "@/lib/back-stack"
 import { useI18n } from "@/lib/i18n-context"
+
+const ICONS = { "": Bot, project: FolderKanban, researcher: FileText } as const
 
 interface Props {
   open: boolean
@@ -30,7 +32,7 @@ export const TemplatePicker = ({ open, onClose, onPick }: Props) => {
         </DialogHeader>
         <div className="space-y-2">
           {[...TEMPLATES].reverse().map((template) => {
-            const Icon = template.preset ? FolderKanban : Bot
+            const Icon = ICONS[template.preset]
             return (
               <button
                 key={template.preset}
