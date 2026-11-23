@@ -2,7 +2,7 @@
 
 - 每次独立线程、重置检查点；只读工具（doo 只放行 risk=read 的命令，不给卡片和外部 MCP）
 - 正文就是发给用户的消息；没什么值得说的时只回 NOTHING，主程序据此不发
-- 日报 / 周报草稿卡由主程序生成，AI 只写放在草稿最前面的总结
+- 日报 / 周报草稿卡、跟进卡由主程序生成，AI 只写卡片前面的那段话
 """
 
 import json
@@ -13,6 +13,7 @@ NOTHING = "NOTHING"
 MORNING_BRIEF = "morning_brief"
 DAY_WRAP = "day_wrap"
 WEEKLY_DRAFT = "weekly_draft"
+FOLLOWUP = "followup"
 CUSTOM = "custom"
 
 _COMMON_ZH = f"""
@@ -30,6 +31,7 @@ _SCENES_ZH = {
 - 第一行单独一句加粗的话：今天最该先做的一件事和理由。
 - 然后按「今天到期 / 已逾期的任务」「@你 还没看的消息」「没完成的待办」分组，没有内容的组省略；每组用加粗小标题，任务按输出规范写成任务链接列表。
 - 已逾期的放最前面，补充说明写逾期多久；消息和待办写清在哪个会话、谁说的、要他做什么。
+- held 不为空时，最后用一行引用（> 开头）说明上次简报后有几条主动消息因为每天条数上限没发，列出名称。
 - 全文不超过 15 行。""",
     DAY_WRAP: """
 ## 这次要做的：今日收尾，起草日报总结
@@ -45,6 +47,14 @@ _SCENES_ZH = {
 - 3 到 5 句话，概括本周的主要成果、没完成的事和下周打算；
 - 只写纯文字段落，不要标题、列表、链接和 Markdown 记号；
 - 不要重复任务表里的逐条内容，也不要说「以下是草稿」之类的话。""",
+    FOLLOWUP: """
+## 这次要做的：跟进用户派给别人的任务
+下面这些任务是用户创建、交给别人负责的，快到期或已经逾期，而且两天没人动过。
+系统会给每个任务附一张跟进卡（任务名、截止时间、负责人，以及「提醒 TA」「延期一天」「不用管」按钮），放在你的消息后面。
+你只写卡片前面的一段话：
+- 1 到 3 句，点出最要紧的一两个（比如已逾期的、明天就到期的）和建议怎么处理；
+- 只写纯文字，不要标题、列表、链接，不要逐个复述卡片上已有的信息；
+- 不要说「点下面的按钮」之类的话。""",
     CUSTOM: """
 ## 这次要做的：用户自己设定的定时事项
 按用户写下的要求去查、去整理，把结果发给他。
@@ -69,7 +79,10 @@ def input_text(proactive: Dict[str, Any]) -> str:
     lines: List[str] = [f"[现在是 {proactive.get('now') or ''}]"]
     if key == MORNING_BRIEF:
         lines.append("晨间简报的事实数据：")
-        lines.append(_json({name: (facts or {}).get(name) or [] for name in ("tasks", "mentions", "todos")}))
+        lines.append(_json({name: (facts or {}).get(name) or [] for name in ("tasks", "mentions", "todos", "held")}))
+    elif key == FOLLOWUP:
+        lines.append("要跟进的任务（我派给别人的）：")
+        lines.append(_json((facts or {}).get("tasks") or []))
     elif key in (DAY_WRAP, WEEKLY_DRAFT):
         facts = facts or {}
         lines.append(f"{'周报' if key == WEEKLY_DRAFT else '日报'}的任务数据：")

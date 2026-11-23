@@ -1,6 +1,6 @@
 import { request } from "@dootask/tools"
 
-/** 主程序 api/proactive/*：AI 助手到点私聊发的简报、汇报草稿、自定义事项 */
+/** 主程序 api/proactive/*：AI 助手到点私聊发的简报、汇报草稿、跟进、自定义事项 */
 
 export type Repeat = "daily" | "workday" | "weekly"
 
@@ -12,12 +12,15 @@ export interface Schedule {
   time: string
 }
 
-export type BuiltinKey = "morning_brief" | "day_wrap" | "weekly_draft"
+export type BuiltinKey = "morning_brief" | "day_wrap" | "weekly_draft" | "followup"
+
+/** 内置项可以一天到点多次（跟进：10:00、16:00） */
+export type BuiltinSchedule = Omit<Schedule, "time"> & { time: string | string[] }
 
 export interface Builtin {
   key: BuiltinKey
   enabled: boolean
-  schedule: Schedule
+  schedule: BuiltinSchedule
 }
 
 export interface Custom {

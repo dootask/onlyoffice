@@ -37,6 +37,13 @@ def test_input_is_built_from_facts():
     text = input_text(proactive_payload("custom", None, title="风险巡检", prompt="看看逾期任务")["proactive"])
     assert "风险巡检" in text and "看看逾期任务" in text
 
+    held = input_text(proactive_payload("morning_brief", {**facts, "held": ["跟进我派出的事"]})["proactive"])
+    assert '"held": [\n  "跟进我派出的事"' in held
+
+    followup = {"tasks": [{"id": 9, "name": "接口联调", "owners": [{"userid": 3, "nickname": "张三"}], "overdue": True}]}
+    text = input_text(proactive_payload("followup", followup)["proactive"])
+    assert "要跟进的任务" in text and '"nickname": "张三"' in text
+
 
 def test_proactive_needs_params():
     with pytest.raises(ValueError):
@@ -61,6 +68,7 @@ def test_result_marks_empty_only_for_finished_proactive_runs():
 def test_scene_prompt():
     prompt = build_system_prompt(proactive_payload("weekly_draft"), rag_enabled=False)
     assert "主动消息场景" in prompt and "起草周报总结" in prompt and "NOTHING" in prompt
+    assert "跟进用户派给别人的任务" in build_system_prompt(proactive_payload("followup"), rag_enabled=False)
     assert "主动消息场景" not in build_system_prompt({**BASE, "kind": "bot", "employee": {"skills": []}}, rag_enabled=False)
 
 
