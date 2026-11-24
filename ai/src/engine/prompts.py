@@ -75,7 +75,26 @@ def _memory_block(memory: Optional[List[str]]) -> str:
     items = [m for m in (memory or []) if isinstance(m, str) and m.strip()]
     if not items:
         return ""
-    return "## 关于用户的记忆（用户确认过的偏好与事实）\n" + "\n".join(f"- {m}" for m in items)
+    return "## 关于用户的记忆（之前的对话里记下的偏好与事实，回答时照着做）\n" + "\n".join(f"- {m}" for m in items)
+
+
+def _focus_block(focus: Optional[Dict[str, Any]]) -> str:
+    """用户的关注：重点项目、重点的人、本周目标（用户自己设的）"""
+    if not isinstance(focus, dict):
+        return ""
+    lines: List[str] = []
+    projects = [f"{p.get('name')}（ID {int(p.get('id') or 0)}）" for p in focus.get("projects") or [] if isinstance(p, dict)]
+    users = [f"{u.get('nickname')}（ID {int(u.get('userid') or 0)}）" for u in focus.get("users") or [] if isinstance(u, dict)]
+    goals = [g for g in focus.get("goals") or [] if isinstance(g, str) and g.strip()]
+    if projects:
+        lines.append("- 重点项目：" + "、".join(projects))
+    if users:
+        lines.append("- 重点的人：" + "、".join(users))
+    if goals:
+        lines.append("- 本周目标：" + "；".join(goals))
+    if not lines:
+        return ""
+    return "## 用户的关注（用户自己设的，涉及时优先考虑）\n" + "\n".join(lines)
 
 
 def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
@@ -126,7 +145,7 @@ def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
     instructions = str(employee.get("instructions") or "").strip() if toolset else ""
     if instructions:
         parts.append("## 管理员的补充说明\n" + instructions)
-    for block in (_memory_block(payload.get("memory")), _user_block(payload.get("user") or {})):
+    for block in (_memory_block(payload.get("memory")), _focus_block(payload.get("focus")), _user_block(payload.get("user") or {})):
         if block:
             parts.append(block)
 

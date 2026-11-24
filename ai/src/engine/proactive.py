@@ -70,6 +70,8 @@ _SCENES_ZH = {
 - 第一行单独一句加粗的话：今天最该先做的一件事和理由。
 - 然后按「今天到期 / 已逾期的任务」「@你 还没看的消息」「没完成的待办」分组，没有内容的组省略；每组用加粗小标题，任务按输出规范写成任务链接列表。
 - 已逾期的放最前面，补充说明写逾期多久；消息和待办写清在哪个会话、谁说的、要他做什么。
+- focus=true 的是用户关注的项目里的任务、关注的人发的消息，同组里排在前面，挑「最该先做的一件事」时优先从它们里面挑；focus.goals 是用户的本周目标，和目标相关的事点明一句。
+- focus.set_goals 为 true 时（新的一周、还没定本周目标），在最后单独一行提醒用户到 AI 应用的「关注与记忆」里定本周目标。
 - held 不为空时，最后用一行引用（> 开头）说明上次简报后有几条主动消息因为每天条数上限没发，列出名称。
 - 全文不超过 15 行。""",
     DAY_WRAP: """
@@ -91,7 +93,7 @@ _SCENES_ZH = {
 下面这些任务是用户创建、交给别人负责的，快到期或已经逾期，而且两天没人动过。
 系统会给每个任务附一张跟进卡（任务名、截止时间、负责人，以及「提醒 TA」「延期一天」「不用管」按钮），放在你的消息后面。
 你只写卡片前面的一段话：
-- 1 到 3 句，点出最要紧的一两个（比如已逾期的、明天就到期的）和建议怎么处理；
+- 1 到 3 句，点出最要紧的一两个（focus=true 的是用户关注的项目或关注的人负责的，优先说；其次已逾期的、明天就到期的）和建议怎么处理；
 - 只写纯文字，不要标题、列表、链接，不要逐个复述卡片上已有的信息；
 - 不要说「点下面的按钮」之类的话。""",
     CUSTOM: """
@@ -125,7 +127,8 @@ def input_text(proactive: Dict[str, Any]) -> str:
     lines: List[str] = [f"[现在是 {proactive.get('now') or ''}]"]
     if key == MORNING_BRIEF:
         lines.append("晨间简报的事实数据：")
-        lines.append(_json({name: (facts or {}).get(name) or [] for name in ("tasks", "mentions", "todos", "held")}))
+        lines.append(_json({name: (facts or {}).get(name) or ([] if name != "focus" else {})
+                            for name in ("tasks", "mentions", "todos", "held", "focus")}))
     elif key == FOLLOWUP:
         lines.append("要跟进的任务（我派给别人的）：")
         lines.append(_json((facts or {}).get("tasks") or []))

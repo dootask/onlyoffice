@@ -18,9 +18,10 @@ interface Props {
   models: EnabledModel[]
   onSaveMcps: (mcps: MCPConfig[]) => Promise<void>
   onOpenProactive: () => void
+  onOpenMemory: () => void
 }
 
-export const SettingsPage = ({ mcps, employees, models, onSaveMcps, onOpenProactive }: Props) => {
+export const SettingsPage = ({ mcps, employees, models, onSaveMcps, onOpenProactive, onOpenMemory }: Props) => {
   const { t } = useI18n()
   const [editing, setEditing] = useState<{ mcp: MCPConfig | null } | null>(null)
   const list = mcps.data
@@ -75,6 +76,13 @@ export const SettingsPage = ({ mcps, employees, models, onSaveMcps, onOpenProact
       <Section title={t("settings.personal")}>
         <Rows>
           <FloatButtonRow />
+          <button type="button" className="flex min-h-14 w-full items-center gap-3 py-3 text-left" onClick={onOpenMemory}>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm">{t("home.memory")}</span>
+              <span className="mt-0.5 block text-xs text-text-2">{t("home.memoryHint")}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-text-3" />
+          </button>
         </Rows>
       </Section>
 

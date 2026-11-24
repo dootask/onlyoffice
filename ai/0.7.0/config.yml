@@ -37,6 +37,10 @@ permissions:
   - proactive/runs # 我的运行记录
   - proactive/setting # 主动消息总开关、每日上限（主程序自己限管理员）
   - proactive/setting/save
+  - memory/lists # 我的记忆和关注（只认本人）
+  - memory/delete
+  - memory/clear
+  - memory/focus
 
 menu_items:
   - key: home

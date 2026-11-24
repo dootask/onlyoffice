@@ -6,6 +6,7 @@ import { EmployeeAvatar } from "@/components/layout/EmployeeAvatar"
 import { LoadState } from "@/components/layout/LoadState"
 import { Page } from "@/components/layout/Page"
 import { Rows, Section } from "@/components/layout/Section"
+import { MemoryPage } from "@/components/memory/MemoryPage"
 import { ProactivePage } from "@/components/proactive/ProactivePage"
 import { FloatButtonRow } from "@/components/settings/FloatButtonRow"
 import { Button } from "@/components/ui/button"
@@ -22,7 +23,7 @@ export const MemberHome = () => {
   const { t } = useI18n()
   const { showError } = useFeedback()
   const { data, error, reload } = useResource(loadAvailableEmployees)
-  const [proactive, setProactive] = useState(false)
+  const [page, setPage] = useState<"proactive" | "memory" | null>(null)
 
   const todayText = ({ today }: MemberEmployee) =>
     today.limit > 0
@@ -34,7 +35,8 @@ export const MemberHome = () => {
   const assistant = data?.find((employee) => employee.preset === "assistant")
   const others = data?.filter((employee) => employee !== assistant) ?? []
 
-  if (proactive) return <ProactivePage parent={t("app.title")} onClose={() => setProactive(false)} />
+  if (page === "proactive") return <ProactivePage parent={t("app.title")} onClose={() => setPage(null)} />
+  if (page === "memory") return <MemoryPage parent={t("app.title")} onClose={() => setPage(null)} />
 
   return (
     <Page header={<h1 className="truncate pr-capsule-inset text-xl font-semibold leading-capsule">{t("app.title")}</h1>}>
@@ -90,13 +92,20 @@ export const MemberHome = () => {
 
           {assistant && (
             <Rows>
-              <button type="button" className="flex min-h-14 w-full items-center gap-3 py-3 text-left" onClick={() => setProactive(true)}>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm">{t("home.proactive")}</span>
-                  <span className="mt-0.5 block text-xs text-text-2">{t("home.proactiveHint")}</span>
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-text-3" />
-              </button>
+              {(["proactive", "memory"] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="flex min-h-14 w-full items-center gap-3 py-3 text-left"
+                  onClick={() => setPage(key)}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm">{t(`home.${key}`)}</span>
+                    <span className="mt-0.5 block text-xs text-text-2">{t(`home.${key}Hint`)}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-text-3" />
+                </button>
+              ))}
             </Rows>
           )}
 

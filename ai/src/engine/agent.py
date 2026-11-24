@@ -16,6 +16,7 @@ from helper.image import load_image
 from helper.utils import get_model_instance
 
 from .cards import ASSISTANT_PRESET, ProposeRoutineTool, ShowCardTool
+from . import memory
 from .doo import DooTool, describe_tool
 from .prompts import build_system_prompt, page_context_text
 from .skills import change_note, toolset_of
@@ -74,6 +75,12 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
         tools.append(SubmitTaskTool())
     if kind == "bot" and (payload.get("employee") or {}).get("preset") == ASSISTANT_PRESET:
         tools.append(ProposeRoutineTool())
+    if memory.payload_allows(payload):
+        tools.append(memory.RememberTool(
+            server=MAIN_SERVER_URL,
+            token=user.get("token") or "",
+            employee=int((payload.get("employee") or {}).get("userid") or 0),
+        ))
     if rag_enabled and (toolset is None or toolset.help_docs):
         from helper.tools import SearchHelpDocsTool
         tools.append(SearchHelpDocsTool(log_context={
