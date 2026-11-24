@@ -78,6 +78,12 @@ def test_memory_and_focus_in_prompt():
     assert "- 用户的周报习惯用表格写" in prompt
     assert "官网改版（ID 3）" in prompt and "小王（ID 7）" in prompt and "本周目标：周五前上线" in prompt
     assert "用户的关注" not in build_system_prompt({**payload, "focus": None}, rag_enabled=False)
+    assert "记不住" not in prompt
+
+
+def test_group_chat_says_it_cannot_remember():
+    prompt = build_system_prompt({**BASE, "kind": "bot"}, rag_enabled=False)
+    assert "到和你的私聊里说" in prompt
 
 
 def test_brief_carries_focus():

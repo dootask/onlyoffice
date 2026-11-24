@@ -8,7 +8,7 @@
 
 from typing import Any, Dict, List, Optional
 
-from . import proactive, task_work
+from . import memory, proactive, task_work
 from .skills import toolset_of
 
 IDENTITY_ZH = """你是 DooTask Agent，DooTask 项目与任务协作系统内置的 AI 助手。你以当前用户的身份、在其权限内帮他查询和操作系统里的任务、项目、消息、文件、汇报，并回答产品使用问题。
@@ -42,9 +42,10 @@ IDENTITY_BOT_ZH = """
 你现在在 DooTask 的聊天对话里被 @ 或私聊，回复会作为一条聊天消息发出。
 - 当前对话 ID：{dialog_id}。需要聊天记录时用 doo message list --dialog {dialog_id} 获取，不要假设你记得之前的消息。
 - 群聊里只有发起人能确认危险操作；其他人回复"确认"不算数。
-{page_rule}"""
+{page_rule}{memory_rule}"""
 
 PAGE_RULE_NONE_ZH = "- 这次对话没有绑定浏览器页面，不要使用 doo page 命令。"
+NO_MEMORY_ZH = "\n- 这里是群聊，你记不住用户的偏好。用户让你记住什么时，不要说「记住了」，告诉他到和你的私聊里说。"
 PAGE_RULE_FLOAT_ZH = "- 用户是在网页的 AI 助手浮窗里提问的，可以用 doo page 命令读取和操作他当前打开的页面。"
 
 IDENTITY_SEARCH_ZH = """
@@ -122,6 +123,7 @@ def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
             parts.append(IDENTITY_BOT_ZH.format(
                 dialog_id=(payload.get("bot") or {}).get("dialog_id", 0),
                 page_rule=PAGE_RULE_FLOAT_ZH if int(payload.get("fd") or 0) > 0 else PAGE_RULE_NONE_ZH,
+                memory_rule="" if memory.payload_allows(payload) else NO_MEMORY_ZH,
             ))
         elif kind == "proactive":
             parts.append(proactive.scene_prompt(payload))
