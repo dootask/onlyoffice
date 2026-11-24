@@ -4,7 +4,6 @@ import asyncio
 import hmac
 import json
 import logging
-import time
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Header, Request
@@ -80,19 +79,21 @@ def normalize_payload(body: Dict[str, Any]) -> Dict[str, Any]:
 
 
 async def create_run(app, payload: Dict[str, Any]) -> Dict[str, Any]:
-    """建 Run 并在后台开始（/runs 与 /invoke 共用）。超出并发上限抛 ValueError。"""
+    """建 Run 并在后台开始（/runs 与 /invoke 共用）。超出每人并发上限抛 OverflowError，run_id 重复抛 ValueError。"""
     rs = st.RunStore(app.state.redis_manager.client)
     userid = payload["user"]["userid"]
-    key = rs._user_key(userid)
-    await rs.client.zremrangebyscore(key, 0, time.time() - st.SEGMENT_LOCK_TTL)
-    if await rs.client.zcard(key) >= st.USER_CONCURRENCY:
+    run_id = str(payload.get("run_id") or st.new_run_id())
+    if await rs.get(run_id) is not None:  # 先查重：重复的 run_id 不能去动原 Run 占着的名额
+        raise ValueError("run_id 已存在")
+    if not await rs.user_reserve(userid, run_id):
         raise OverflowError(f"同时运行的任务过多（上限 {st.USER_CONCURRENCY} 个），请稍后再试")
-    resolve = threads.reset if payload.get("reset") else threads.current
-    payload["checkpoint_thread"] = await resolve(rs.client, payload["thread_id"])
-    run = {"payload": payload}
-    if payload.get("run_id"):
-        run["id"] = str(payload["run_id"])
-    run = await rs.create(run)
+    try:
+        resolve = threads.reset if payload.get("reset") else threads.current
+        payload["checkpoint_thread"] = await resolve(rs.client, payload["thread_id"])
+        run = await rs.create({"id": run_id, "payload": payload})
+    except BaseException:
+        await rs.user_release(userid, run_id)
+        raise
     spawn(app, run["id"])
     return run
 

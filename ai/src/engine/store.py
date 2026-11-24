@@ -81,15 +81,24 @@ class RunStore:
     def _user_key(self, userid: Any) -> str:
         return f"dootask_ai:user:{userid}:active_runs"
 
-    async def user_acquire(self, userid: Any, run_id: str) -> bool:
+    async def user_reserve(self, userid: Any, run_id: str) -> bool:
+        """建 Run 时占名额：先登记再看排位，同时到达的请求按登记先后决出，超出的撤回"""
         key = self._user_key(userid)
         now = time.time()
         await self.client.zremrangebyscore(key, 0, now - SEGMENT_LOCK_TTL)  # 清理异常残留
-        if await self.client.zcard(key) >= USER_CONCURRENCY:
-            return False
         await self.client.zadd(key, {run_id: now})
         await self.client.expire(key, SEGMENT_LOCK_TTL)
+        rank = await self.client.zrank(key, run_id)
+        if rank is None or rank >= USER_CONCURRENCY:
+            await self.client.zrem(key, run_id)
+            return False
         return True
+
+    async def user_hold(self, userid: Any, run_id: str) -> None:
+        """执行段开始时占着名额（确认后恢复的段落不再受上限限制，不能卡住已在进行的 Run）"""
+        key = self._user_key(userid)
+        await self.client.zadd(key, {run_id: time.time()}, nx=True)
+        await self.client.expire(key, SEGMENT_LOCK_TTL)
 
     async def user_release(self, userid: Any, run_id: str) -> None:
         await self.client.zrem(self._user_key(userid), run_id)

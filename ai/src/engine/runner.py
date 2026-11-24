@@ -257,7 +257,7 @@ async def execute(app, run_id: str, resume: Optional[Dict[str, Any]] = None) -> 
             return
         payload = run["payload"]
         userid = (payload.get("user") or {}).get("userid", 0)
-        await rs.user_acquire(userid, run_id)
+        await rs.user_hold(userid, run_id)
         if resume is None and run["status"] == st.QUEUED:
             await rs.update(run_id, status=st.RUNNING)
             seg = Segment(client, run)
