@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Plus } from "lucide-react"
 
 import { EmployeeEditor } from "@/components/employee/EmployeeEditor"
 import { EmployeeList } from "@/components/employee/EmployeeList"
@@ -9,10 +10,12 @@ import { MemoryPage } from "@/components/memory/MemoryPage"
 import { ProactivePage } from "@/components/proactive/ProactivePage"
 import { SettingsPage } from "@/components/settings/SettingsPage"
 import { QuotaBanner } from "@/components/sources/QuotaBanner"
+import { SourcePage } from "@/components/sources/SourcePage"
 import { SourcesPage } from "@/components/sources/SourcesPage"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
 import { UsagePage } from "@/components/usage/UsagePage"
 import type { MCPConfig } from "@/data/mcp-config"
+import type { SourceType } from "@/data/sources"
 import { draftFromTemplate, type Template } from "@/data/templates"
 import { useDooai } from "@/hooks/use-dooai"
 import { useSources } from "@/hooks/use-sources"
@@ -30,6 +33,7 @@ export const AdminHome = () => {
   const [tab, setTab] = useState<Tab>("employees")
   const [picking, setPicking] = useState(false)
   const [mine, setMine] = useState<"proactive" | "memory" | null>(null)
+  const [source, setSource] = useState<SourceType | null>(null)
   const [editing, setEditing] = useState<Employee | (EmployeeDraft & { preset: EmployeePreset }) | null>(null)
 
   const staff = useResource(loadEmployees)
@@ -79,8 +83,21 @@ export const AdminHome = () => {
     )
   }
 
-  if (mine === "proactive") return <ProactivePage parent={t("tabs.settings")} onClose={() => setMine(null)} />
-  if (mine === "memory") return <MemoryPage parent={t("tabs.settings")} onClose={() => setMine(null)} />
+  if (source) {
+    return (
+      <SourcePage
+        type={source}
+        sources={sources}
+        dooai={dooai}
+        mcps={mcps.data}
+        onSaveMcps={saveMcps}
+        onSelect={setSource}
+        onClose={() => setSource(null)}
+      />
+    )
+  }
+  if (mine === "proactive") return <ProactivePage onClose={() => setMine(null)} />
+  if (mine === "memory") return <MemoryPage onClose={() => setMine(null)} />
 
   const content = () => {
     if (!staff.data) return <LoadState error={staff.error} onRetry={staff.reload} />
@@ -97,7 +114,7 @@ export const AdminHome = () => {
           />
         )
       case "sources":
-        return <SourcesPage models={models} sources={sources} dooai={dooai} mcps={mcps.data} onSaveMcps={saveMcps} />
+        return <SourcesPage models={models} sources={sources} dooai={dooai} onOpen={setSource} />
       case "usage":
         return <UsagePage employees={employees} />
       case "settings":
@@ -116,25 +133,23 @@ export const AdminHome = () => {
 
   return (
     <Page
-      header={
-        <>
-          <div className="flex flex-col gap-2 md:h-capsule-height md:flex-row md:items-center md:gap-5 md:pr-capsule-inset">
-            <h1 className="shrink-0 pr-capsule-inset text-xl font-semibold leading-capsule md:pr-0">{t("app.title")}</h1>
-            <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} className="min-w-0 overflow-x-auto pr-capsule-side md:overflow-visible md:pr-0">
-              <TabsList>
-                {TABS.map((key) => (
-                  <TabsTrigger key={key} value={key}>
-                    {t(`tabs.${key}`)}
-                    {key === "sources" && low && <span className="ml-1.5 h-1.5 w-1.5 rounded-full bg-warning" />}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-          {low && <QuotaBanner bucket={low} dooai={dooai} />}
-        </>
+      title={t("app.title")}
+      tabs={{
+        value: tab,
+        onChange: setTab,
+        items: TABS.map((key) => ({ value: key, label: t(`tabs.${key}`), dot: key === "sources" && Boolean(low) })),
+      }}
+      toolbar={
+        tab === "employees" &&
+        staff.data && (
+          <Button type="button" onClick={() => setPicking(true)}>
+            <Plus />
+            {t("employees.create")}
+          </Button>
+        )
       }
     >
+      {low && <QuotaBanner bucket={low} dooai={dooai} />}
       {content()}
       <TemplatePicker open={picking} onClose={() => setPicking(false)} onPick={create} />
     </Page>

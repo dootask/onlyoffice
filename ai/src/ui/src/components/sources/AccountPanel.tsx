@@ -146,7 +146,7 @@ export const AccountPanel = ({ dooai }: { dooai: Dooai }) => {
   const plan = overview ? overview.plan.name || (store?.bound ? "" : t("account.trial")) : ""
 
   return (
-    <div className="rounded-2xl bg-block p-4">
+    <div className="rounded-md bg-block p-4">
       <button
         type="button"
         className="flex w-full items-center gap-2 text-left"

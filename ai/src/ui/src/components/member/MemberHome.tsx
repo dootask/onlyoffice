@@ -35,16 +35,16 @@ export const MemberHome = () => {
   const assistant = data?.find((employee) => employee.preset === "assistant")
   const others = data?.filter((employee) => employee !== assistant) ?? []
 
-  if (page === "proactive") return <ProactivePage parent={t("app.title")} onClose={() => setPage(null)} />
-  if (page === "memory") return <MemoryPage parent={t("app.title")} onClose={() => setPage(null)} />
+  if (page === "proactive") return <ProactivePage onClose={() => setPage(null)} />
+  if (page === "memory") return <MemoryPage onClose={() => setPage(null)} />
 
   return (
-    <Page header={<h1 className="truncate pr-capsule-inset text-xl font-semibold leading-capsule">{t("app.title")}</h1>}>
+    <Page title={t("app.title")}>
       {!data ? (
         <LoadState error={error} onRetry={reload} />
       ) : (
-        <div className="mx-auto max-w-3xl space-y-6 pb-2">
-          <div className="rounded-2xl bg-block px-4 pb-1 pt-4">
+        <div className="space-y-6">
+          <div className="rounded-md bg-block px-4 pb-1 pt-4">
             <div className="flex flex-wrap items-center gap-3">
               <EmployeeAvatar src={assistant?.avatar ?? ""} className="h-14 w-14" />
               <div className="min-w-48 flex-1">

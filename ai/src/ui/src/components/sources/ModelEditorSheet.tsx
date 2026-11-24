@@ -141,6 +141,7 @@ export const ModelEditorSheet = ({ type, sources, mcps, onSaveMcps, onClose }: P
   return (
     <Sheet open onOpenChange={(next) => !next && void close()}>
       <SheetContent
+        className="max-w-4xl"
         onEscapeKeyDown={(event) => event.preventDefault()}
         onPointerDownOutside={(event) => event.preventDefault()}
       >

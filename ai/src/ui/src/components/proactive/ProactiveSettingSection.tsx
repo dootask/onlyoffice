@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { ChevronRight } from "lucide-react"
 import { toast } from "@dootask/tools"
 
 import { LoadState } from "@/components/layout/LoadState"
@@ -14,8 +13,8 @@ import { useResource } from "@/lib/use-resource"
 const LIMIT_MIN = 1
 const LIMIT_MAX = 100
 
-/** 管理员：主动消息总开关、每人每天运行上限；自己的设置从这里进 */
-export const ProactiveSettingSection = ({ onOpenMine }: { onOpenMine: () => void }) => {
+/** 管理员：主动消息总开关、每人每天运行上限（自己的设置在「我的」里） */
+export const ProactiveSettingSection = () => {
   const { t } = useI18n()
   const { showError } = useFeedback()
   const { data, setData, error, reload } = useResource(loadProactiveSetting)
@@ -79,13 +78,6 @@ export const ProactiveSettingSection = ({ onOpenMine }: { onOpenMine: () => void
               onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
             />
           </Row>
-          <button type="button" className="flex min-h-14 w-full items-center gap-3 py-3 text-left" onClick={onOpenMine}>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm">{t("proactive.mine")}</span>
-              <span className="mt-0.5 block text-xs text-text-2">{t("proactive.mineHint")}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-text-3" />
-          </button>
         </Rows>
       )}
     </Section>

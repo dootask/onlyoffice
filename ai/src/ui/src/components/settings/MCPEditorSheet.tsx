@@ -176,7 +176,7 @@ export const MCPEditorSheet = ({ mcp, models, onSave, onRemove, onClose }: Props
               onChange={(next) => setRestricted(next === "some")}
             />
             {restricted && (
-              <div className="rounded-2xl bg-block p-4">
+              <div className="rounded-md bg-block p-4">
                 <ModelChecklist
                   models={models}
                   isChecked={(model) => draft.supportedModels.some((item) => item.id === model.name)}

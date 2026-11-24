@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ArrowLeft, ChevronRight, Info, Loader2, Plus } from "lucide-react"
+import { ChevronRight, Info, Loader2, Plus } from "lucide-react"
 import { openDialog } from "@dootask/tools"
 
 import { CustomSheet } from "./CustomSheet"
@@ -26,7 +26,7 @@ const STATUS_TONE: Record<Run["status"], string> = {
 }
 
 /** 成员自己的主动消息：总暂停、固定项开关、自定义项、运行记录 */
-export const ProactivePage = ({ parent, onClose }: { parent: string; onClose: () => void }) => {
+export const ProactivePage = ({ onClose }: { onClose: () => void }) => {
   const { t } = useI18n()
   const { showError } = useFeedback()
   const { data, setData, error, reload } = useResource(loadProactive)
@@ -61,7 +61,7 @@ export const ProactivePage = ({ parent, onClose }: { parent: string; onClose: ()
     const full = data.customs.length >= data.custom_limit
     const muted = data.paused || !data.enabled
     return (
-      <div className="mx-auto max-w-3xl space-y-6 pb-2">
+      <div className="space-y-6">
         <p className="text-sm text-text-2">{t("proactive.intro")}</p>
         {!data.enabled && (
           <div className="flex items-start gap-2 rounded-xl bg-block px-4 py-3 text-sm text-text-2">
@@ -152,26 +152,7 @@ export const ProactivePage = ({ parent, onClose }: { parent: string; onClose: ()
   }
 
   return (
-    <Page
-      header={
-        <div className="flex min-w-0 items-center gap-1 pr-capsule-inset">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="-ml-2 h-capsule-height shrink-0"
-            aria-label={t("common.back")}
-            onClick={onClose}
-          >
-            <ArrowLeft />
-          </Button>
-          <h1 className="truncate text-xl font-semibold leading-capsule">
-            <span className="font-normal text-text-3">{parent} / </span>
-            {t("proactive.title")}
-          </h1>
-        </div>
-      }
-    >
+    <Page title={t("proactive.title")} onBack={onClose}>
       {content()}
       {editing && (
         <CustomSheet

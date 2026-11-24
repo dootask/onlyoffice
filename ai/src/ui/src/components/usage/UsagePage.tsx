@@ -62,7 +62,7 @@ const Ranking = ({ title, rows, total }: { title: string; rows: RankRow[]; total
 
   return (
     <Section title={title}>
-      <ul className="space-y-3 rounded-2xl bg-block p-4">
+      <ul className="space-y-3 rounded-md bg-block p-4">
         {!shown.length && <li className="py-4 text-center text-sm text-text-3">{t("usage.empty")}</li>}
         {shown.map(({ key, name, runs, tokens }) => {
           const share = total ? (runs / total) * 100 : 0
@@ -100,7 +100,7 @@ const Trend = ({ trend }: { trend: UsageSummary["trend"] }) => {
 
   return (
     <Section title={t("usage.trend")}>
-      <div className="rounded-2xl bg-block p-4">
+      <div className="rounded-md bg-block p-4">
         <div className="relative" onMouseLeave={() => setActive(null)}>
           <div
             className="flex h-36 items-end gap-0.5 border-b border-separator"
@@ -188,7 +188,7 @@ const Summary = ({ days, employees }: { days: UsageDays; employees: Employee[] }
             ["usage.members", summary.members],
           ] as const
         ).map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded-2xl bg-block p-4">
+          <div key={label} className="min-w-0 rounded-md bg-block p-4">
             <dt className="truncate text-xs text-text-2">{t(label)}</dt>
             <dd className="mt-1 truncate text-2xl font-semibold tabular-nums">{number(value)}</dd>
           </div>
@@ -237,7 +237,7 @@ export const UsagePage = ({ employees }: { employees: Employee[] }) => {
   const [days, setDays] = useState<UsageDays>(30)
 
   return (
-    <div className="space-y-5 pb-2">
+    <div className="space-y-5">
       <Segmented<`${UsageDays}`>
         value={`${days}`}
         options={[

@@ -7,19 +7,21 @@ export const Section = ({
   hint,
   action,
   className,
+  headerClassName,
   children,
 }: {
   title?: ReactNode
   hint?: ReactNode
   action?: ReactNode
   className?: string
+  headerClassName?: string
   children: ReactNode
 }) => (
   <section className={cn("space-y-2.5", className)}>
     {(title || action) && (
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className={cn("flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1", headerClassName)}>
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <h2 className="text-base font-semibold">{title}</h2>
+          <h2 className="text-[15px] font-medium">{title}</h2>
           {hint && <span className="text-xs text-text-3">{hint}</span>}
         </div>
         {action}
@@ -30,7 +32,7 @@ export const Section = ({
 )
 
 export const Rows = ({ children }: { children: ReactNode }) => (
-  <div className="divide-y divide-separator rounded-2xl bg-block px-4">{children}</div>
+  <div className="divide-y divide-separator rounded-md bg-block px-4">{children}</div>
 )
 
 /** 一行：标题和说明在左，控件在右；stack 时窄屏控件换到下一行 */

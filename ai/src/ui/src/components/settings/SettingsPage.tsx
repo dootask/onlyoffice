@@ -32,12 +32,12 @@ export const SettingsPage = ({ mcps, employees, models, onSaveMcps, onOpenProact
     ).length
 
   return (
-    <div className="max-w-3xl space-y-6 pb-2">
+    <div className="space-y-6">
       <Section
         title={t("mcp.title")}
         action={
           list && (
-            <Button type="button" size="sm" onClick={() => setEditing({ mcp: null })}>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setEditing({ mcp: null })}>
               <Plus />
               {t("mcp.add")}
             </Button>
@@ -71,18 +71,25 @@ export const SettingsPage = ({ mcps, employees, models, onSaveMcps, onOpenProact
 
       <BackgroundModelsSection />
 
-      <ProactiveSettingSection onOpenMine={onOpenProactive} />
+      <ProactiveSettingSection />
 
-      <Section title={t("settings.personal")}>
+      <Section title={t("settings.personal")} hint={t("settings.personalHint")}>
         <Rows>
           <FloatButtonRow />
-          <button type="button" className="flex min-h-14 w-full items-center gap-3 py-3 text-left" onClick={onOpenMemory}>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm">{t("home.memory")}</span>
-              <span className="mt-0.5 block text-xs text-text-2">{t("home.memoryHint")}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-text-3" />
-          </button>
+          {(
+            [
+              ["proactive.mine", "proactive.mineHint", onOpenProactive],
+              ["home.memory", "home.memoryHint", onOpenMemory],
+            ] as const
+          ).map(([title, hint, open]) => (
+            <button key={title} type="button" className="flex min-h-14 w-full items-center gap-3 py-3 text-left" onClick={open}>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm">{t(title)}</span>
+                <span className="mt-0.5 block text-xs text-text-2">{t(hint)}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-text-3" />
+            </button>
+          ))}
         </Rows>
       </Section>
 

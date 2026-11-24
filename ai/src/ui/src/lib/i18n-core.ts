@@ -11,7 +11,7 @@ interface TranslationTree {
 
 const zh = {
   app: {
-    title: "AI",
+    title: "AI 中心",
     unhosted: "请在 DooTask 里打开",
   },
   common: {
@@ -177,7 +177,6 @@ const zh = {
     loadFailed: "账号信息加载失败",
   },
   sheet: {
-    title: "模型来源设置",
     loading: "配置加载中...",
     reload: "重新加载",
     reset: "重置",
@@ -295,7 +294,8 @@ const zh = {
     none: "没有可用的模型，先在「模型来源」里开启",
   },
   settings: {
-    personal: "个人偏好",
+    personal: "我的",
+    personalHint: "只对你自己生效",
     floatButton: "显示悬浮按钮",
     floatButtonHint: "只对当前账号和设备生效；关闭后快捷键和「+」菜单照常可用。",
   },
@@ -455,7 +455,7 @@ const zh = {
 
 const en: typeof zh = {
   app: {
-    title: "AI",
+    title: "AI Center",
     unhosted: "Open this page inside DooTask",
   },
   common: {
@@ -621,7 +621,6 @@ const en: typeof zh = {
     loadFailed: "Failed to load account info",
   },
   sheet: {
-    title: "Model settings",
     loading: "Loading configuration...",
     reload: "Reload",
     reset: "Reset",
@@ -739,7 +738,8 @@ const en: typeof zh = {
     none: "No model available. Turn one on under Models first.",
   },
   settings: {
-    personal: "Preferences",
+    personal: "Mine",
+    personalHint: "Only affects you",
     floatButton: "Show floating button",
     floatButtonHint: "Applies to this account on this device. The shortcut and the + menu keep working.",
   },

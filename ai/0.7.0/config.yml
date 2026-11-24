@@ -46,8 +46,8 @@ menu_items:
   - key: home
     location: application
     label:
-      en: AI
-      zh: AI
+      en: AI Center
+      zh: AI 中心
     url: "ai/?theme={system_theme}&lang={system_lang}"
     chrome: immersive
 require_version:

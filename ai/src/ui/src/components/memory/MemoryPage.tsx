@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowLeft, Loader2, Lock, Plus, Trash2, X } from "lucide-react"
+import { Loader2, Lock, Plus, Trash2, X } from "lucide-react"
 import { dialog, fetchUsers, selectUsers, toast } from "@dootask/tools"
 
 import { LoadState } from "@/components/layout/LoadState"
@@ -23,7 +23,7 @@ const draftOf = (focus: Focus): FocusDraft => ({
 const sameDraft = (a: FocusDraft, b: FocusDraft) => JSON.stringify(a) === JSON.stringify(b)
 
 /** 成员自己的关注与记忆：重点项目、重点的人、本周目标；AI 记下的记忆逐条删除或全部清空 */
-export const MemoryPage = ({ parent, onClose }: { parent: string; onClose: () => void }) => {
+export const MemoryPage = ({ onClose }: { onClose: () => void }) => {
   const { t } = useI18n()
   const { data, setData, error, reload } = useResource(loadMemory)
 
@@ -32,7 +32,7 @@ export const MemoryPage = ({ parent, onClose }: { parent: string; onClose: () =>
   const content = () => {
     if (!data) return <LoadState error={error} onRetry={reload} />
     return (
-      <div className="mx-auto max-w-3xl space-y-6 pb-2">
+      <div className="space-y-6">
         <p className="flex items-start gap-1.5 text-sm text-text-2">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           {t("memory.intro")}
@@ -48,26 +48,7 @@ export const MemoryPage = ({ parent, onClose }: { parent: string; onClose: () =>
   }
 
   return (
-    <Page
-      header={
-        <div className="flex min-w-0 items-center gap-1 pr-capsule-inset">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="-ml-2 h-capsule-height shrink-0"
-            aria-label={t("common.back")}
-            onClick={onClose}
-          >
-            <ArrowLeft />
-          </Button>
-          <h1 className="truncate text-xl font-semibold leading-capsule">
-            <span className="font-normal text-text-3">{parent} / </span>
-            {t("memory.title")}
-          </h1>
-        </div>
-      }
-    >
+    <Page title={t("memory.title")} onBack={onClose}>
       {content()}
     </Page>
   )

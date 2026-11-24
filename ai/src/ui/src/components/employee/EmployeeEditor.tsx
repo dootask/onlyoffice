@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowLeft, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { toast } from "@dootask/tools"
 
 import { AvatarPicker } from "./AvatarPicker"
@@ -97,33 +97,17 @@ export const EmployeeEditor = ({ initial, models, skills, mcps, onClose, onSaved
 
   return (
     <Page
-      header={
-        <div className="flex min-w-0 items-center gap-1 pr-capsule-inset">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="-ml-2 h-capsule-height shrink-0"
-            aria-label={t("common.back")}
-            onClick={() => void leave()}
-          >
-            <ArrowLeft />
-          </Button>
-          <h1 className="truncate text-xl font-semibold leading-capsule">
-            <span className="font-normal text-text-3">{t("tabs.employees")} / </span>
-            {creating ? t("employee.newTitle") : initial.name}
-          </h1>
-        </div>
-      }
-      footer={
+      title={creating ? t("employee.newTitle") : initial.name}
+      onBack={() => void leave()}
+      actions={
         <Button type="button" disabled={saving || (!creating && !changed.length)} onClick={() => void save()}>
           {saving && <Loader2 className="animate-spin" />}
           {t(creating ? "employee.create" : "common.save")}
         </Button>
       }
     >
-      <div className="mx-auto max-w-3xl space-y-6 pb-2">
-        <div className="flex items-start gap-4 rounded-2xl bg-block p-4">
+      <div className="space-y-6">
+        <div className="flex items-start gap-4 rounded-md bg-block p-4">
           <AvatarPicker value={draft.avatar} onChange={(avatar) => set({ avatar })} />
           <div className="min-w-0 flex-1 space-y-2">
             <Input

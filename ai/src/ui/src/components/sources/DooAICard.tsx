@@ -19,7 +19,7 @@ export const DooAICard = ({ dooai, onSettings }: { dooai: Dooai; onSettings: () 
   }
 
   return (
-    <div className="space-y-4 rounded-2xl bg-block p-4">
+    <div className="space-y-4 rounded-md bg-block p-4">
       <div className="flex flex-wrap items-center gap-3">
         <img src={sourceAvatar("dooai")} alt="" className="h-10 w-10 shrink-0 rounded-full bg-fill" />
         <div className="min-w-40 flex-1">

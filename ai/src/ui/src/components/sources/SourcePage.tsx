@@ -5,12 +5,11 @@ import { openWindow, toast } from "@dootask/tools"
 import { AccountPanel } from "./AccountPanel"
 import { ModelEditorSheet } from "./ModelEditorSheet"
 import { LoadState } from "@/components/layout/LoadState"
-import { SheetBar } from "@/components/layout/SheetBar"
+import { Page } from "@/components/layout/Page"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader } from "@/components/ui/sheet"
 import type { MCPConfig } from "@/data/mcp-config"
 import { sourceAvatar, sourceName, SOURCES, type SourceType } from "@/data/sources"
 import type { Dooai } from "@/hooks/use-dooai"
@@ -58,7 +57,7 @@ const SourceNav = ({
   }, [type])
 
   return (
-    <nav className="flex shrink-0 gap-1 overflow-x-auto px-drawer pb-3 md:w-52 md:flex-col md:overflow-y-auto md:pr-2">
+    <nav className="flex shrink-0 gap-1 overflow-x-auto md:sticky md:top-0 md:w-48 md:flex-col md:self-start">
       {SOURCES.map((source) => (
         <button
           key={source.type}
@@ -162,7 +161,7 @@ const SourceForm = ({ type, sources, dooai, onEditModels }: FormProps) => {
         </Select>
       </Field>
 
-      <div className="space-y-5 rounded-2xl bg-block p-4">
+      <div className="space-y-5 rounded-md bg-block p-4">
         <button
           type="button"
           className="flex w-full items-center gap-2 text-left"
@@ -212,7 +211,8 @@ interface Props {
   onClose: () => void
 }
 
-export const SourceSheet = ({ type, sources, dooai, mcps, onSaveMcps, onSelect, onClose }: Props) => {
+/** 模型来源详情（子页面）：宽屏左边切换来源、右边是该来源的设置；编辑模型列表另开抽屉 */
+export const SourcePage = ({ type, sources, dooai, mcps, onSaveMcps, onSelect, onClose }: Props) => {
   const { t, lang } = useI18n()
   const { showError } = useFeedback()
   const [editingModels, setEditingModels] = useState(false)
@@ -239,48 +239,39 @@ export const SourceSheet = ({ type, sources, dooai, mcps, onSaveMcps, onSelect, 
   const busy = sources.saving !== null || sources.reloading !== null
 
   return (
-    <Sheet open onOpenChange={(next) => !next && onClose()}>
-      <SheetContent>
-        <SheetHeader>
-          <SheetBar title={t("sheet.title")} onClose={onClose} />
-          <SheetDescription className="sr-only">{sourceName(type, lang)}</SheetDescription>
-        </SheetHeader>
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-          <SourceNav type={type} dirty={sources.dirty} onSelect={onSelect} />
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-drawer pb-6 pt-1">
-            {sources.reloading === type ? (
-              <LoadState error="" onRetry={reload} />
-            ) : (
-              <SourceForm key={type} type={type} sources={sources} dooai={dooai} onEditModels={() => setEditingModels(true)} />
-            )}
-          </div>
-        </div>
-        <SheetFooter>
+    <Page
+      title={sourceName(type, lang)}
+      onBack={onClose}
+      actions={
+        <>
           <Button type="button" variant="secondary" disabled={busy} onClick={() => void reload()}>
             {t("sheet.reload")}
           </Button>
-          <div className="flex gap-3">
-            {dirty && (
-              <Button type="button" variant="secondary" disabled={busy} onClick={() => sources.reset(type)}>
-                {t("sheet.reset")}
-              </Button>
-            )}
-            <Button type="button" disabled={busy || !dirty} onClick={() => void submit()}>
-              {sources.saving === type && <Loader2 className="animate-spin" />}
-              {t(sources.saving === type ? "sheet.submitting" : "sheet.submit")}
+          {dirty && (
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => sources.reset(type)}>
+              {t("sheet.reset")}
             </Button>
-          </div>
-        </SheetFooter>
-        {editingModels && (
-          <ModelEditorSheet
-            type={type}
-            sources={sources}
-            mcps={mcps}
-            onSaveMcps={onSaveMcps}
-            onClose={() => setEditingModels(false)}
-          />
-        )}
-      </SheetContent>
-    </Sheet>
+          )}
+          <Button type="button" disabled={busy || !dirty} onClick={() => void submit()}>
+            {sources.saving === type && <Loader2 className="animate-spin" />}
+            {t(sources.saving === type ? "sheet.submitting" : "sheet.submit")}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5 md:flex-row md:gap-8">
+        <SourceNav type={type} dirty={sources.dirty} onSelect={onSelect} />
+        <div className="min-w-0 flex-1">
+          {sources.reloading === type ? (
+            <LoadState error="" onRetry={reload} />
+          ) : (
+            <SourceForm key={type} type={type} sources={sources} dooai={dooai} onEditModels={() => setEditingModels(true)} />
+          )}
+        </div>
+      </div>
+      {editingModels && (
+        <ModelEditorSheet type={type} sources={sources} mcps={mcps} onSaveMcps={onSaveMcps} onClose={() => setEditingModels(false)} />
+      )}
+    </Page>
   )
 }

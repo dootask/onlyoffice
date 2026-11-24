@@ -57,6 +57,8 @@ export const EmployeeList = ({ employees, skills, onOpen, onCreate, onChanged }:
 
   return (
     <Section
+      // 宽屏「新建员工」在页签行右边（AdminHome 的 toolbar），这里的标题行只在窄屏显示
+      headerClassName="md:hidden"
       title={t("employees.count", { count: employees.length })}
       action={
         <Button type="button" onClick={onCreate}>
@@ -65,11 +67,11 @@ export const EmployeeList = ({ employees, skills, onOpen, onCreate, onChanged }:
         </Button>
       }
     >
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
         {employees.map((employee) => (
           <article
             key={employee.userid}
-            className="relative flex min-w-0 flex-col gap-3 rounded-2xl bg-block p-4 transition-colors hover:bg-fill"
+            className="relative flex min-w-0 flex-col gap-3 rounded-md bg-block p-4 transition-colors hover:bg-fill"
           >
             <div className="flex items-center gap-3">
               <EmployeeAvatar src={employee.avatar} className={cn(!employee.status && "opacity-50")} />
@@ -77,7 +79,7 @@ export const EmployeeList = ({ employees, skills, onOpen, onCreate, onChanged }:
                 {/* 标题按钮铺满整张卡，开关浮在它上面 */}
                 <button
                   type="button"
-                  className="block max-w-full truncate text-left text-base font-medium outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-1 focus-visible:after:ring-field-focus"
+                  className="block max-w-full truncate text-left text-base font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-1 focus-visible:after:ring-field-focus"
                   onClick={() => onOpen(employee)}
                 >
                   {employee.name}
@@ -119,7 +121,7 @@ export const EmployeeList = ({ employees, skills, onOpen, onCreate, onChanged }:
         ))}
         <button
           type="button"
-          className="flex min-h-40 flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-fill-strong p-4 text-sm transition-colors hover:bg-fill-hover"
+          className="flex min-h-40 flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-fill-strong p-4 text-sm transition-colors hover:bg-fill-hover"
           onClick={onCreate}
         >
           <Plus className="h-5 w-5 text-text-2" />

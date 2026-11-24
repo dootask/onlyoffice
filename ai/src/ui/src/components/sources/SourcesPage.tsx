@@ -1,12 +1,9 @@
-import { useState } from "react"
 import { ChevronRight } from "lucide-react"
 
 import { DooAICard } from "./DooAICard"
-import { SourceSheet } from "./SourceSheet"
 import { LoadState } from "@/components/layout/LoadState"
 import { Section } from "@/components/layout/Section"
 import { Badge } from "@/components/ui/badge"
-import type { MCPConfig } from "@/data/mcp-config"
 import { sourceAvatar, sourceName, SOURCES, type SourceType } from "@/data/sources"
 import type { Dooai } from "@/hooks/use-dooai"
 import type { Sources } from "@/hooks/use-sources"
@@ -20,13 +17,11 @@ interface Props {
   models: EnabledModel[]
   sources: Sources
   dooai: Dooai
-  mcps: MCPConfig[] | null
-  onSaveMcps: (mcps: MCPConfig[]) => Promise<void>
+  onOpen: (type: SourceType) => void
 }
 
-export const SourcesPage = ({ models, sources, dooai, mcps, onSaveMcps }: Props) => {
+export const SourcesPage = ({ models, sources, dooai, onOpen }: Props) => {
   const { t, lang } = useI18n()
-  const [active, setActive] = useState<SourceType | null>(null)
 
   if (!sources.saved) return <LoadState error={sources.error} onRetry={sources.load} />
 
@@ -36,12 +31,12 @@ export const SourcesPage = ({ models, sources, dooai, mcps, onSaveMcps }: Props)
   const others = ownKey.filter((source) => !count(source.type))
 
   return (
-    <div className="max-w-3xl space-y-6 pb-2">
-      <DooAICard dooai={dooai} onSettings={() => setActive("dooai")} />
+    <div className="space-y-6">
+      <DooAICard dooai={dooai} onSettings={() => onOpen("dooai")} />
       <Section title={t("sources.ownKey")}>
-        <div className="divide-y divide-separator rounded-2xl bg-block px-4">
+        <div className="divide-y divide-separator rounded-md bg-block px-4">
           {enabled.map(({ type }) => (
-            <button key={type} type="button" className="flex w-full items-center gap-3 py-3 text-left" onClick={() => setActive(type)}>
+            <button key={type} type="button" className="flex w-full items-center gap-3 py-3 text-left" onClick={() => onOpen(type)}>
               <img src={sourceAvatar(type)} alt="" className="h-8 w-8 shrink-0 rounded-full bg-fill" />
               <span className="min-w-0 flex-1 truncate text-sm">{sourceName(type, lang)}</span>
               <Badge>{t("sources.enabled")}</Badge>
@@ -50,7 +45,7 @@ export const SourcesPage = ({ models, sources, dooai, mcps, onSaveMcps }: Props)
             </button>
           ))}
           {others.length > 0 && (
-            <button type="button" className="flex w-full items-center gap-3 py-3 text-left" onClick={() => setActive(others[0].type)}>
+            <button type="button" className="flex w-full items-center gap-3 py-3 text-left" onClick={() => onOpen(others[0].type)}>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm">{t("sources.othersTitle", { count: others.length })}</span>
                 <span className="mt-0.5 block text-xs text-text-2">
@@ -67,17 +62,6 @@ export const SourcesPage = ({ models, sources, dooai, mcps, onSaveMcps }: Props)
           )}
         </div>
       </Section>
-      {active && (
-        <SourceSheet
-          type={active}
-          sources={sources}
-          dooai={dooai}
-          mcps={mcps}
-          onSaveMcps={onSaveMcps}
-          onSelect={setActive}
-          onClose={() => setActive(null)}
-        />
-      )}
     </div>
   )
 }
