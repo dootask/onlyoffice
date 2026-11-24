@@ -92,23 +92,6 @@ export const parseLimit = (text: string) => Math.min(100000, Number(text.replace
 
 export const loadDepartments = () => request<Department[]>("users/department/list")
 
-const readDataUrl = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-
-/** 走主程序的图片上传，裁成正方形，返回地址 */
-export const uploadAvatar = async (file: File): Promise<string> => {
-  const { url } = await request<{ url: string }>("system/imgupload", {
-    method: "POST",
-    data: { image64: await readDataUrl(file), width: 512, height: 512, whcut: "cover" },
-  })
-  return url
-}
-
 export const modelKey = (model: ModelRef) => `${model.type}/${model.name}`
 
 /** name 为空时是该来源排第一的模型（主程序把来源的默认模型排在最前） */

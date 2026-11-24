@@ -27,7 +27,6 @@ permissions:
   - employee/create # 新建员工（主程序自己限管理员）
   - employee/update # 修改、停用员工（主程序自己限管理员）
   - users/department/list # 设置「谁能用」时选部门
-  - system/imgupload # 上传员工头像
   - employee/background # 后台功能用的模型（主程序自己限管理员）
   - employee/background/save
   - employee/usage # AI 用量（主程序自己限管理员）

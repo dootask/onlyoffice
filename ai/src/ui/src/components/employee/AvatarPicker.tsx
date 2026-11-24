@@ -1,39 +1,22 @@
-import { useRef, useState, type ChangeEvent } from "react"
-import { Camera, Loader2 } from "lucide-react"
+import { selectImage } from "@dootask/tools"
+import { Camera } from "lucide-react"
 
 import { EmployeeAvatar } from "@/components/layout/EmployeeAvatar"
 import { Button } from "@/components/ui/button"
-import { uploadAvatar } from "@/lib/employees"
 import { useI18n } from "@/lib/i18n-context"
 import { useFeedback } from "@/lib/use-feedback"
 
-export const AvatarPicker = ({
-  value,
-  onChange,
-  onBusyChange,
-}: {
-  value: string
-  onChange: (url: string) => void
-  onBusyChange: (busy: boolean) => void
-}) => {
+/** 头像：点开 DooTask 的图片空间，选上传过的图片或上传新图片（裁成 512 的正方形） */
+export const AvatarPicker = ({ value, onChange }: { value: string; onChange: (url: string) => void }) => {
   const { t } = useI18n()
   const { showError } = useFeedback()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = useState(false)
 
-  const upload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ""
-    if (!file) return
-    setUploading(true)
-    onBusyChange(true)
+  const pick = async () => {
     try {
-      onChange(await uploadAvatar(file))
+      const { url } = await selectImage({ width: 512, height: 512, crop: true })
+      onChange(url)
     } catch (error) {
-      showError(error, t("employee.avatarFailed"))
-    } finally {
-      setUploading(false)
-      onBusyChange(false)
+      if ((error as { code?: string }).code !== "cancelled") showError(error, t("common.error"))
     }
   }
 
@@ -42,14 +25,13 @@ export const AvatarPicker = ({
       <button
         type="button"
         className="relative rounded-full"
-        disabled={uploading}
         aria-label={t("employee.avatarUpload")}
         title={t("employee.avatarUpload")}
-        onClick={() => inputRef.current?.click()}
+        onClick={() => void pick()}
       >
         <EmployeeAvatar src={value} className="h-16 w-16" />
         <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-overlay text-text-2 shadow-overlay">
-          {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+          <Camera className="h-3.5 w-3.5" />
         </span>
       </button>
       {/* 默认头像的地址在 avatar/ 下 */}
@@ -58,7 +40,6 @@ export const AvatarPicker = ({
           {t("employee.avatarReset")}
         </Button>
       )}
-      <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={upload} />
     </div>
   )
 }

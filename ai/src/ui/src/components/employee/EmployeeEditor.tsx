@@ -47,7 +47,6 @@ export const EmployeeEditor = ({ initial, models, skills, mcps, onClose, onSaved
   const { showError, confirmDiscard } = useFeedback()
   const [draft, setDraft] = useState<EmployeeDraft>(initial)
   const [saving, setSaving] = useState(false)
-  const [uploading, setUploading] = useState(false)
 
   const creating = !("userid" in initial)
   const changed = FIELDS.filter((field) => JSON.stringify(draft[field]) !== JSON.stringify(initial[field]))
@@ -117,7 +116,7 @@ export const EmployeeEditor = ({ initial, models, skills, mcps, onClose, onSaved
         </div>
       }
       footer={
-        <Button type="button" disabled={saving || uploading || (!creating && !changed.length)} onClick={() => void save()}>
+        <Button type="button" disabled={saving || (!creating && !changed.length)} onClick={() => void save()}>
           {saving && <Loader2 className="animate-spin" />}
           {t(creating ? "employee.create" : "common.save")}
         </Button>
@@ -125,7 +124,7 @@ export const EmployeeEditor = ({ initial, models, skills, mcps, onClose, onSaved
     >
       <div className="mx-auto max-w-3xl space-y-6 pb-2">
         <div className="flex items-start gap-4 rounded-2xl bg-block p-4">
-          <AvatarPicker value={draft.avatar} onChange={(avatar) => set({ avatar })} onBusyChange={setUploading} />
+          <AvatarPicker value={draft.avatar} onChange={(avatar) => set({ avatar })} />
           <div className="min-w-0 flex-1 space-y-2">
             <Input
               value={draft.name}
