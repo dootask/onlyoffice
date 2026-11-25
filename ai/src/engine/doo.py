@@ -15,6 +15,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 from typing import Annotated, Any, Dict, List, Optional, Tuple, Type
 
 from langchain_core.tools import BaseTool, InjectedToolCallId
@@ -60,6 +61,12 @@ _ID = re.compile(r"[1-9][0-9]*")
 
 _meta: Optional[Dict[str, Dict[str, Any]]] = None
 _meta_lock = asyncio.Lock()
+_meta_failed_at = 0.0  # 上次加载失败的时间（monotonic），失败不缓存，过 META_RETRY 秒再试
+META_RETRY = 60
+META_UNAVAILABLE_NOTE = (
+    "命令清单加载失败（doo 命令行不可用或版本过低），暂时无法判断哪些是查询命令，这次运行不能执行命令。"
+    "如实告诉用户是系统出了问题、请联系管理员，不要说成权限或环境限制。"
+)
 
 
 async def _exec(argv: List[str], env: Dict[str, str]) -> Tuple[int, str, str]:
@@ -79,21 +86,30 @@ async def _exec(argv: List[str], env: Dict[str, str]) -> Tuple[int, str, str]:
 
 
 async def load_meta() -> Dict[str, Dict[str, Any]]:
-    global _meta
+    """doo meta 的命令表。拿不到时返回空表、记错误日志且不缓存：
+    空表下所有命令都按 write 处理，只读运行会一条命令都执行不了，所以偶发失败要能自己恢复。"""
+    global _meta, _meta_failed_at
     if _meta is not None:
         return _meta
     async with _meta_lock:
         if _meta is not None:
             return _meta
+        if _meta_failed_at and time.monotonic() - _meta_failed_at < META_RETRY:
+            return {}
         table: Dict[str, Dict[str, Any]] = {}
         try:
-            code, out, _ = await _exec(["meta", "--json"], {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp"})
-            data = (json.loads(out).get("data") or {}) if code == 0 else {}
-            for item in data.get("commands") or []:
-                table[item["command"]] = {"risk": item.get("risk", "write"), "title": item.get("short", "")}
-        except Exception as e:  # noqa: BLE001 —— meta 不可用时退化为按命令名显示
-            logger.warning("doo meta 加载失败：%s", e)
-        _meta = table
+            code, out, err = await _exec(["meta", "--json"], {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp"})
+            if code == 0:
+                for item in (json.loads(out).get("data") or {}).get("commands") or []:
+                    table[item["command"]] = {"risk": item.get("risk", "write"), "title": item.get("short", "")}
+            if not table:
+                logger.error("doo meta 加载失败：exit=%s 输出=%s", code, (err or out).strip()[:300])
+        except Exception as e:  # noqa: BLE001
+            logger.error("doo meta 加载失败：%r", e)
+        if not table:
+            _meta_failed_at = time.monotonic()
+            return table
+        _meta, _meta_failed_at = table, 0.0
         return table
 
 
@@ -419,6 +435,8 @@ class DooTool(BaseTool):
         path, title, risk = describe(argv, meta)
         artifact: Dict[str, Any] = {"command": path, "title": title, "risk": risk}
         if self.read_only and risk != "read" and not is_help(args) and not allows_write(args, self.subtask_of):
+            if not meta:
+                return _text(META_UNAVAILABLE_NOTE), None
             return _text(f"不能使用：{path}。{READ_ONLY_NOTE}需要用户动手的事写成建议。"), None
 
         if self.toolset is not None and tuple(args[:2]) in SEND_COMMANDS and not is_help(args):
