@@ -4,12 +4,11 @@ import { fetchUsers, toast } from "@dootask/tools"
 
 import { CustomScope, type CustomUsers } from "./ScopePicker"
 import { Row, Rows } from "@/components/layout/Section"
-import { SheetBar } from "@/components/layout/SheetBar"
+import { Drawer, DrawerHost } from "@/components/layout/Drawer"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader } from "@/components/ui/sheet"
-import { useBackLayer } from "@/lib/back-stack"
+import { useDrawer } from "@/lib/drawer-state"
 import { loadDepartments, parseLimit, type RunLimitRule } from "@/lib/employees"
 import { useI18n } from "@/lib/i18n-context"
 import { useFeedback } from "@/lib/use-feedback"
@@ -38,7 +37,6 @@ const RuleSheet = ({
     if (changed && !(await confirmDiscard())) return
     onClose()
   }
-  useBackLayer(true, () => void close())
 
   const save = () => {
     if (!draft.departments.length && !draft.userids.length) {
@@ -55,48 +53,43 @@ const RuleSheet = ({
   }
 
   return (
-    <Sheet open onOpenChange={(next) => !next && void close()}>
-      <SheetContent
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        onPointerDownOutside={(event) => event.preventDefault()}
-      >
-        <SheetHeader>
-          <SheetBar title={t(rule ? "employee.limitRuleEdit" : "employee.limitRuleAdd")} onClose={() => void close()} />
-          <SheetDescription>{t("employee.limitRulesHint")}</SheetDescription>
-        </SheetHeader>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-drawer pb-6 pt-2">
-          <div className="space-y-2">
-            <Label htmlFor="limit-rule-limit">{t("employee.runLimit")}</Label>
-            <Input
-              id="limit-rule-limit"
-              className="w-36"
-              inputMode="numeric"
-              value={draft.limit || ""}
-              placeholder={t("employee.runLimitPlaceholder")}
-              onChange={(event) => setDraft({ ...draft, limit: parseLimit(event.target.value) })}
-            />
-          </div>
-          <Rows>
-            <CustomScope
-              value={targets}
-              onChange={({ departments, userids }) => setDraft({ ...draft, departments, userids })}
-            />
-          </Rows>
-        </div>
-        <SheetFooter>
-          {rule ? (
-            <Button type="button" variant="destructive" onClick={onRemove}>
+    <Drawer
+      title={t(rule ? "employee.limitRuleEdit" : "employee.limitRuleAdd")}
+      description={t("employee.limitRulesHint")}
+      onClose={() => void close()}
+      footer={
+        <>
+          {rule && (
+            <Button type="button" variant="destructive" className="mr-auto" onClick={onRemove}>
               {t("employee.limitRuleRemove")}
             </Button>
-          ) : (
-            <span />
           )}
           <Button type="button" disabled={!changed} onClick={save}>
             {t("common.confirm")}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <div className="space-y-2">
+          <Label htmlFor="limit-rule-limit">{t("employee.runLimit")}</Label>
+          <Input
+            id="limit-rule-limit"
+            className="w-36"
+            inputMode="numeric"
+            value={draft.limit || ""}
+            placeholder={t("employee.runLimitPlaceholder")}
+            onChange={(event) => setDraft({ ...draft, limit: parseLimit(event.target.value) })}
+          />
+        </div>
+        <Rows>
+          <CustomScope
+            value={targets}
+            onChange={({ departments, userids }) => setDraft({ ...draft, departments, userids })}
+          />
+        </Rows>
+      </div>
+    </Drawer>
   )
 }
 
@@ -111,7 +104,7 @@ export const LimitRules = ({
   const { t } = useI18n()
   const departments = useResource(loadDepartments)
   const [names, setNames] = useState<Map<number, string>>(new Map())
-  const [editing, setEditing] = useState<number | "new" | null>(null)
+  const editor = useDrawer<{ index: number; rule: RunLimitRule } | null>()
 
   const userids = [...new Set(value.flatMap((rule) => rule.userids))]
   const key = userids.join(",")
@@ -132,12 +125,10 @@ export const LimitRules = ({
   const summary = (rule: RunLimitRule) =>
     [...rule.departments.map(departmentName), ...rule.userids.map((id) => names.get(id) ?? `#${id}`)].join("、")
 
-  const rule = typeof editing === "number" ? value[editing] : null
-
   return (
     <>
       <Row title={t("employee.limitRules")} hint={t("employee.limitRulesHint")}>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setEditing("new")}>
+        <Button type="button" variant="secondary" size="sm" onClick={() => editor.show(null)}>
           <Plus />
           {t("employee.limitRuleAdd")}
         </Button>
@@ -147,27 +138,29 @@ export const LimitRules = ({
           <span className="text-sm tabular-nums text-text-2">
             {item.limit ? t("employee.limitPerDay", { count: item.limit }) : t("employee.runLimitPlaceholder")}
           </span>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(index)}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => editor.show({ index, rule: item })}>
             {t("common.edit")}
           </Button>
         </Row>
       ))}
-      {editing !== null && (
-        <RuleSheet
-          rule={rule}
-          onClose={() => setEditing(null)}
-          onSave={(next) => {
-            onChange(
-              editing === "new" ? [...value, next] : value.map((item, index) => (index === editing ? next : item)),
-            )
-            setEditing(null)
-          }}
-          onRemove={() => {
-            onChange(value.filter((_, index) => index !== editing))
-            setEditing(null)
-          }}
-        />
-      )}
+      <DrawerHost drawer={editor}>
+        {(editing) => (
+          <RuleSheet
+            rule={editing?.rule ?? null}
+            onClose={editor.close}
+            onSave={(next) => {
+              onChange(
+                editing ? value.map((item, index) => (index === editing.index ? next : item)) : [...value, next],
+              )
+              editor.close()
+            }}
+            onRemove={() => {
+              onChange(value.filter((_, index) => index !== editing?.index))
+              editor.close()
+            }}
+          />
+        )}
+      </DrawerHost>
     </>
   )
 }

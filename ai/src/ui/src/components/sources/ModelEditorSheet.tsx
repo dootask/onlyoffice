@@ -4,13 +4,11 @@ import { dialog, toast } from "@dootask/tools"
 
 import { FetchModelsDialog } from "./FetchModelsDialog"
 import { ModelListTable, type ModelListTableHandle } from "./ModelListTable"
-import { SheetBar } from "@/components/layout/SheetBar"
+import { Drawer } from "@/components/layout/Drawer"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader } from "@/components/ui/sheet"
 import type { MCPConfig } from "@/data/mcp-config"
 import { MODELS_MAX_LENGTH, sourceName, type SourceType } from "@/data/sources"
 import type { Sources } from "@/hooks/use-sources"
-import { useBackLayer } from "@/lib/back-stack"
 import { useI18n } from "@/lib/i18n-context"
 import { mcpSupports } from "@/lib/mcp-storage"
 import { parseModelNames, serializeModels, type ModelOption } from "@/lib/models"
@@ -46,7 +44,6 @@ export const ModelEditorSheet = ({ type, sources, mcps, onSaveMcps, onClose }: P
     if ((latest() !== initial || mcpDraft !== mcps) && !(await confirmDiscard())) return
     onClose()
   }
-  useBackLayer(true, () => void close())
 
   const fetchList = async () => {
     const settings = settingsOf(sources.values, type)
@@ -139,30 +136,13 @@ export const ModelEditorSheet = ({ type, sources, mcps, onSaveMcps, onClose }: P
   }
 
   return (
-    <Sheet open onOpenChange={(next) => !next && void close()}>
-      <SheetContent
-        className="max-w-4xl"
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        onPointerDownOutside={(event) => event.preventDefault()}
-      >
-        <SheetHeader>
-          <SheetBar title={t("models.title")} onClose={() => void close()} />
-          <SheetDescription>{sourceName(type, lang)}</SheetDescription>
-        </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-drawer pb-4">
-          <ModelListTable
-            ref={tableRef}
-            value={value}
-            onChange={setValue}
-            maxLength={MODELS_MAX_LENGTH}
-            disabled={busy === "save"}
-            mcps={mcpDraft}
-            onToggleModelMcp={toggleMcp}
-            onApplyModelMcpToAll={(id, models) => void applyToAll(id, models)}
-            highlightedValues={added}
-          />
-        </div>
-        <SheetFooter>
+    <Drawer
+      title={t("models.title")}
+      description={sourceName(type, lang)}
+      onClose={() => void close()}
+      className="max-w-4xl"
+      footer={
+        <>
           <Button type="button" variant="secondary" disabled={busy !== null} onClick={() => void fetchList()}>
             {busy === "fetch" && <Loader2 className="animate-spin" />}
             {t(busy === "fetch" ? "models.fetching" : "models.fetch")}
@@ -171,16 +151,28 @@ export const ModelEditorSheet = ({ type, sources, mcps, onSaveMcps, onClose }: P
             {busy === "save" && <Loader2 className="animate-spin" />}
             {t("common.save")}
           </Button>
-        </SheetFooter>
-        {fetched && (
-          <FetchModelsDialog
-            models={fetched}
-            existing={new Set(parseModelNames(value).map((model) => model.value))}
-            onClose={() => setFetched(null)}
-            onConfirm={append}
-          />
-        )}
-      </SheetContent>
-    </Sheet>
+        </>
+      }
+    >
+      <ModelListTable
+        ref={tableRef}
+        value={value}
+        onChange={setValue}
+        maxLength={MODELS_MAX_LENGTH}
+        disabled={busy === "save"}
+        mcps={mcpDraft}
+        onToggleModelMcp={toggleMcp}
+        onApplyModelMcpToAll={(id, models) => void applyToAll(id, models)}
+        highlightedValues={added}
+      />
+      {fetched && (
+        <FetchModelsDialog
+          models={fetched}
+          existing={new Set(parseModelNames(value).map((model) => model.value))}
+          onClose={() => setFetched(null)}
+          onConfirm={append}
+        />
+      )}
+    </Drawer>
   )
 }

@@ -5,7 +5,8 @@ import { openWindow, toast } from "@dootask/tools"
 import { AccountPanel } from "./AccountPanel"
 import { ModelEditorSheet } from "./ModelEditorSheet"
 import { LoadState } from "@/components/layout/LoadState"
-import { Page } from "@/components/layout/Page"
+import { Drawer, DrawerHost } from "@/components/layout/Drawer"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -14,17 +15,17 @@ import type { MCPConfig } from "@/data/mcp-config"
 import { sourceAvatar, sourceName, SOURCES, type SourceType } from "@/data/sources"
 import type { Dooai } from "@/hooks/use-dooai"
 import type { Sources } from "@/hooks/use-sources"
-import { useBackLayer } from "@/lib/back-stack"
+import { useDrawer } from "@/lib/drawer-state"
 import { useI18n } from "@/lib/i18n-context"
-import { parseModelNames } from "@/lib/models"
+import { parseModelNames, type ModelOption } from "@/lib/models"
 import { useFeedback } from "@/lib/use-feedback"
 import { cn } from "@/lib/utils"
 
 const Field = ({ label, link, hint, children }: { label: string; link?: string; hint?: string; children: ReactNode }) => {
   const { t } = useI18n()
   return (
-    <div className="flex flex-col gap-1.5 md:flex-row md:gap-4">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-2 md:min-h-8 md:w-36">
+    <div className="flex flex-col gap-y-1.5 md:col-span-2 md:grid md:grid-cols-subgrid md:gap-y-0">
+      <div className="flex flex-wrap items-center gap-x-2 md:min-h-8 md:self-start">
         <Label>{label}</Label>
         {link && (
           <button type="button" className="text-xs text-link" onClick={() => void openWindow(link)}>
@@ -57,7 +58,7 @@ const SourceNav = ({
   }, [type])
 
   return (
-    <nav className="flex shrink-0 gap-1 overflow-x-auto md:sticky md:top-0 md:w-48 md:flex-col md:self-start">
+    <nav className="-mx-drawer flex shrink-0 gap-1 overflow-x-auto px-drawer md:sticky md:top-0 md:mx-0 md:w-48 md:flex-col md:self-start md:overflow-visible md:px-0">
       {SOURCES.map((source) => (
         <button
           key={source.type}
@@ -84,6 +85,40 @@ interface FormProps {
   sources: Sources
   dooai: Dooai
   onEditModels: () => void
+}
+
+/** 只读陈列模型列表，改动点「编辑」进模型编辑抽屉 */
+const ModelList = ({ models, selected }: { models: ModelOption[]; selected: string }) => {
+  const { t } = useI18n()
+  if (!models.length) {
+    return <p className="rounded-md bg-block py-6 text-center text-sm text-text-3">{t("models.empty")}</p>
+  }
+  return (
+    <ul className="max-h-80 divide-y divide-separator overflow-y-auto rounded-md bg-block px-3">
+      {models.map((model, index) => (
+        <li key={`${model.value}-${index}`} className={cn("flex min-h-11 items-center gap-2 py-2", model.hidden && "text-text-3")}>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm">{model.label}</span>
+            {model.label !== model.value && (
+              <span className="block truncate font-mono text-xs text-text-3">{model.value}</span>
+            )}
+          </span>
+          {model.thinking !== "off" && (
+            <Badge variant="secondary" className="shrink-0">
+              {t("models.thinking")} · {t(`models.effort.${model.thinking}`)}
+            </Badge>
+          )}
+          {model.hidden ? (
+            <Badge variant="secondary" className="shrink-0">
+              {t("sheet.modelHidden")}
+            </Badge>
+          ) : (
+            model.value === selected && <Badge className="shrink-0">{t("sheet.modelDefault")}</Badge>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 const SourceForm = ({ type, sources, dooai, onEditModels }: FormProps) => {
@@ -116,9 +151,12 @@ const SourceForm = ({ type, sources, dooai, onEditModels }: FormProps) => {
   )
 
   return (
-    <div className="space-y-5">
+    // 宽屏两列网格，所有 Field 用 subgrid 共用列宽：名称列按最宽的名称自动定宽
+    <div className="flex flex-col gap-y-5 md:grid md:grid-cols-[auto_minmax(0,1fr)] md:gap-x-4">
       {isDooai ? (
-        <AccountPanel dooai={dooai} />
+        <div className="md:col-span-2">
+          <AccountPanel dooai={dooai} />
+        </div>
       ) : (
         <>
           {baseUrlOnTop && baseUrl}
@@ -144,6 +182,7 @@ const SourceForm = ({ type, sources, dooai, onEditModels }: FormProps) => {
             {t("sheet.edit")}
           </Button>
         </div>
+        <ModelList models={models} selected={selected} />
       </Field>
 
       <Field label={t("sheet.defaultModel")}>
@@ -161,10 +200,10 @@ const SourceForm = ({ type, sources, dooai, onEditModels }: FormProps) => {
         </Select>
       </Field>
 
-      <div className="space-y-5 rounded-md bg-block p-4">
+      <div className="flex flex-col gap-y-5 rounded-md bg-block p-4 md:col-span-2 md:grid md:grid-cols-subgrid">
         <button
           type="button"
-          className="flex w-full items-center gap-2 text-left"
+          className="flex w-full items-center gap-2 text-left md:col-span-2"
           aria-expanded={advanced}
           onClick={() => setAdvanced(!advanced)}
         >
@@ -211,12 +250,11 @@ interface Props {
   onClose: () => void
 }
 
-/** 模型来源详情（子页面）：宽屏左边切换来源、右边是该来源的设置；编辑模型列表另开抽屉 */
-export const SourcePage = ({ type, sources, dooai, mcps, onSaveMcps, onSelect, onClose }: Props) => {
+/** 模型来源详情（抽屉）：上面切换来源，下面是该来源的设置；编辑模型列表再叠一层抽屉 */
+export const SourceDrawer = ({ type, sources, dooai, mcps, onSaveMcps, onSelect, onClose }: Props) => {
   const { t, lang } = useI18n()
   const { showError } = useFeedback()
-  const [editingModels, setEditingModels] = useState(false)
-  useBackLayer(true, onClose)
+  const modelEditor = useDrawer<null>()
 
   const submit = async () => {
     try {
@@ -239,10 +277,11 @@ export const SourcePage = ({ type, sources, dooai, mcps, onSaveMcps, onSelect, o
   const busy = sources.saving !== null || sources.reloading !== null
 
   return (
-    <Page
+    <Drawer
       title={sourceName(type, lang)}
-      onBack={onClose}
-      actions={
+      onClose={onClose}
+      className="max-w-4xl"
+      footer={
         <>
           <Button type="button" variant="secondary" disabled={busy} onClick={() => void reload()}>
             {t("sheet.reload")}
@@ -259,19 +298,20 @@ export const SourcePage = ({ type, sources, dooai, mcps, onSaveMcps, onSelect, o
         </>
       }
     >
+      {/* 窄屏来源横排在上面，宽屏竖排在左边 */}
       <div className="flex flex-col gap-5 md:flex-row md:gap-8">
         <SourceNav type={type} dirty={sources.dirty} onSelect={onSelect} />
         <div className="min-w-0 flex-1">
           {sources.reloading === type ? (
             <LoadState error="" onRetry={reload} />
           ) : (
-            <SourceForm key={type} type={type} sources={sources} dooai={dooai} onEditModels={() => setEditingModels(true)} />
+            <SourceForm key={type} type={type} sources={sources} dooai={dooai} onEditModels={() => modelEditor.show(null)} />
           )}
         </div>
       </div>
-      {editingModels && (
-        <ModelEditorSheet type={type} sources={sources} mcps={mcps} onSaveMcps={onSaveMcps} onClose={() => setEditingModels(false)} />
-      )}
-    </Page>
+      <DrawerHost drawer={modelEditor}>
+        {() => <ModelEditorSheet type={type} sources={sources} mcps={mcps} onSaveMcps={onSaveMcps} onClose={modelEditor.close} />}
+      </DrawerHost>
+    </Drawer>
   )
 }

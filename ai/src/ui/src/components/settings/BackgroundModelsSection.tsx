@@ -2,8 +2,9 @@ import { useState } from "react"
 
 import { LoadState } from "@/components/layout/LoadState"
 import { Row, Rows, Section } from "@/components/layout/Section"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
+  groupBySource,
   loadBackgroundModels,
   modelKey,
   saveBackgroundModel,
@@ -62,10 +63,15 @@ export const BackgroundModelsSection = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={AUTO}>{t("background.auto")}</SelectItem>
-                  {feature.options.map((model) => (
-                    <SelectItem key={modelKey(model)} value={modelKey(model)}>
-                      {describe(model)}
-                    </SelectItem>
+                  {groupBySource(feature.options).map(([source, models]) => (
+                    <SelectGroup key={source}>
+                      <SelectLabel>{source}</SelectLabel>
+                      {models.map((model) => (
+                        <SelectItem key={modelKey(model)} value={modelKey(model)}>
+                          {model.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   ))}
                 </SelectContent>
               </Select>

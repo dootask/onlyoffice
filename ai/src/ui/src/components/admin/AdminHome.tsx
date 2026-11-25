@@ -4,13 +4,13 @@ import { Plus } from "lucide-react"
 import { EmployeeEditor } from "@/components/employee/EmployeeEditor"
 import { EmployeeList } from "@/components/employee/EmployeeList"
 import { TemplatePicker } from "@/components/employee/TemplatePicker"
+import { HomeContent } from "@/components/home/HomeContent"
+import { DrawerHost } from "@/components/layout/Drawer"
 import { LoadState } from "@/components/layout/LoadState"
 import { Page } from "@/components/layout/Page"
-import { MemoryPage } from "@/components/memory/MemoryPage"
-import { ProactivePage } from "@/components/proactive/ProactivePage"
 import { SettingsPage } from "@/components/settings/SettingsPage"
 import { QuotaBanner } from "@/components/sources/QuotaBanner"
-import { SourcePage } from "@/components/sources/SourcePage"
+import { SourceDrawer } from "@/components/sources/SourceDrawer"
 import { SourcesPage } from "@/components/sources/SourcesPage"
 import { Button } from "@/components/ui/button"
 import { UsagePage } from "@/components/usage/UsagePage"
@@ -19,22 +19,22 @@ import type { SourceType } from "@/data/sources"
 import { draftFromTemplate, type Template } from "@/data/templates"
 import { useDooai } from "@/hooks/use-dooai"
 import { useSources } from "@/hooks/use-sources"
+import { useDrawer } from "@/lib/drawer-state"
 import { loadEmployees, loadSkills, type Employee, type EmployeeDraft, type EmployeePreset } from "@/lib/employees"
 import { LOW_QUOTA, tightestBucket } from "@/lib/gateway"
 import { useI18n } from "@/lib/i18n-context"
 import { loadMCPConfigs, saveMCPConfigs } from "@/lib/mcp-storage"
 import { useResource } from "@/lib/use-resource"
 
-const TABS = ["employees", "sources", "usage", "settings"] as const
+const TABS = ["home", "employees", "sources", "usage", "settings"] as const
 type Tab = (typeof TABS)[number]
 
 export const AdminHome = () => {
   const { t } = useI18n()
-  const [tab, setTab] = useState<Tab>("employees")
+  const [tab, setTab] = useState<Tab>("home")
   const [picking, setPicking] = useState(false)
-  const [mine, setMine] = useState<"proactive" | "memory" | null>(null)
-  const [source, setSource] = useState<SourceType | null>(null)
-  const [editing, setEditing] = useState<Employee | (EmployeeDraft & { preset: EmployeePreset }) | null>(null)
+  const source = useDrawer<SourceType>()
+  const editor = useDrawer<Employee | (EmployeeDraft & { preset: EmployeePreset })>()
 
   const staff = useResource(loadEmployees)
   const skills = useResource(loadSkills)
@@ -64,42 +64,11 @@ export const AdminHome = () => {
 
   const create = (template: Template) => {
     setPicking(false)
-    setEditing(draftFromTemplate(template, staff.data?.models ?? [], t))
+    editor.show(draftFromTemplate(template, staff.data?.models ?? [], t))
   }
-
-  if (editing && staff.data) {
-    return (
-      <EmployeeEditor
-        initial={editing}
-        models={staff.data.models}
-        skills={skills}
-        mcps={mcps.data}
-        onClose={() => setEditing(null)}
-        onSaved={(employee) => {
-          putEmployee(employee)
-          setEditing(null)
-        }}
-      />
-    )
-  }
-
-  if (source) {
-    return (
-      <SourcePage
-        type={source}
-        sources={sources}
-        dooai={dooai}
-        mcps={mcps.data}
-        onSaveMcps={saveMcps}
-        onSelect={setSource}
-        onClose={() => setSource(null)}
-      />
-    )
-  }
-  if (mine === "proactive") return <ProactivePage onClose={() => setMine(null)} />
-  if (mine === "memory") return <MemoryPage onClose={() => setMine(null)} />
 
   const content = () => {
+    if (tab === "home") return <HomeContent />
     if (!staff.data) return <LoadState error={staff.error} onRetry={staff.reload} />
     const { employees, models } = staff.data
     switch (tab) {
@@ -108,13 +77,13 @@ export const AdminHome = () => {
           <EmployeeList
             employees={employees}
             skills={skills.data ?? []}
-            onOpen={setEditing}
+            onOpen={editor.show}
             onCreate={() => setPicking(true)}
             onChanged={putEmployee}
           />
         )
       case "sources":
-        return <SourcesPage models={models} sources={sources} dooai={dooai} onOpen={setSource} />
+        return <SourcesPage models={models} sources={sources} dooai={dooai} onOpen={source.show} />
       case "usage":
         return <UsagePage employees={employees} />
       case "settings":
@@ -124,8 +93,6 @@ export const AdminHome = () => {
             employees={employees}
             models={models}
             onSaveMcps={saveMcps}
-            onOpenProactive={() => setMine("proactive")}
-            onOpenMemory={() => setMine("memory")}
           />
         )
     }
@@ -152,6 +119,34 @@ export const AdminHome = () => {
       {low && <QuotaBanner bucket={low} dooai={dooai} />}
       {content()}
       <TemplatePicker open={picking} onClose={() => setPicking(false)} onPick={create} />
+      <DrawerHost drawer={editor}>
+        {(initial) => (
+          <EmployeeEditor
+            initial={initial}
+            models={staff.data?.models ?? []}
+            skills={skills}
+            mcps={mcps.data}
+            onClose={editor.close}
+            onSaved={(employee) => {
+              putEmployee(employee)
+              editor.close()
+            }}
+          />
+        )}
+      </DrawerHost>
+      <DrawerHost drawer={source}>
+        {(type) => (
+          <SourceDrawer
+            type={type}
+            sources={sources}
+            dooai={dooai}
+            mcps={mcps.data}
+            onSaveMcps={saveMcps}
+            onSelect={source.show}
+            onClose={source.close}
+          />
+        )}
+      </DrawerHost>
     </Page>
   )
 }

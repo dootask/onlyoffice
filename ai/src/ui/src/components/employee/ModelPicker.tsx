@@ -1,9 +1,9 @@
 import { ModelChecklist } from "@/components/layout/ModelChecklist"
 import { Row, Rows } from "@/components/layout/Section"
 import { Segmented } from "@/components/layout/Segmented"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { sourceName, type SourceType } from "@/data/sources"
-import { findModel, modelKey, type Employee, type EnabledModel, type ModelRef } from "@/lib/employees"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { sourceName } from "@/data/sources"
+import { findModel, groupBySource, modelKey, type Employee, type EnabledModel, type ModelRef } from "@/lib/employees"
 import { useI18n } from "@/lib/i18n-context"
 
 interface Props {
@@ -15,27 +15,28 @@ interface Props {
 export const ModelPicker = ({ value, models, onChange }: Props) => {
   const { t, lang } = useI18n()
 
-  const options: { model: ModelRef; label: string }[] = []
-  const sources = new Set<SourceType>()
-  for (const model of models) {
-    if (!sources.has(model.type)) {
-      sources.add(model.type)
-      options.push({
-        model: { type: model.type, name: "" },
-        label: t("employee.sourceDefault", { source: model.source, model: model.label }),
-      })
-    }
-    options.push({ model, label: `${model.source} · ${model.label}` })
-  }
+  // 按来源分组，每组先是「跟随默认」（name 为空，跟着来源的默认模型走），再是各个模型
+  const groups = groupBySource(models).map(([source, items]) => ({
+    source,
+    options: [
+      { model: { type: items[0].type, name: "" } as ModelRef, label: t("employee.sourceDefault", { model: items[0].label }) },
+      ...items.map((model) => ({ model: model as ModelRef, label: model.label })),
+    ],
+  }))
   const selected = modelKey(value.default)
-  if (!options.some((option) => modelKey(option.model) === selected)) {
-    options.unshift({
-      model: value.default,
-      label: [sourceName(value.default.type, lang), value.default.name, t("employee.unavailable")]
-        .filter(Boolean)
-        .join(" · "),
+  // 选中的已不在可选范围（来源关了或模型删了）：单独一组放最前，标「不可用」
+  if (!groups.some((group) => group.options.some((option) => modelKey(option.model) === selected))) {
+    groups.unshift({
+      source: sourceName(value.default.type, lang),
+      options: [
+        {
+          model: value.default,
+          label: t("employee.unavailableModel", { model: value.default.name || t("employee.sourceDefaultShort") }),
+        },
+      ],
     })
   }
+  const options = groups.flatMap((group) => group.options)
 
   const current = findModel(value.default, models)
   const range = value.range
@@ -63,10 +64,15 @@ export const ModelPicker = ({ value, models, onChange }: Props) => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {options.map(({ model, label }) => (
-              <SelectItem key={modelKey(model)} value={modelKey(model)}>
-                {label}
-              </SelectItem>
+            {groups.map(({ source, options: items }) => (
+              <SelectGroup key={source}>
+                <SelectLabel>{source}</SelectLabel>
+                {items.map(({ model, label }) => (
+                  <SelectItem key={modelKey(model)} value={modelKey(model)}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             ))}
           </SelectContent>
         </Select>

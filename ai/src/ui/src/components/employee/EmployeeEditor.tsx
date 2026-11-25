@@ -7,14 +7,13 @@ import { LimitRules } from "./LimitRules"
 import { ModelPicker } from "./ModelPicker"
 import { ScopePicker } from "./ScopePicker"
 import { SkillPicker } from "./SkillPicker"
-import { Page } from "@/components/layout/Page"
+import { Drawer } from "@/components/layout/Drawer"
 import { Row, Rows, Section } from "@/components/layout/Section"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import type { MCPConfig } from "@/data/mcp-config"
-import { useBackLayer } from "@/lib/back-stack"
 import {
   createEmployee,
   parseLimit,
@@ -57,7 +56,6 @@ export const EmployeeEditor = ({ initial, models, skills, mcps, onClose, onSaved
     if (changed.length && !(await confirmDiscard())) return
     onClose()
   }
-  useBackLayer(true, () => void leave())
 
   // 只查改过的：原有的超长补充说明和不足两个字的旧名称照常能存别的字段
   const invalid = () => {
@@ -96,10 +94,10 @@ export const EmployeeEditor = ({ initial, models, skills, mcps, onClose, onSaved
   }
 
   return (
-    <Page
+    <Drawer
       title={creating ? t("employee.newTitle") : initial.name}
-      onBack={() => void leave()}
-      actions={
+      onClose={() => void leave()}
+      footer={
         <Button type="button" disabled={saving || (!creating && !changed.length)} onClick={() => void save()}>
           {saving && <Loader2 className="animate-spin" />}
           {t(creating ? "employee.create" : "common.save")}
@@ -198,6 +196,6 @@ export const EmployeeEditor = ({ initial, models, skills, mcps, onClose, onSaved
 
         {initial.preset === "assistant" && <p className="text-xs text-text-3">{t("employee.assistantNote")}</p>}
       </div>
-    </Page>
+    </Drawer>
   )
 }

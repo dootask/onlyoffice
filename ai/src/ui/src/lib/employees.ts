@@ -94,6 +94,13 @@ export const loadDepartments = () => request<Department[]>("users/department/lis
 
 export const modelKey = (model: ModelRef) => `${model.type}/${model.name}`
 
+/** 按来源分组（保持原顺序），下拉框里来源名作组标题、选项只写模型名 */
+export const groupBySource = <T extends { source: string }>(items: T[]) => {
+  const groups = new Map<string, T[]>()
+  for (const item of items) groups.set(item.source, [...(groups.get(item.source) ?? []), item])
+  return [...groups]
+}
+
 /** name 为空时是该来源排第一的模型（主程序把来源的默认模型排在最前） */
 export const findModel = (wanted: ModelRef, models: EnabledModel[]) =>
   models.find((model) => model.type === wanted.type && (!wanted.name || model.name === wanted.name))

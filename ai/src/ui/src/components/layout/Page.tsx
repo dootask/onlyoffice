@@ -1,7 +1,5 @@
 import type { ReactNode } from "react"
-import { ArrowLeft } from "lucide-react"
 
-import { useI18n } from "@/lib/i18n-context"
 import { cn } from "@/lib/utils"
 
 export interface PageTab<T extends string> {
@@ -14,45 +12,26 @@ export interface PageTab<T extends string> {
  * 页面骨架：标题行和胶囊同一条中线（宽屏整页时胶囊在主程序页面标题的位置，标题就和「应用」「文件」页对齐）。
  * - 宽屏：标题 28px，页签是下划线样式，页签行右边放当前页签自己的操作（toolbar）；页面操作（actions）在标题行右边、胶囊左边
  * - 窄屏：标题和胶囊一行，页签是胶囊样式；toolbar 不显示（由内容自己放），actions 挪到底部
- * - 子页面传 onBack：标题前面一个圆形返回按钮，只显示当前页名称
  */
 export const Page = <T extends string = string>({
   title,
-  onBack,
   actions,
   tabs,
   toolbar,
   children,
 }: {
   title: ReactNode
-  onBack?: () => void
   actions?: ReactNode
   tabs?: { value: T; items: PageTab<T>[]; onChange: (value: T) => void }
   toolbar?: ReactNode
   children: ReactNode
 }) => {
-  const { t } = useI18n()
   return (
     <div className="flex h-dvh flex-col">
       {/* 右边不留内边距：capsule-inset 从页面右边算起，正好让出胶囊 */}
       <header className="shrink-0 pb-4 pl-capsule-side pt-capsule-top md:pb-5 md:pl-8">
         <div className="flex h-capsule-height min-w-0 items-center gap-3 pr-capsule-inset">
-          {onBack && (
-            <button
-              type="button"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-fill-button text-foreground transition-colors hover:bg-fill-button-hover md:h-9 md:w-9"
-              aria-label={t("common.back")}
-              onClick={onBack}
-            >
-              <ArrowLeft className="h-[18px] w-[18px]" />
-            </button>
-          )}
-          <h1
-            className={cn(
-              "min-w-0 flex-1 truncate md:text-[28px] md:font-semibold md:leading-[42px]",
-              onBack ? "text-xl font-semibold" : "text-2xl font-bold",
-            )}
-          >
+          <h1 className="min-w-0 flex-1 truncate text-2xl font-bold md:text-[28px] md:font-semibold md:leading-[42px]">
             {title}
           </h1>
           {actions && <div className="hidden shrink-0 items-center gap-2 md:flex">{actions}</div>}

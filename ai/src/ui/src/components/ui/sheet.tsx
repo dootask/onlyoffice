@@ -76,7 +76,7 @@ const SheetHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex shrink-0 flex-col gap-1 pb-4 pl-drawer pt-capsule-top text-left",
+      "flex shrink-0 flex-col gap-3 pb-4 pl-drawer pt-capsule-top text-left md:pt-drawer-capsule-top",
       className
     )}
     {...props}
@@ -90,7 +90,7 @@ const SheetFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex shrink-0 flex-wrap justify-between gap-3 px-drawer pb-safe-bottom pt-3",
+      "flex shrink-0 flex-wrap justify-end gap-3 px-drawer pb-safe-bottom pt-3",
       className
     )}
     {...props}
@@ -104,7 +104,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Title
     ref={ref}
-    className={cn("truncate pr-capsule-inset text-xl font-semibold leading-capsule text-foreground", className)}
+    className={cn("truncate pr-capsule-inset text-xl font-semibold leading-capsule text-foreground md:pr-drawer-capsule-inset", className)}
     {...props}
   />
 ))

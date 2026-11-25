@@ -47,7 +47,7 @@ export const AccountPanel = ({ dooai }: { dooai: Dooai }) => {
   const [accounts, setAccounts] = useState<LoginAccount[]>([])
   const [pending, setPending] = useState<"code" | "submit" | "refresh" | null>(null)
   const [cooldown, setCooldown] = useState(0)
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(true)
 
   useEffect(() => {
     setMode("view")

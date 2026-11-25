@@ -5,12 +5,12 @@ import { openDialog } from "@dootask/tools"
 import { CustomSheet } from "./CustomSheet"
 import { scheduleLabel } from "./schedule"
 import { LoadState } from "@/components/layout/LoadState"
-import { Page } from "@/components/layout/Page"
+import { Drawer, DrawerHost } from "@/components/layout/Drawer"
 import { Row, Rows, Section } from "@/components/layout/Section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
-import { useBackLayer } from "@/lib/back-stack"
+import { useDrawer } from "@/lib/drawer-state"
 import { errorText } from "@/lib/errors"
 import { useI18n } from "@/lib/i18n-context"
 import { loadProactive, loadRuns, toggleProactive, type Custom, type Run } from "@/lib/proactive"
@@ -26,14 +26,12 @@ const STATUS_TONE: Record<Run["status"], string> = {
 }
 
 /** 成员自己的主动消息：总暂停、固定项开关、自定义项、运行记录 */
-export const ProactivePage = ({ onClose }: { onClose: () => void }) => {
+export const ProactiveDrawer = ({ onClose }: { onClose: () => void }) => {
   const { t } = useI18n()
   const { showError } = useFeedback()
   const { data, setData, error, reload } = useResource(loadProactive)
   const [switching, setSwitching] = useState("")
-  const [editing, setEditing] = useState<{ custom: Custom | null } | null>(null)
-
-  useBackLayer(true, onClose)
+  const editor = useDrawer<{ custom: Custom | null }>()
 
   const toggle = async (key: string, enabled: boolean) => {
     setSwitching(key)
@@ -114,7 +112,7 @@ export const ProactivePage = ({ onClose }: { onClose: () => void }) => {
               size="sm"
               disabled={full}
               title={full ? t("proactive.full", { limit: data.custom_limit }) : undefined}
-              onClick={() => setEditing({ custom: null })}
+              onClick={() => editor.show({ custom: null })}
             >
               <Plus />
               {t("proactive.add")}
@@ -125,7 +123,7 @@ export const ProactivePage = ({ onClose }: { onClose: () => void }) => {
             {!data.customs.length && <p className="py-6 text-center text-sm text-text-3">{t("proactive.customEmpty")}</p>}
             {data.customs.map((custom) => (
               <div key={custom.id} className="flex items-center gap-3 py-3">
-                <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditing({ custom })}>
+                <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => editor.show({ custom })}>
                   <span className="min-w-0 flex-1">
                     <span className={cn("block truncate text-sm", muted && "text-text-3")}>
                       {custom.title}
@@ -152,23 +150,25 @@ export const ProactivePage = ({ onClose }: { onClose: () => void }) => {
   }
 
   return (
-    <Page title={t("proactive.title")} onBack={onClose}>
+    <Drawer title={t("proactive.title")} onClose={onClose}>
       {content()}
-      {editing && (
-        <CustomSheet
-          custom={editing.custom}
-          onSaved={(custom) => {
-            putCustom(custom)
-            setEditing(null)
-          }}
-          onRemoved={(id) => {
-            setData((current) => current && { ...current, customs: current.customs.filter((item) => item.id !== id) })
-            setEditing(null)
-          }}
-          onClose={() => setEditing(null)}
-        />
-      )}
-    </Page>
+      <DrawerHost drawer={editor}>
+        {({ custom }) => (
+          <CustomSheet
+            custom={custom}
+            onSaved={(saved) => {
+              putCustom(saved)
+              editor.close()
+            }}
+            onRemoved={(id) => {
+              setData((current) => current && { ...current, customs: current.customs.filter((item) => item.id !== id) })
+              editor.close()
+            }}
+            onClose={editor.close}
+          />
+        )}
+      </DrawerHost>
+    </Drawer>
   )
 }
 

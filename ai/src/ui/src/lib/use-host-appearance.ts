@@ -10,7 +10,7 @@ import {
 } from "@dootask/tools"
 
 import { hosted } from "./dootask"
-import { applyCapsule, applySafeArea } from "./host-layout"
+import { applyCapsule, applySafeArea, watchDrawerCapsule } from "./host-layout"
 
 const applyTheme = (theme: Theme) => {
   const root = document.documentElement
@@ -35,7 +35,7 @@ export const useHostAppearance = () => {
       applyTheme(theme)
       applySafeArea(area)
       applyCapsule(capsule)
-      offs.push(onThemeChange(applyTheme), onSafeAreaChange(applySafeArea), onCapsuleChange(applyCapsule))
+      offs.push(onThemeChange(applyTheme), onSafeAreaChange(applySafeArea), onCapsuleChange(applyCapsule), watchDrawerCapsule())
     }
     subscribe()
       .catch((error) => console.error("Failed to connect DooTask", error))

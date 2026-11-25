@@ -3,12 +3,11 @@ import { Loader2, Lock, Plus, Trash2, X } from "lucide-react"
 import { dialog, fetchUsers, selectUsers, toast } from "@dootask/tools"
 
 import { LoadState } from "@/components/layout/LoadState"
-import { Page } from "@/components/layout/Page"
+import { Drawer } from "@/components/layout/Drawer"
 import { Row, Rows, Section } from "@/components/layout/Section"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { useBackLayer } from "@/lib/back-stack"
 import { useI18n } from "@/lib/i18n-context"
 import { clearMemory, deleteMemory, loadMemory, saveFocus, type Focus, type FocusDraft, type Memory } from "@/lib/memory"
 import { useFeedback } from "@/lib/use-feedback"
@@ -23,11 +22,9 @@ const draftOf = (focus: Focus): FocusDraft => ({
 const sameDraft = (a: FocusDraft, b: FocusDraft) => JSON.stringify(a) === JSON.stringify(b)
 
 /** 成员自己的关注与记忆：重点项目、重点的人、本周目标；AI 记下的记忆逐条删除或全部清空 */
-export const MemoryPage = ({ onClose }: { onClose: () => void }) => {
+export const MemoryDrawer = ({ onClose }: { onClose: () => void }) => {
   const { t } = useI18n()
   const { data, setData, error, reload } = useResource(loadMemory)
-
-  useBackLayer(true, onClose)
 
   const content = () => {
     if (!data) return <LoadState error={error} onRetry={reload} />
@@ -48,9 +45,9 @@ export const MemoryPage = ({ onClose }: { onClose: () => void }) => {
   }
 
   return (
-    <Page title={t("memory.title")} onBack={onClose}>
+    <Drawer title={t("memory.title")} onClose={onClose}>
       {content()}
-    </Page>
+    </Drawer>
   )
 }
 

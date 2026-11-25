@@ -1,6 +1,7 @@
 import {
   createContext,
   forwardRef,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -38,7 +39,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, Move, Plug, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpToLine, ChevronDown, Eye, EyeOff, Move, Plug, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -365,8 +366,9 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
           if (currentIndex === -1) {
             return prev
           }
-          const targetIndex = currentIndex + delta
-          if (targetIndex < 0 || targetIndex >= prev.length) {
+          // 超出两端就停在两端：置顶传 -Infinity
+          const targetIndex = Math.min(Math.max(currentIndex + delta, 0), prev.length - 1)
+          if (targetIndex === currentIndex) {
             return prev
           }
           const next = [...prev]
@@ -679,6 +681,18 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
                   {isHidden ? t("models.show") : t("models.hide")}
                 </span>
               </Button>
+              {/* 置顶宽窄屏都有：列表长时拖到最上面不方便 */}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => handleMoveRow(row.original.id, -Infinity)}
+                disabled={disabled || isFirst}
+                title={t("models.moveTop")}
+              >
+                <ArrowUpToLine className="h-4 w-4" />
+                <span className="sr-only">{t("models.moveTop")}</span>
+              </Button>
               {!draggable && (
                 <>
                   <Button
@@ -819,14 +833,17 @@ export const ModelListTable = forwardRef<ModelListTableHandle, ModelListTablePro
           </button>
         </div>
         {expanded && (
-          <div className="space-y-2 pb-1 pt-3">
-            {render("value")}
-            {render("label")}
-            <div className="flex flex-wrap items-center gap-2">
-              {render("thinking")}
-              {render("mcp")}
-              <div className="ml-auto">{render("actions")}</div>
+          <div className="pb-1 pt-3">
+            {/* 每项前面写上是什么，名称列按最宽的那个对齐 */}
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+              {(["value", "label", "thinking", "mcp"] as const).map((id) => (
+                <Fragment key={id}>
+                  <span className="text-xs text-text-2">{t(`models.${id === "value" ? "model" : id}`)}</span>
+                  <div className="min-w-0">{render(id)}</div>
+                </Fragment>
+              ))}
             </div>
+            <div className="mt-2 flex justify-end">{render("actions")}</div>
           </div>
         )}
       </li>
