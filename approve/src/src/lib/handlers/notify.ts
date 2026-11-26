@@ -18,7 +18,11 @@ import { getActiveTask } from '#/lib/repo/tasks'
 import { listActorsByInst, listPendingByTask } from '#/lib/repo/actors'
 import { listEventsByInst } from '#/lib/repo/events'
 import { addMsg } from '#/lib/repo/msgs'
-import { buildDetailCard, resolveUsers, sendApprovalCard } from '#/lib/dootask-server'
+import {
+  buildDetailCard,
+  resolveUsers,
+  sendApprovalCard,
+} from '#/lib/dootask-server'
 import { isNotifyEnabled } from '#/lib/repo/settings'
 import type { ProcInstRow } from '#/lib/types'
 import type { TFunc } from '#/lib/i18n/translate'
@@ -54,7 +58,9 @@ function formLines(inst: ProcInstRow, t: TFunc): Array<string> {
   const st = str(form.startTime)
   if (st) {
     const w = weekOf(st, t)
-    lines.push(t('server.notify.start', { value: `${st}${w ? ` (${w})` : ''}` }))
+    lines.push(
+      t('server.notify.start', { value: `${st}${w ? ` (${w})` : ''}` }),
+    )
   }
   const et = str(form.endTime)
   if (et) {
@@ -66,13 +72,21 @@ function formLines(inst: ProcInstRow, t: TFunc): Array<string> {
   return lines
 }
 
+/** 点开卡片后详情页返回到的列表：待我审批、抄送我的、我发起的 */
+const CARD_FROM: Record<CardKind, string> = {
+  reviewer: '/todo',
+  cc: '/cc',
+  result: '/mine',
+}
+type CardKind = 'reviewer' | 'cc' | 'result'
+
 /** 发一条可点击 markdown 卡片：**标题** + 摘要行 + 「查看详情」引用行。 */
 async function sendCard(
   inst: ProcInstRow,
   userid: number,
   title: string,
   bodyLines: Array<string>,
-  kind: string,
+  kind: CardKind,
   token: string | null,
   t: TFunc,
   taskId?: number | null,
@@ -80,7 +94,7 @@ async function sendCard(
   const text = [
     `**${title}**`,
     bodyLines.join('\n'),
-    buildDetailCard(inst.id, t('server.notify.viewDetail')),
+    buildDetailCard(inst.id, t('server.notify.viewDetail'), CARD_FROM[kind]),
   ]
     .filter(Boolean)
     .join('\n\n')

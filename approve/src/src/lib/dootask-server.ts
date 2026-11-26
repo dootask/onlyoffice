@@ -284,10 +284,15 @@ export async function sendApprovalCard(
 }
 
 /**
- * 拼一条「点开审批详情」的卡片（markdown 引用行）。点击后主程序打开本应用的 details 窗口入口，
- * data-app-query 作为地址参数拼上（?id=）。
+ * 拼一条「点开审批详情」的卡片（markdown 引用行）。点击后主程序打开审批中心（home 入口，和应用中心打开的是同一个窗口），
+ * 地址带 ?detail=&from=，首页直接跳到详情，返回回到 from 列表。
+ * 旧消息里的卡片走 details 入口（单独的详情窗口），config.yml 里保留着。
  */
-export function buildDetailCard(instId: number, label: string): string {
-  const query = JSON.stringify({ id: instId })
-  return `> <div class="open-micro-app" data-app-id="approve" data-app-key="details" data-app-query='${query}'>${label}</div>`
+export function buildDetailCard(
+  instId: number,
+  label: string,
+  from: string,
+): string {
+  const query = JSON.stringify({ detail: instId, from })
+  return `> <div class="open-micro-app" data-app-id="approve" data-app-key="home" data-app-query='${query}'>${label}</div>`
 }
