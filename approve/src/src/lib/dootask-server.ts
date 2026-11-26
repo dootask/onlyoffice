@@ -1,4 +1,4 @@
-import type { UserLite } from '#/lib/types'
+import type { DeptLite, UserLite } from '#/lib/types'
 
 // 服务端用 DooTask Node SDK 与主程序交互：反查当前用户真实身份、解析昵称、
 // 上传文件、按身份解析角色成员、用「审批」机器人发待办卡片等。
@@ -20,7 +20,8 @@ function normalizeAvatar(raw?: string): string | undefined {
   s = s.replace(/^\{\{RemoteURL\}\}\/?/, '/')
   // 剥掉内部 origin（DOOTASK_SERVER 配置源 + 常见内部主机）→ 同域 root-relative。
   const serverOrigin = SERVER.replace(/\/+$/, '')
-  if (serverOrigin && s.startsWith(serverOrigin)) s = s.slice(serverOrigin.length)
+  if (serverOrigin && s.startsWith(serverOrigin))
+    s = s.slice(serverOrigin.length)
   s = s.replace(/^https?:\/\/(nginx|localhost|127\.0\.0\.1)(:\d+)?/i, '')
   return s || undefined
 }
@@ -215,33 +216,40 @@ export async function resolveRoleMembers(
   return [...set]
 }
 
-// ───────────────────────── 部门：id → 名称（导出用） ─────────────────────────
+// ───────────────────────── 部门 ─────────────────────────
 
 /**
- * 取主程序全部部门的 id→名称映射（GET /api/users/department/list，限 DooTask 系统管理员）。
- * 仅导出场景用（操作人需为系统管理员）；非管理员/不可达时返回空 Map，调用方降级（部门列留空）。
+ * 取主程序全部部门（GET /api/contacts/departments，普通成员可调），按通讯录树的顺序平铺。
+ * 不可达时返回空数组。
  */
+export async function fetchDepartments(
+  token: string | null,
+): Promise<Array<DeptLite>> {
+  if (!token) return []
+  try {
+    const client = await makeClient(token)
+    if (!client) return []
+    const res = await client.get<{
+      departments?: Array<Partial<DeptLite>>
+    }>('/api/contacts/departments')
+    return (res.departments ?? [])
+      .map((d) => ({
+        id: Number(d.id),
+        name: String(d.name ?? ''),
+        parent_id: Number(d.parent_id) || 0,
+        level: Number(d.level) || 0,
+      }))
+      .filter((d) => Number.isFinite(d.id) && d.name)
+  } catch {
+    return []
+  }
+}
+
+/** 部门 id→名称映射（导出用） */
 export async function fetchDepartmentNames(
   token: string | null,
 ): Promise<Map<number, string>> {
-  const out = new Map<number, string>()
-  if (!token) return out
-  try {
-    const client = await makeClient(token)
-    if (!client) return out
-    const rows = await client.get<Array<{ id?: number; name?: string }>>(
-      '/api/users/department/list',
-    )
-    if (Array.isArray(rows)) {
-      for (const r of rows) {
-        const id = Number(r.id)
-        if (Number.isFinite(id) && r.name) out.set(id, r.name)
-      }
-    }
-  } catch {
-    /* 非管理员或不可达：降级为空 */
-  }
-  return out
+  return new Map((await fetchDepartments(token)).map((d) => [d.id, d.name]))
 }
 
 // ───────────────────────── 审批机器人：私聊发待办卡片 ─────────────────────────
@@ -261,9 +269,10 @@ export async function sendApprovalCard(
   try {
     const client = await makeClient(operatorToken)
     if (!client) return null
-    const res = await client.sendBotMessage<{ id?: number; dialog_id?: number }>(
-      { userid: toUserId, text, bot_type: 'approval-alert' },
-    )
+    const res = await client.sendBotMessage<{
+      id?: number
+      dialog_id?: number
+    }>({ userid: toUserId, text, bot_type: 'approval-alert' })
     return {
       dialogId: Number(res.dialog_id) || null,
       msgId: Number(res.id) || null,

@@ -4,74 +4,135 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* 颜色同 DooTask 主题 token（主程序 resources/web/src/styles/tokens.css），深浅各一套；界面靠色块分层，不用边框和投影 */
+  font-family:
+    'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
+  /* 配色方案写在根元素上：和 DooTask 不一致时浏览器会给 iframe 铺不透明的白底，透明背景就透不出 canvas */
+  color-scheme: light;
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.21 0.006 285.885);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  /* 胶囊、安全区（lib/host-layout.ts 按 DooTask 推送写入，没有时用这里的默认值） */
+  --safe-area-top: 0px;
+  --safe-area-bottom: 0px;
+  --capsule-top: 12px;
+  --capsule-height: 32px;
+  --capsule-right: 16px;
+  --capsule-inset: 16px;
+  /* canvas：应用默认底色（页面不铺底，透出 DooTask 的这个颜色）；block：放在 canvas 上的色块（卡片、侧栏）；segment：分段切换选中项 */
+  --canvas: #ffffff;
+  --block: #f7f8fa;
+  --block-hover: #f0f1f4;
+  --segment: #ffffff;
+  /* surface：输入框聚焦时的底；overlay：下拉、弹窗等浮层 */
+  --surface: #ffffff;
+  --overlay: #ffffff;
+  --mask: rgba(0, 0, 0, 0.4);
+  /* fill：半透明填充（输入框、标签、按钮），叠在什么底色上都成立 */
+  --fill: rgba(8, 20, 56, 0.06);
+  --fill-hover: rgba(8, 20, 56, 0.04);
+  --fill-pressed: rgba(8, 20, 56, 0.08);
+  --fill-button: rgba(8, 20, 56, 0.09);
+  --fill-button-hover: rgba(8, 20, 56, 0.13);
+  --fill-strong: rgba(8, 20, 56, 0.17);
+  --separator: rgba(8, 20, 56, 0.06);
+  --text: #1f2329;
+  --text-2: #646a73;
+  --text-3: #8f959e;
+  --text-4: #bbbfc4;
+  --brand: #84c56a;
+  --brand-hover: #96ce80;
+  --brand-pressed: #79b461;
+  --primary-text: #347d1a;
+  --primary-soft: rgba(132, 197, 106, 0.14);
+  --warning: #f5a524;
+  --warning-text: #a05e00;
+  --warning-soft: rgba(245, 165, 36, 0.14);
+  --danger: #f04a4a;
+  --danger-hover: #f26565;
+  --danger-text: #d12c32;
+  --danger-soft: rgba(240, 74, 74, 0.1);
+  --info: #2f7ae5;
+  --info-text: #1c6bd5;
+  --info-soft: rgba(47, 122, 229, 0.1);
+  --link: #1c6bd5;
+  --input-border-hover: rgba(132, 197, 106, 0.75);
+  --input-border-focus: #84c56a;
+  --overlay-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
+  --segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+
+  /* shadcn 组件用的角色名，映射到上面的 token */
+  --background: var(--canvas);
+  --foreground: var(--text);
+  --card: var(--block);
+  --card-foreground: var(--text);
+  --popover: var(--overlay);
+  --popover-foreground: var(--text);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --secondary: var(--fill-button);
+  --secondary-foreground: var(--text);
+  --muted: var(--fill);
+  --muted-foreground: var(--text-2);
+  --accent: var(--fill);
+  --accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --destructive-foreground: #ffffff;
+  --border: var(--separator);
+  --input: var(--fill);
+  --ring: var(--input-border-focus);
+  --chart-1: #84c56a;
+  --chart-2: #2f7ae5;
+  --chart-3: #f5a524;
+  --chart-4: #f04a4a;
+  --chart-5: #8f959e;
 }
 
 .dark {
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.92 0.004 286.32);
-  --primary-foreground: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
+  color-scheme: dark;
+  --canvas: #0f0f11;
+  --block: #1c1c1e;
+  --block-hover: #242426;
+  --segment: #3a3a3c;
+  --surface: #1c1c1e;
+  --overlay: #2c2c2e;
+  --mask: rgba(0, 0, 0, 0.6);
+  --fill: rgba(255, 255, 255, 0.08);
+  --fill-hover: rgba(255, 255, 255, 0.06);
+  --fill-pressed: rgba(255, 255, 255, 0.1);
+  --fill-button: rgba(255, 255, 255, 0.12);
+  --fill-button-hover: rgba(255, 255, 255, 0.16);
+  --fill-strong: rgba(255, 255, 255, 0.2);
+  --separator: rgba(255, 255, 255, 0.06);
+  --text: #f2f2f2;
+  --text-2: #aeaeb2;
+  --text-3: #98989d;
+  --text-4: #5c5c60;
+  --brand: #5e9e48;
+  --brand-hover: #6baa54;
+  --brand-pressed: #558f41;
+  --primary-text: #9ad682;
+  --primary-soft: rgba(132, 197, 106, 0.16);
+  --warning: #c98419;
+  --warning-text: #ffb340;
+  --warning-soft: rgba(255, 179, 64, 0.14);
+  --danger: #d9473f;
+  --danger-hover: #e5534b;
+  --danger-text: #ff7a72;
+  --danger-soft: rgba(240, 74, 74, 0.16);
+  --info: #3b82e8;
+  --info-text: #6aa6f5;
+  --info-soft: rgba(106, 166, 245, 0.16);
+  --link: #6aa6f5;
+  --input-border-hover: rgba(132, 197, 106, 0.6);
+  --overlay-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --segment-shadow: none;
+  --chart-1: #5e9e48;
+  --chart-2: #3b82e8;
+  --chart-3: #c98419;
+  --chart-4: #d9473f;
+  --chart-5: #98989d;
 }
 
 @theme inline {
@@ -103,14 +164,72 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  --color-canvas: var(--canvas);
+  --color-block: var(--block);
+  --color-block-hover: var(--block-hover);
+  --color-segment: var(--segment);
+  --color-surface: var(--surface);
+  --color-overlay: var(--overlay);
+  --color-mask: var(--mask);
+  --color-fill: var(--fill);
+  --color-fill-hover: var(--fill-hover);
+  --color-fill-pressed: var(--fill-pressed);
+  --color-fill-button: var(--fill-button);
+  --color-fill-button-hover: var(--fill-button-hover);
+  --color-fill-strong: var(--fill-strong);
+  --color-separator: var(--separator);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-text-4: var(--text-4);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-pressed: var(--brand-pressed);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-text: var(--danger-text);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-text: var(--info-text);
+  --color-info-soft: var(--info-soft);
+  --color-link: var(--link);
+  --color-input-border-hover: var(--input-border-hover);
+  --color-input-border-focus: var(--input-border-focus);
+  --shadow-overlay: var(--overlay-shadow);
+  --shadow-segment: var(--segment-shadow);
+}
+
+/* 骨架色块：前 300ms 不显示（数据很快回来时不闪骨架，直接出内容），之后淡入再呼吸 */
+@utility animate-bone {
+  animation:
+    bone-in 200ms ease-out 300ms both,
+    bone-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 500ms infinite;
+}
+
+@keyframes bone-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes bone-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* 宽屏页面首行（标题、面包屑）：和胶囊同一条中线，右侧让出胶囊（内容区右边距已是胶囊离右的距离） */
+@utility page-head {
+  @media (width >= 48rem) {
+    display: flex;
+    align-items: center;
+    min-height: var(--capsule-height);
+    margin-top: var(--capsule-top);
+    padding-right: calc(var(--capsule-inset) - var(--capsule-right));
+  }
 }
 
 @layer base {
@@ -121,32 +240,25 @@
   body {
     height: 100%;
   }
+  /* 不铺底色，透出 DooTask 应用的默认底色（canvas） */
   body {
-    @apply bg-background text-foreground;
+    @apply bg-transparent text-foreground;
   }
 }
 
 /* 图片缩略图棋盘格底：透明背景的图片（如带透明的 PNG）能透出方格便于辨识透明区域；
    不透明图片会完全盖住方格，故无需在后端判定透明与否（approve 未引入 sharp）。 */
 .img-checkerboard {
-  background-color: #fff;
+  background-color: var(--surface);
   background-image:
-    linear-gradient(45deg, #d9d9d9 25%, transparent 25%),
-    linear-gradient(-45deg, #d9d9d9 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #d9d9d9 75%),
-    linear-gradient(-45deg, transparent 75%, #d9d9d9 75%);
+    linear-gradient(45deg, var(--fill-strong) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--fill-strong) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--fill-strong) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--fill-strong) 75%);
   background-size: 16px 16px;
   background-position:
     0 0,
     0 8px,
     8px -8px,
     -8px 0;
-}
-.dark .img-checkerboard {
-  background-color: #1a1a1a;
-  background-image:
-    linear-gradient(45deg, #3a3a3a 25%, transparent 25%),
-    linear-gradient(-45deg, #3a3a3a 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #3a3a3a 75%),
-    linear-gradient(-45deg, transparent 75%, #3a3a3a 75%);
 }

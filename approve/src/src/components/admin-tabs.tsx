@@ -1,5 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { cn } from '#/lib/utils'
+import { segmentClass, segmentListClass } from '#/components/ui/controls'
 import { useT } from '#/lib/i18n/context'
 import type { MsgKey } from '#/lib/i18n/messages'
 
@@ -21,17 +22,12 @@ export function AdminTabs() {
   const raw = useRouterState({ select: (s) => s.location.pathname })
   const pathname = normalize(raw)
   return (
-    <div className="mb-4 flex gap-1 rounded-lg bg-muted p-1 md:hidden">
+    <div className={cn(segmentListClass, 'mb-4 w-full md:hidden')}>
       {ADMIN_TABS.map((tab) => (
         <Link
           key={tab.path}
           to={tab.path}
-          className={cn(
-            'flex-1 rounded-md py-1.5 text-center text-sm font-medium transition',
-            pathname === tab.path
-              ? 'bg-background text-foreground shadow-sm'
-              : 'text-muted-foreground',
-          )}
+          className={cn(segmentClass(pathname === tab.path), 'flex-1 px-2')}
         >
           {t(tab.labelKey)}
         </Link>

@@ -5,8 +5,13 @@ import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { EmojiPicker } from '#/components/ui/emoji-picker'
-import { cn } from '#/lib/utils'
-import { ErrorBar, Loading, SubPageBreadcrumb } from '#/components/ui/misc'
+import { segmentClass, segmentListClass } from '#/components/ui/controls'
+import {
+  ErrorBar,
+  FormSkeleton,
+  Loading,
+  SubPageBreadcrumb,
+} from '#/components/ui/misc'
 import { FormDesigner } from '#/components/designer/FormDesigner'
 import { FlowDesigner } from '#/components/designer/FlowDesigner'
 import { TemplateImportDialog } from '#/components/views/template-import-dialog'
@@ -102,14 +107,10 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
       }
       navigate({ to: '/admin' })
     } catch (e) {
-      setError(
-        e instanceof ApiError ? e.message : t('designer.tpl.saveFailed'),
-      )
+      setError(e instanceof ApiError ? e.message : t('designer.tpl.saveFailed'))
       setSaving(false)
     }
   }
-
-  if (loading) return <Loading center />
 
   const TABS: Array<{ key: Tab; label: string }> = [
     { key: 'basic', label: t('designer.tpl.tabBasic') },
@@ -117,42 +118,57 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
     { key: 'flow', label: t('designer.tpl.tabFlow') },
   ]
 
+  const actions = (
+    <>
+      <Button
+        variant="outline"
+        onClick={() => navigate({ to: '/admin' })}
+        disabled={saving}
+      >
+        {t('common.cancel')}
+      </Button>
+      <Button onClick={save} disabled={saving || loading}>
+        {saving ? t('designer.tpl.saving') : t('common.save')}
+      </Button>
+    </>
+  )
+
   return (
     <div className="space-y-4">
+      {/* 宽屏取消、保存放在标题行（和胶囊同一行），手机留在内容底部 */}
       <SubPageBreadcrumb
         parent="/admin"
         current={
           isNew ? t('designer.tpl.newTemplate') : t('designer.tpl.editTemplate')
         }
+        actions={actions}
       />
       {error ? <ErrorBar message={error} /> : null}
 
       {/* 页签（操作按钮已移到底部浮动操作栏） */}
-      <div className="flex min-w-0 gap-1 overflow-x-auto border-b">
-        {TABS.map((tb) => (
-          <button
-            key={tb.key}
-            type="button"
-            onClick={() => setTab(tb.key)}
-            className={cn(
-              'shrink-0 border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors',
-              tab === tb.key
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {tb.label}
-          </button>
-        ))}
-        {/* 模板导入：仅新建时出现；样式同页签但点击不切页签，而是弹出预设选择框。 */}
+      <div className="flex min-w-0 items-center gap-3">
+        <div className={segmentListClass}>
+          {TABS.map((tb) => (
+            <button
+              key={tb.key}
+              type="button"
+              onClick={() => setTab(tb.key)}
+              className={segmentClass(tab === tb.key)}
+            >
+              {tb.label}
+            </button>
+          ))}
+        </div>
+        {/* 模板导入：仅新建时出现；点击不切页签，而是弹出预设选择框。 */}
         {isNew ? (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setImportOpen(true)}
-            className="ml-auto shrink-0 border-b-2 border-transparent px-4 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
+            className="ml-auto shrink-0 text-text-2"
           >
             {t('designer.tpl.tabImport')}
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -164,7 +180,11 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
         />
       ) : null}
 
-      {tab === 'basic' ? (
+      {loading ? (
+        <Loading className="max-w-md">
+          <FormSkeleton fields={2} />
+        </Loading>
+      ) : tab === 'basic' ? (
         <div className="max-w-md space-y-4">
           <div className="space-y-1.5">
             <Label>{t('designer.tpl.templateName')}</Label>
@@ -188,27 +208,18 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
         </div>
       ) : null}
 
-      {tab === 'form' ? (
+      {!loading && tab === 'form' ? (
         <FormDesigner value={schema} onChange={setSchema} />
       ) : null}
 
-      {tab === 'flow' ? (
+      {!loading && tab === 'flow' ? (
         <FlowDesigner value={flow} schema={schema} onChange={setFlow} />
       ) : null}
 
-      {/* 底部操作栏：与发起申请一致，置于内容底部（不浮动） */}
-      <div className="flex justify-end gap-2">
-        <Button
-          variant="outline"
-          onClick={() => navigate({ to: '/admin' })}
-          disabled={saving}
-        >
-          {t('common.cancel')}
-        </Button>
-        <Button onClick={save} disabled={saving}>
-          {saving ? t('designer.tpl.saving') : t('common.save')}
-        </Button>
-      </div>
+      {/* 手机的操作栏在内容底部 */}
+      {loading ? null : (
+        <div className="flex justify-end gap-2 md:hidden">{actions}</div>
+      )}
     </div>
   )
 }

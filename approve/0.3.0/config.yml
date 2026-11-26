@@ -2,7 +2,7 @@
 permissions:
   - users/info/departments # 发起人部门（部门主管节点）
   - users/lists # 按身份解析角色成员
-  - users/department/list # 导出时的部门名称
+  - contacts/departments # 表单「部门」字段选部门、显示和导出部门名
   - dialog/msg/sendbot # 「审批」机器人发待办和结果通知
 
 menu_items:

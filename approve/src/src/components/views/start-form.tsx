@@ -2,9 +2,15 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { api, ApiError } from '#/lib/api'
 import { FormRenderer } from '#/components/form/FormRenderer'
-import { initialFormValue, validateForm } from '#/lib/form'
+import { dropBlankRows, initialFormValue, validateForm } from '#/lib/form'
 import { Button } from '#/components/ui/button'
-import { ErrorBar, Loading, SubPageBreadcrumb } from '#/components/ui/misc'
+import {
+  Bone,
+  ErrorBar,
+  FormSkeleton,
+  Loading,
+  SubPageBreadcrumb,
+} from '#/components/ui/misc'
 import { useT } from '#/lib/i18n/context'
 import type { FormErrors, FormSchema } from '#/lib/form/types'
 
@@ -58,7 +64,10 @@ export function StartForm({
     try {
       const res = await api<{ id: number }>('/insts', {
         method: 'POST',
-        json: { defId: detail.id, formData: value },
+        json: {
+          defId: detail.id,
+          formData: dropBlankRows(detail.form_schema, value),
+        },
       })
       navigate({
         to: '/insts/$id',
@@ -71,14 +80,30 @@ export function StartForm({
     }
   }
 
-  if (loading) return <Loading center />
+  const actions = (
+    <>
+      <Button
+        variant="outline"
+        onClick={() => navigate({ to: back })}
+        disabled={submitting}
+      >
+        {t('common.cancel')}
+      </Button>
+      <Button onClick={submit} disabled={submitting || !detail}>
+        {submitting ? t('startForm.submitting') : t('common.submit')}
+      </Button>
+    </>
+  )
 
   return (
     <div className="space-y-6">
+      {/* 宽屏取消、提交放在标题行（和胶囊同一行），手机留在表单底部 */}
       <SubPageBreadcrumb
         parent={back}
         current={
-          detail ? (
+          loading ? (
+            <Bone className="inline-block h-4 w-20 align-middle" />
+          ) : detail ? (
             <span className="inline-flex items-center gap-1.5">
               {detail.icon ? <span>{detail.icon}</span> : null}
               {detail.name}
@@ -87,10 +112,15 @@ export function StartForm({
             t('nav.start')
           )
         }
+        actions={detail || loading ? actions : undefined}
       />
       {error ? <ErrorBar message={error} /> : null}
 
-      {detail ? (
+      {loading ? (
+        <Loading>
+          <FormSkeleton />
+        </Loading>
+      ) : detail ? (
         <div className="space-y-5">
           <FormRenderer
             schema={detail.form_schema}
@@ -98,18 +128,7 @@ export function StartForm({
             onChange={setValue}
             errors={errors}
           />
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => navigate({ to: back })}
-              disabled={submitting}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button onClick={submit} disabled={submitting}>
-              {submitting ? t('startForm.submitting') : t('common.submit')}
-            </Button>
-          </div>
+          <div className="flex justify-end gap-2 md:hidden">{actions}</div>
         </div>
       ) : null}
     </div>

@@ -9,6 +9,7 @@ import {
   PopoverTrigger,
 } from '#/components/ui/popover'
 import { cn } from '#/lib/utils'
+import { fieldBaseClass, fieldSizeClass } from '#/components/ui/controls'
 import { useT } from '#/lib/i18n/context'
 
 // 表单/引擎统一以 'YYYY-MM-DD' 字符串存日期，这里只在显示层与 Date 互转，对外仍是字符串。
@@ -44,19 +45,20 @@ export function DatePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild disabled={disabled}>
-        <Button
+        <button
           type="button"
-          variant="outline"
           disabled={disabled}
           className={cn(
-            'w-full justify-start font-normal',
-            !date && 'text-muted-foreground',
+            fieldBaseClass,
+            fieldSizeClass,
+            'flex w-full items-center gap-2 text-left [&_svg]:size-4 [&_svg]:shrink-0',
+            !date && 'text-text-4',
             className,
           )}
         >
           <CalendarIcon className="size-4" />
-          {value || ph}
-        </Button>
+          <span className="min-w-0 truncate">{value || ph}</span>
+        </button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
@@ -97,8 +99,8 @@ function TimeColumn({
           type="button"
           onClick={() => onPick(it)}
           className={cn(
-            'flex w-full items-center justify-center rounded py-1.5 text-sm hover:bg-accent',
-            active === it && 'bg-primary/10 font-medium text-primary',
+            'flex w-full items-center justify-center rounded-md py-1.5 text-sm hover:bg-fill',
+            active === it && 'bg-primary-soft font-medium text-primary-text',
           )}
         >
           {it}
@@ -128,22 +130,23 @@ export function TimePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild disabled={disabled}>
-        <Button
+        <button
           type="button"
-          variant="outline"
           disabled={disabled}
           className={cn(
-            'justify-start font-normal',
-            !value && 'text-muted-foreground',
+            fieldBaseClass,
+            fieldSizeClass,
+            'flex items-center gap-2 text-left [&_svg]:size-4 [&_svg]:shrink-0',
+            !value && 'text-text-4',
             className,
           )}
         >
           <Clock className="size-4" />
-          {value || ph}
-        </Button>
+          <span className="min-w-0 truncate">{value || ph}</span>
+        </button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <div className="flex divide-x">
+        <div className="flex gap-1">
           <TimeColumn
             items={HOURS}
             active={h}
@@ -155,7 +158,7 @@ export function TimePicker({
             onPick={(mm) => onChange(`${h || '00'}:${mm}`)}
           />
         </div>
-        <div className="border-t p-2">
+        <div className="p-2 pt-0">
           <Button size="sm" className="w-full" onClick={() => setOpen(false)}>
             {t('ui.time.ok')}
           </Button>
@@ -234,19 +237,20 @@ export function DateRangePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild disabled={disabled}>
-        <Button
+        <button
           type="button"
-          variant="outline"
           disabled={disabled}
           className={cn(
-            'w-full justify-start font-normal',
-            !from && 'text-muted-foreground',
+            fieldBaseClass,
+            fieldSizeClass,
+            'flex w-full items-center gap-2 text-left [&_svg]:size-4 [&_svg]:shrink-0',
+            !from && 'text-text-4',
             className,
           )}
         >
           <CalendarIcon className="size-4" />
-          {label}
-        </Button>
+          <span className="min-w-0 truncate">{label}</span>
+        </button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar

@@ -27,7 +27,7 @@ import {
   listDoneForUser,
 } from '#/lib/repo/actors'
 import { addEvent, listEventsByInst } from '#/lib/repo/events'
-import { validateForm } from '#/lib/form/validate'
+import { dropBlankRows, validateForm } from '#/lib/form/validate'
 import { serverT } from '#/lib/i18n/server'
 import type { FileValue, FormSchema } from '#/lib/form/types'
 import type { ProcInstRow } from '#/lib/types'
@@ -63,13 +63,13 @@ export async function createInstHandler(request: Request): Promise<Response> {
   if (!def) return notFound(t('server.err.defNotFound'))
   if (def.status !== 'enabled') return badRequest(t('server.err.defDisabled'))
 
-  const formData = body.formData ?? {}
   let schema: FormSchema = []
   try {
     schema = JSON.parse(def.form_schema || '[]') as FormSchema
   } catch {
     schema = []
   }
+  const formData = dropBlankRows(schema, body.formData ?? {})
   const { valid, errors } = validateForm(schema, formData, t)
   if (!valid) {
     return Response.json(
@@ -92,7 +92,9 @@ export async function createInstHandler(request: Request): Promise<Response> {
     })
   } catch (e) {
     return badRequest(
-      e instanceof EngineError ? t(e.key, e.params) : t('server.err.startFailed'),
+      e instanceof EngineError
+        ? t(e.key, e.params)
+        : t('server.err.startFailed'),
     )
   }
 
@@ -115,13 +117,20 @@ export async function listInstsHandler(request: Request): Promise<Response> {
   const keyword = (query(request, 'keyword') ?? '').trim().toLowerCase()
   const status = query(request, 'status') ?? ''
   const page = Math.max(1, Number(query(request, 'page')) || 1)
-  const pageSize = Math.min(100, Math.max(1, Number(query(request, 'pageSize')) || 20))
+  const pageSize = Math.min(
+    100,
+    Math.max(1, Number(query(request, 'pageSize')) || 20),
+  )
 
   let rows: Array<ProcInstRow>
   if (box === 'todo') {
-    rows = dedupInsts(listPendingForUser(auth.userId).map((t) => getInst(t.inst_id)))
+    rows = dedupInsts(
+      listPendingForUser(auth.userId).map((t) => getInst(t.inst_id)),
+    )
   } else if (box === 'done') {
-    rows = dedupInsts(listDoneForUser(auth.userId).map((a) => getInst(a.inst_id)))
+    rows = dedupInsts(
+      listDoneForUser(auth.userId).map((a) => getInst(a.inst_id)),
+    )
   } else if (box === 'cc') {
     rows = dedupInsts(listCcForUser(auth.userId).map((a) => getInst(a.inst_id)))
   } else {
@@ -129,7 +138,8 @@ export async function listInstsHandler(request: Request): Promise<Response> {
   }
 
   if (status) rows = rows.filter((r) => r.status === status)
-  if (keyword) rows = rows.filter((r) => r.title.toLowerCase().includes(keyword))
+  if (keyword)
+    rows = rows.filter((r) => r.title.toLowerCase().includes(keyword))
   const total = rows.length
   const start = (page - 1) * pageSize
   const items = rows.slice(start, start + pageSize).map(instSummary)
@@ -179,7 +189,8 @@ export async function getInstDetail(request: Request): Promise<Response> {
   const isParticipant =
     row.initiator_id === auth.userId ||
     actors.some((a) => a.userid === auth.userId)
-  if (!isParticipant && !auth.isAdmin) return forbidden(t('server.err.noViewPerm'))
+  if (!isParticipant && !auth.isAdmin)
+    return forbidden(t('server.err.noViewPerm'))
 
   let formData: Record<string, unknown> = {}
   let formSchema: FormSchema = []
@@ -256,7 +267,8 @@ export async function commentInstHandler(
   const isParticipant =
     row.initiator_id === auth.userId ||
     actors.some((a) => a.userid === auth.userId)
-  if (!isParticipant && !auth.isAdmin) return forbidden(t('server.err.noCommentPerm'))
+  if (!isParticipant && !auth.isAdmin)
+    return forbidden(t('server.err.noCommentPerm'))
 
   const body = await readJson<{ comment?: string; images?: Array<FileValue> }>(
     request,

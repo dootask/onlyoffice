@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
+import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
@@ -43,6 +44,8 @@ export function FormDesigner({
   const [previewValue, setPreviewValue] = React.useState<
     Record<string, unknown>
   >({})
+  /** 窄屏预览排在设计区下面，默认收起，免得和字段设置混在一起；宽屏并排常显 */
+  const [previewOpen, setPreviewOpen] = React.useState(false)
   // schema 变化时重置预览值（字段可能增删）。
   React.useEffect(() => {
     setPreviewValue(initialFormValue(value))
@@ -75,7 +78,7 @@ export function FormDesigner({
               key={m.type}
               type="button"
               onClick={() => addField(m.type)}
-              className="rounded-md border border-input px-2 py-1 text-xs hover:bg-accent"
+              className="h-7 rounded-md bg-fill-button px-2.5 text-xs transition-colors hover:bg-fill-button-hover pointer-coarse:h-8"
             >
               {t(m.labelKey)}
             </button>
@@ -83,7 +86,7 @@ export function FormDesigner({
         </div>
 
         {value.length === 0 ? (
-          <p className="rounded-md border border-dashed py-8 text-center text-sm text-muted-foreground">
+          <p className="rounded-2xl bg-block py-8 text-center text-sm text-text-3">
             {t('designer.form.clickToAdd')}
           </p>
         ) : (
@@ -106,10 +109,26 @@ export function FormDesigner({
       </div>
 
       <div className="space-y-2">
-        <Label className="text-muted-foreground">
+        <button
+          type="button"
+          aria-expanded={previewOpen}
+          onClick={() => setPreviewOpen((v) => !v)}
+          className="flex items-center gap-1 rounded-md text-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-lg:h-8 lg:pointer-events-none"
+        >
           {t('designer.form.livePreview')}
-        </Label>
-        <div className="rounded-lg border bg-card p-4">
+          <ChevronDown
+            className={cn(
+              'size-4 transition-transform lg:hidden',
+              previewOpen && 'rotate-180',
+            )}
+          />
+        </button>
+        <div
+          className={cn(
+            'rounded-2xl bg-block p-5',
+            !previewOpen && 'max-lg:hidden',
+          )}
+        >
           {value.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t('designer.form.noFields')}
@@ -150,9 +169,9 @@ function FieldEditor({
   const typeMeta = FIELD_TYPES.find((m) => m.type === field.type)
 
   return (
-    <div className="rounded-md border">
-      <div className="flex items-center gap-2 px-3 py-2">
-        <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+    <div className="rounded-xl bg-block">
+      <div className="flex items-center gap-2 px-3 py-2.5">
+        <span className="rounded-md bg-fill px-1.5 py-0.5 text-xs text-text-2">
           {typeMeta ? t(typeMeta.labelKey) : null}
         </span>
         <span className="flex-1 truncate text-sm font-medium">
@@ -180,7 +199,7 @@ function FieldEditor({
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="text-xs text-primary hover:underline"
+          className="text-xs text-link hover:underline"
         >
           {open ? t('designer.form.collapse') : t('designer.form.configure')}
         </button>
@@ -194,7 +213,7 @@ function FieldEditor({
       </div>
 
       {open ? (
-        <div className="space-y-3 border-t bg-muted/30 px-3 py-3">
+        <div className="space-y-3 px-3 pt-1 pb-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs">{t('designer.form.label')}</Label>
@@ -348,10 +367,10 @@ function ColumnsEditor({
     ])
   }
   return (
-    <div className="space-y-1.5 rounded-md border border-dashed p-2">
+    <div className="space-y-1.5 rounded-lg bg-canvas p-2">
       <Label className="text-xs">{t('designer.form.subtableColumns')}</Label>
       {columns.map((c, i) => (
-        <div key={i} className="space-y-2 rounded-md border bg-background p-2">
+        <div key={i} className="space-y-2 rounded-md bg-block p-2">
           <div className="flex items-center gap-2">
             <Input
               className="h-8 min-w-0 flex-1"

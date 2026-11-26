@@ -1,12 +1,21 @@
 import { AlertCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { useBackLayer } from '#/lib/back-intercept'
 import { cn } from '#/lib/utils'
 import { useT } from '#/lib/i18n/context'
 import type { MsgKey } from '#/lib/i18n/messages'
 import { Alert, AlertDescription } from '#/components/ui/alert'
 import { Badge } from '#/components/ui/badge'
 import { Skeleton } from '#/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#/components/ui/table'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -29,52 +38,155 @@ const CRUMB_LABEL: Partial<Record<string, MsgKey>> = {
   '/admin/insts': 'adminInst.title',
 }
 
-/** 三级子页（详情 / 发起 / 模板编辑）统一面包屑：来源列表（可点返回）> 当前页。 */
+/**
+ * 三级子页（详情 / 发起 / 模板编辑）统一标题行：来源列表（可点返回）> 当前页，宽屏右侧放页面主操作，手机操作留在页面底部。
+ * 返回（返回键、侧滑、电脑上按 Esc）回到来源列表，不收起应用。
+ */
 export function SubPageBreadcrumb({
   parent,
   current,
+  actions,
 }: {
   parent?: string
   current: ReactNode
+  actions?: ReactNode
 }) {
   const t = useT()
+  const navigate = useNavigate()
   const to = parent && CRUMB_LABEL[parent] ? parent : '/'
+  useBackLayer(true, () => void navigate({ to }), { escape: false })
   return (
-    <Breadcrumb>
-      <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink asChild>
-            <Link to={to}>{t(CRUMB_LABEL[to] ?? 'nav.start')}</Link>
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem>
-          <BreadcrumbPage>{current}</BreadcrumbPage>
-        </BreadcrumbItem>
-      </BreadcrumbList>
-    </Breadcrumb>
+    <div className="page-head gap-3">
+      <Breadcrumb className="min-w-0 flex-1">
+        <BreadcrumbList className="flex-nowrap">
+          <BreadcrumbItem className="shrink-0">
+            <BreadcrumbLink asChild>
+              <Link to={to}>{t(CRUMB_LABEL[to] ?? 'nav.start')}</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem className="min-w-0">
+            <BreadcrumbPage className="block truncate">
+              {current}
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+      {actions ? (
+        <div className="flex shrink-0 items-center gap-2 max-md:hidden">
+          {actions}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
-// 骨架屏占位（替代旋转图标，贴近 shadcn 风格）。center 仅保留签名兼容旧调用。
-export function Loading({ center }: { center?: boolean }) {
+// ───────────────────────── 骨架屏 ─────────────────────────
+// 各页按自己的实际排版画骨架：标题、页签、表头等不依赖数据的部分直接画真的，
+// 只有数据位置用色块，尺寸和真实内容一致，数据回来时页面不跳。
+// 色块前 300ms 不显示（animate-bone），数据很快回来时直接出内容；表格用固定列宽，内容回来列不变宽窄。
+
+/** 一块骨架色块 */
+export function Bone({ className }: { className?: string }) {
+  return <Skeleton className={className} />
+}
+
+/** 加载中的容器：读屏只读一次「加载中」 */
+export function Loading({
+  className,
+  children,
+}: {
+  className?: string
+  children?: ReactNode
+}) {
   const t = useT()
   return (
     <div
-      className={cn('space-y-3', center && 'py-2')}
+      className={className}
       aria-busy="true"
       aria-label={t('common.loading')}
     >
-      <Skeleton className="h-7 w-40" />
-      <Skeleton className="h-24 w-full rounded-lg" />
-      <Skeleton className="h-24 w-full rounded-lg" />
+      {children ?? (
+        <div className="space-y-2">
+          <Bone className="h-10 w-full rounded-lg" />
+          <Bone className="h-10 w-full rounded-lg" />
+          <Bone className="h-10 w-full rounded-lg" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export interface SkeletonColumn {
+  /** 表头文字（真表头，和加载完一致） */
+  label?: ReactNode
+  /** 表头、单元格的类名（如窄屏隐藏、右对齐） */
+  className?: string
+  /** 单元格里色块的类名（宽高） */
+  bone?: string
+}
+
+/** 表格骨架：用真的表格和表头，行高、列宽（className 传和真表格一样的 table-fixed 与列宽）和加载完一致 */
+export function TableSkeleton({
+  columns,
+  rows = 8,
+  className,
+}: {
+  columns: Array<SkeletonColumn>
+  rows?: number
+  className?: string
+}) {
+  return (
+    <Loading>
+      <Table className={className}>
+        <TableHeader>
+          <TableRow>
+            {columns.map((c, i) => (
+              <TableHead key={i} className={c.className}>
+                {c.label}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {Array.from({ length: rows }, (_, r) => (
+            <TableRow key={r} className="hover:bg-transparent">
+              {columns.map((c, i) => (
+                <TableCell key={i} className={c.className}>
+                  <Bone className={cn('h-4 w-20', c.bone)} />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Loading>
+  )
+}
+
+/** 表单骨架：标题 14 + 间距 6 + 控件 32，字段间距 16，和 FormRenderer 一致 */
+export function FormSkeleton({
+  fields = 4,
+  className,
+}: {
+  fields?: number
+  className?: string
+}) {
+  return (
+    <div className={cn('space-y-4', className)}>
+      {Array.from({ length: fields }, (_, i) => (
+        <div key={i} className="space-y-1.5">
+          <Bone className="h-3.5 w-16" />
+          <Bone className="h-8 w-full pointer-coarse:h-10" />
+        </div>
+      ))}
     </div>
   )
 }
 
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div className="rounded-lg border border-dashed py-12 text-center">
+    <div className="rounded-2xl bg-block py-12 text-center">
       <p className="text-sm font-medium text-foreground">{title}</p>
       {hint ? (
         <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
@@ -94,30 +206,31 @@ export function ErrorBar({ message }: { message: string }) {
 
 // ───────────────────────── 状态标签 ─────────────────────────
 
-const STATUS_META: Partial<Record<string, { labelKey: MsgKey; cls: string }>> = {
-  voided: { labelKey: 'adminInst.voided', cls: 'bg-muted text-muted-foreground' },
-  draft: { labelKey: 'ui.status.draft', cls: 'bg-muted text-muted-foreground' },
-  running: {
-    labelKey: 'ui.status.running',
-    cls: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-  },
-  approved: {
-    labelKey: 'ui.status.approved',
-    cls: 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300',
-  },
-  rejected: {
-    labelKey: 'ui.status.rejected',
-    cls: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
-  },
-  withdrawn: {
-    labelKey: 'ui.status.withdrawn',
-    cls: 'bg-muted text-muted-foreground',
-  },
-  archived: {
-    labelKey: 'ui.status.archived',
-    cls: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-  },
-}
+const STATUS_META: Partial<Record<string, { labelKey: MsgKey; cls: string }>> =
+  {
+    voided: { labelKey: 'adminInst.voided', cls: 'bg-fill text-text-2' },
+    draft: { labelKey: 'ui.status.draft', cls: 'bg-fill text-text-2' },
+    running: {
+      labelKey: 'ui.status.running',
+      cls: 'bg-info-soft text-info-text',
+    },
+    approved: {
+      labelKey: 'ui.status.approved',
+      cls: 'bg-primary-soft text-primary-text',
+    },
+    rejected: {
+      labelKey: 'ui.status.rejected',
+      cls: 'bg-danger-soft text-danger-text',
+    },
+    withdrawn: {
+      labelKey: 'ui.status.withdrawn',
+      cls: 'bg-fill text-text-2',
+    },
+    archived: {
+      labelKey: 'ui.status.archived',
+      cls: 'bg-warning-soft text-warning-text',
+    },
+  }
 
 export function StatusBadge({ status }: { status: string }) {
   const t = useT()
@@ -126,7 +239,7 @@ export function StatusBadge({ status }: { status: string }) {
     <Badge
       className={cn(
         'rounded-full border-transparent',
-        meta?.cls ?? 'bg-muted text-muted-foreground',
+        meta?.cls ?? 'bg-fill text-text-2',
       )}
     >
       {meta ? t(meta.labelKey) : status}

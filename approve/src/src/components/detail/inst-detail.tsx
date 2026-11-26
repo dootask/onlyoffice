@@ -3,7 +3,12 @@ import type { ReactNode } from 'react'
 import { AlertCircle, Check, ImagePlus, Loader2, X } from 'lucide-react'
 import { cn } from '#/lib/utils'
 import { api, ApiError, uploadFile } from '#/lib/api'
-import { confirmAction, previewImage, warnMessage } from '#/lib/dootask'
+import {
+  confirmAction,
+  openUserCard,
+  previewImage,
+  warnMessage,
+} from '#/lib/dootask'
 import { useT } from '#/lib/i18n/context'
 import type { MsgKey } from '#/lib/i18n/messages'
 import { FormRenderer } from '#/components/form/FormRenderer'
@@ -18,6 +23,8 @@ import { Alert, AlertDescription } from '#/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card'
 import {
   ErrorBar,
+  Bone,
+  FormSkeleton,
   Loading,
   StatusBadge,
   SubPageBreadcrumb,
@@ -49,34 +56,38 @@ const EVENT_LABEL: Partial<Record<string, MsgKey>> = {
 }
 
 // 参与人处理状态标签 + 配色（不同状态用不同颜色区分）。
-const ACTION_META: Partial<Record<string, { labelKey: MsgKey; cls: string }>> = {
-  voided: { labelKey: 'adminInst.voided', cls: 'bg-muted text-muted-foreground' },
-  pending: {
-    labelKey: 'detail.action.pending',
-    cls: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-  },
-  approved: {
-    labelKey: 'detail.action.approved',
-    cls: 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300',
-  },
-  rejected: {
-    labelKey: 'detail.action.rejected',
-    cls: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
-  },
-  returned: {
-    labelKey: 'detail.action.returned',
-    cls: 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300',
-  },
-  withdrawn: {
-    labelKey: 'detail.action.withdrawn',
-    cls: 'bg-muted text-muted-foreground',
-  },
-  // 节点已收口（被拒/退回/整单终态）后，未表态的会签/依次审批人显示「未处理」而非「待处理」。
-  skipped: {
-    labelKey: 'detail.action.skipped',
-    cls: 'bg-muted text-muted-foreground',
-  },
-}
+const ACTION_META: Partial<Record<string, { labelKey: MsgKey; cls: string }>> =
+  {
+    voided: {
+      labelKey: 'adminInst.voided',
+      cls: 'bg-muted text-muted-foreground',
+    },
+    pending: {
+      labelKey: 'detail.action.pending',
+      cls: 'bg-info-soft text-info-text',
+    },
+    approved: {
+      labelKey: 'detail.action.approved',
+      cls: 'bg-primary-soft text-primary-text',
+    },
+    rejected: {
+      labelKey: 'detail.action.rejected',
+      cls: 'bg-danger-soft text-danger-text',
+    },
+    returned: {
+      labelKey: 'detail.action.returned',
+      cls: 'bg-warning-soft text-warning-text',
+    },
+    withdrawn: {
+      labelKey: 'detail.action.withdrawn',
+      cls: 'bg-muted text-muted-foreground',
+    },
+    // 节点已收口（被拒/退回/整单终态）后，未表态的会签/依次审批人显示「未处理」而非「待处理」。
+    skipped: {
+      labelKey: 'detail.action.skipped',
+      cls: 'bg-muted text-muted-foreground',
+    },
+  }
 
 function ActionBadge({ action }: { action: string }) {
   const t = useT()
@@ -150,7 +161,30 @@ export function InstDetailView({
     : []
   const userOf = useUsers(userIds)
 
-  if (loading) return <Loading center />
+  if (loading)
+    return (
+      <Loading className="space-y-6">
+        <SubPageBreadcrumb
+          parent={backTo}
+          current={t('detail.title', { id: instId })}
+        />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Bone className="h-7 w-48" />
+          <Bone className="h-[22px] w-14 rounded-full" />
+          <Bone className="h-4 w-44" />
+        </div>
+        <Section title={t('detail.section.form')}>
+          <FormSkeleton fields={3} />
+        </Section>
+        <Section title={t('detail.section.action')}>
+          <Bone className="h-16 w-full" />
+          <div className="mt-3 flex gap-2">
+            <Bone className="h-8 w-16" />
+            <Bone className="h-8 w-16" />
+          </div>
+        </Section>
+      </Loading>
+    )
   if (error || !data)
     return (
       <div className="space-y-4">
@@ -194,7 +228,9 @@ export function InstDetailView({
       setImages([])
       await load()
     } catch (e) {
-      setActionError(e instanceof ApiError ? e.message : t('detail.error.action'))
+      setActionError(
+        e instanceof ApiError ? e.message : t('detail.error.action'),
+      )
     } finally {
       setBusy(false)
     }
@@ -282,7 +318,9 @@ export function InstDetailView({
       setImages([])
       await load()
     } catch (e) {
-      setActionError(e instanceof ApiError ? e.message : t('detail.error.comment'))
+      setActionError(
+        e instanceof ApiError ? e.message : t('detail.error.comment'),
+      )
     } finally {
       setBusy(false)
     }
@@ -299,7 +337,7 @@ export function InstDetailView({
         <h1 className="text-lg font-semibold">{inst.title}</h1>
         <StatusBadge status={inst.status} />
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <UserChip user={userOf(inst.initiator_id)} />·
+          <UserChip user={userOf(inst.initiator_id)} card />·
           {formatTime(inst.created_at)}
         </span>
       </div>
@@ -308,9 +346,9 @@ export function InstDetailView({
       <Section title={t('detail.section.form')}>
         {canResubmit ? (
           <>
-            <Alert className="mb-3 border-amber-300 text-amber-800 dark:border-amber-900 dark:text-amber-300 [&>svg]:text-amber-600">
+            <Alert className="mb-3 bg-warning-soft text-warning-text [&>svg]:text-warning-text">
               <AlertCircle />
-              <AlertDescription className="text-amber-800 dark:text-amber-300">
+              <AlertDescription className="text-warning-text">
                 {t('detail.returnedHint')}
               </AlertDescription>
             </Alert>
@@ -345,7 +383,11 @@ export function InstDetailView({
           placeholder={t('detail.commentPlaceholder')}
           rows={2}
         />
-        <CommentImageInput images={images} onChange={setImages} disabled={busy} />
+        <CommentImageInput
+          images={images}
+          onChange={setImages}
+          disabled={busy}
+        />
         <div className="mt-3 flex flex-wrap gap-2">
           {data.can_void ? (
             <VoidApproval instId={instId} title={inst.title} onVoided={load} />
@@ -425,9 +467,9 @@ export function InstDetailView({
 // 详情页区块：shadcn Card + 统一小标题。
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium text-muted-foreground">
+    <Card className="gap-4">
+      <CardHeader>
+        <CardTitle className="text-sm font-medium text-text-3">
           {title}
         </CardTitle>
       </CardHeader>
@@ -443,13 +485,13 @@ function StepDot({ status }: { status: StepStatus }) {
     'flex size-5 shrink-0 items-center justify-center rounded-full border-2'
   if (status === 'done')
     return (
-      <span className={cn(base, 'border-green-500 bg-green-500 text-white')}>
+      <span className={cn(base, 'border-primary bg-primary text-white')}>
         <Check className="size-3" />
       </span>
     )
   if (status === 'rejected')
     return (
-      <span className={cn(base, 'border-red-500 bg-red-500 text-white')}>
+      <span className={cn(base, 'border-danger bg-danger text-white')}>
         <X className="size-3" />
       </span>
     )
@@ -457,11 +499,11 @@ function StepDot({ status }: { status: StepStatus }) {
     // 进行中：蓝色实心点（与已完成/已拒绝同径，连线才贴合不留缝）+ 向外扩散的波纹环。
     return (
       <span className="relative flex size-5 shrink-0 items-center justify-center">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-blue-500 opacity-60" />
-        <span className={cn(base, 'border-blue-500 bg-blue-500')} />
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-info opacity-60" />
+        <span className={cn(base, 'border-info bg-info')} />
       </span>
     )
-  return <span className={cn(base, 'border-muted-foreground/30 bg-background')} />
+  return <span className={cn(base, 'border-fill-strong bg-block')} />
 }
 
 interface StepPerson {
@@ -587,7 +629,7 @@ function FlowProgress({
       {steps.map((step, idx) => (
         <li key={step.key} className="relative flex gap-3 pb-5 last:pb-0">
           {idx < steps.length - 1 ? (
-            <span className="absolute left-2.5 top-5 h-[calc(100%-0.5rem)] w-px -translate-x-1/2 bg-border" />
+            <span className="absolute left-2.5 top-5 h-[calc(100%-0.5rem)] w-px -translate-x-1/2 bg-fill-strong" />
           ) : null}
           <StepDot status={step.status} />
           <div className="-mt-0.5 min-w-0 flex-1">
@@ -599,7 +641,9 @@ function FlowProgress({
                 </Badge>
               ) : null}
               {step.note ? (
-                <span className="text-xs text-muted-foreground">{step.note}</span>
+                <span className="text-xs text-muted-foreground">
+                  {step.note}
+                </span>
               ) : null}
             </div>
             {step.people.length > 0 ? (
@@ -609,7 +653,7 @@ function FlowProgress({
                     key={`${p.uid}-${j}`}
                     className="flex flex-wrap items-center gap-2 text-sm"
                   >
-                    <UserChip user={userOf(p.uid)} />
+                    <UserChip user={userOf(p.uid)} card />
                     {p.role === 'addsign' ? (
                       <Badge variant="outline" className="text-xs">
                         {t('detail.act.addsign')}
@@ -651,10 +695,21 @@ function Timeline({
     <ol className="space-y-4">
       {[...events].reverse().map((e) => (
         <li key={e.id} className="flex gap-3">
-          <UserAvatar user={userOf(e.actor_id)} size="sm" className="mt-0.5" />
+          <UserAvatar
+            user={userOf(e.actor_id)}
+            size="sm"
+            className="mt-0.5"
+            card
+          />
           <div className="min-w-0 flex-1">
             <p className="text-sm">
-              <span className="font-medium">{userOf(e.actor_id).nickname}</span>{' '}
+              <button
+                type="button"
+                className="cursor-pointer rounded-sm font-medium outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                onClick={() => void openUserCard(e.actor_id)}
+              >
+                {userOf(e.actor_id).nickname}
+              </button>{' '}
               <span className="text-muted-foreground">
                 {((k) => (k ? t(k) : e.action))(EVENT_LABEL[e.action])}
               </span>
@@ -686,13 +741,7 @@ function CommentThumbs({ images }: { images: Array<CommentImage> }) {
             key={i}
             type="button"
             onClick={() =>
-              previewImage(
-                list,
-                Math.max(
-                  0,
-                  list.indexOf(img.url),
-                ),
-              )
+              previewImage(list, Math.max(0, list.indexOf(img.url)))
             }
             className="img-checkerboard block size-20 overflow-hidden rounded-md"
           >
@@ -706,7 +755,7 @@ function CommentThumbs({ images }: { images: Array<CommentImage> }) {
         ) : (
           <span
             key={i}
-            className="rounded-md border px-2 py-1 text-xs text-muted-foreground"
+            className="rounded-md bg-fill px-2 py-1 text-xs text-text-2"
           >
             {img.name}
           </span>
@@ -792,13 +841,15 @@ function CommentImageInput({
             </div>
           ))}
           {uploading > 0 ? (
-            <div className="flex size-16 items-center justify-center rounded-md border">
+            <div className="flex size-16 items-center justify-center rounded-md bg-fill">
               <Loader2 className="size-4 animate-spin text-muted-foreground" />
             </div>
           ) : null}
         </div>
       ) : null}
-      {error ? <p className="break-all text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <p className="break-all text-xs text-destructive">{error}</p>
+      ) : null}
       <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
         <ImagePlus className="size-4" /> {t('detail.image.add')}
         <input

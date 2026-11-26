@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { ListFilter, Search } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
 import { cn } from '#/lib/utils'
+import { pillClass } from '#/components/ui/controls'
 import { useT } from '#/lib/i18n/context'
 import type { MsgKey } from '#/lib/i18n/messages'
 import { useActivate } from '#/components/keep-alive'
@@ -10,13 +11,6 @@ import { useUsers } from '#/lib/use-users'
 import { UserChip } from '#/components/ui/user-chip'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#/components/ui/select'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,7 +30,7 @@ import { ListPager } from '#/components/ui/list-pager'
 import {
   EmptyState,
   ErrorBar,
-  Loading,
+  TableSkeleton,
   StatusBadge,
   formatTime,
 } from '#/components/ui/misc'
@@ -77,6 +71,18 @@ interface ListResp {
   total: number
 }
 
+/**
+ * 固定列宽：骨架和真表格一样宽，数据回来列不变；标题列占剩下的。
+ * 表格最小宽度 = 固定列 576 + 标题列至少 160，再窄就横向滚动（固定布局下单元格的 min-width 不生效）
+ */
+const TABLE_CLASS = 'table-fixed min-w-[736px]'
+const COL_CLASS = {
+  template: 'w-40',
+  status: 'w-24',
+  initiator: 'w-40',
+  submittedAt: 'w-40',
+}
+
 export function InstListView({ box, active }: { box: Box; active: boolean }) {
   const t = useT()
   const navigate = useNavigate()
@@ -113,7 +119,9 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
       })
       if (debKeyword) qs.set('keyword', debKeyword)
       if (status) qs.set('status', status)
-      const res = await api<ListResp>(`${box === 'admin' ? '/admin/insts' : '/insts'}?${qs.toString()}`)
+      const res = await api<ListResp>(
+        `${box === 'admin' ? '/admin/insts' : '/insts'}?${qs.toString()}`,
+      )
       setItems(res.items)
       setTotal(res.total)
     } catch (e) {
@@ -154,7 +162,7 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
   return (
     <div>
       {/* 桌面端标题独占一行（移动端顶部标题栏已显示），让右上角留给胶囊 */}
-      <h1 className="mb-4 text-lg font-semibold max-md:hidden">
+      <h1 className="page-head mb-4 text-lg font-semibold max-md:hidden">
         {t(TITLE_KEY[box])}
       </h1>
 
@@ -179,7 +187,7 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                 aria-label={t('inst.filterByStatus')}
                 className={cn(
                   'relative shrink-0 sm:hidden',
-                  status && 'border-primary text-primary',
+                  status && 'text-primary-text',
                 )}
               >
                 <ListFilter className="size-4" />
@@ -205,41 +213,73 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        {/* 桌面端状态下拉 */}
-        <Select
-          value={status || STATUS_ALL}
-          onValueChange={(v) => setStatus(v === STATUS_ALL ? '' : v)}
-        >
-          <SelectTrigger className="w-32 max-sm:hidden">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={STATUS_ALL}>{t('inst.allStatus')}</SelectItem>
-            {STATUS_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {t(o.labelKey)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {/* 桌面端状态筛选：胶囊按钮 */}
+        <div className="flex flex-wrap gap-2 max-sm:hidden">
+          {[
+            { value: '', labelKey: 'inst.allStatus' as MsgKey },
+            ...STATUS_OPTIONS,
+          ].map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => setStatus(o.value)}
+              className={pillClass(status === o.value)}
+            >
+              {t(o.labelKey)}
+            </button>
+          ))}
+        </div>
       </div>
 
       {error ? <ErrorBar message={error} /> : null}
 
       {loading ? (
-        <Loading />
+        <TableSkeleton
+          className={TABLE_CLASS}
+          columns={[
+            { label: t('inst.col.title'), bone: 'w-28' },
+            {
+              label: t('inst.col.template'),
+              className: COL_CLASS.template,
+              bone: 'w-16',
+            },
+            {
+              label: t('inst.col.status'),
+              className: COL_CLASS.status,
+              bone: 'h-[22px] w-14 rounded-full',
+            },
+            {
+              label: t('inst.col.initiator'),
+              className: COL_CLASS.initiator,
+              bone: 'h-6 w-20 rounded-full',
+            },
+            {
+              label: t('inst.col.submittedAt'),
+              className: COL_CLASS.submittedAt,
+              bone: 'h-3 w-28',
+            },
+          ]}
+        />
       ) : items.length === 0 ? (
         <EmptyState title={t('inst.empty')} hint={t(EMPTY_HINT_KEY[box])} />
       ) : (
         <>
-          <Table>
+          <Table className={TABLE_CLASS}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('inst.col.title')}</TableHead>
-                <TableHead>{t('inst.col.template')}</TableHead>
-                <TableHead>{t('inst.col.status')}</TableHead>
-                <TableHead>{t('inst.col.initiator')}</TableHead>
-                <TableHead>{t('inst.col.submittedAt')}</TableHead>
+                <TableHead className={COL_CLASS.template}>
+                  {t('inst.col.template')}
+                </TableHead>
+                <TableHead className={COL_CLASS.status}>
+                  {t('inst.col.status')}
+                </TableHead>
+                <TableHead className={COL_CLASS.initiator}>
+                  {t('inst.col.initiator')}
+                </TableHead>
+                <TableHead className={COL_CLASS.submittedAt}>
+                  {t('inst.col.submittedAt')}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -251,12 +291,16 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                     navigate({
                       to: '/insts/$id',
                       params: { id: String(r.id) },
-                      search: { from: box === 'admin' ? '/admin/insts' : `/${box}` },
+                      search: {
+                        from: box === 'admin' ? '/admin/insts' : `/${box}`,
+                      },
                     })
                   }
                 >
-                  <TableCell className="font-medium">{r.title}</TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="truncate font-medium">
+                    {r.title}
+                  </TableCell>
+                  <TableCell className="truncate text-muted-foreground">
                     {defNames[r.def_id] ??
                       t('inst.templateFallback', { id: r.def_id })}
                   </TableCell>

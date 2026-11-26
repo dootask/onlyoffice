@@ -86,6 +86,16 @@ export const form = {
   // —— 表单渲染器 UI ——
   'form.select.placeholder': { zh: '请选择', en: 'Please select' },
   'form.user.pick': { zh: '选择', en: 'Select' },
+  'form.dept.title': { zh: '选择部门', en: 'Select Department' },
+  'form.dept.search': { zh: '搜索部门', en: 'Search departments' },
+  'form.dept.empty': { zh: '暂无部门', en: 'No departments' },
+  'form.dept.noMatch': { zh: '没有匹配的部门', en: 'No matching departments' },
+  'form.dept.loadFailed': {
+    zh: '部门加载失败',
+    en: 'Failed to load departments',
+  },
+  'form.dept.fallback': { zh: '部门#{id}', en: 'Department #{id}' },
+  'form.dept.selected': { zh: '已选 {n} 个', en: '{n} selected' },
   'form.upload.failed': {
     zh: '「{name}」上传失败',
     en: 'Failed to upload "{name}"',
@@ -95,4 +105,5 @@ export const form = {
   'form.uploading': { zh: '上传中…（{n}）', en: 'Uploading… ({n})' },
   'form.noFile': { zh: '无附件', en: 'No attachments' },
   'form.addRow': { zh: '增加一行', en: 'Add Row' },
+  'form.noRows': { zh: '暂无明细', en: 'No rows' },
 } satisfies Record<string, MsgEntry>

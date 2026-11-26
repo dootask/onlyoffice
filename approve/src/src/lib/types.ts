@@ -12,6 +12,14 @@ export interface AuthUser {
 }
 
 /** 用户展示信息（昵称解析结果）。 */
+/** 部门（主程序通讯录顺序，level 是层级，顶级为 0） */
+export interface DeptLite {
+  id: number
+  name: string
+  parent_id: number
+  level: number
+}
+
 export interface UserLite {
   userid: number
   nickname: string

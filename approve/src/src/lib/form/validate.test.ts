@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  dropBlankRows,
   emptyTableRow,
   emptyValue,
   initialFormValue,
@@ -63,24 +64,32 @@ describe('validateForm', () => {
   })
 
   it('数字范围与文本长度规则生效', () => {
-    const { errors } = validateForm(schema, {
-      title: 't',
-      amount: 200,
-      note: 'toolong',
-    }, t)
+    const { errors } = validateForm(
+      schema,
+      {
+        title: 't',
+        amount: 200,
+        note: 'toolong',
+      },
+      t,
+    )
     expect(errors.amount).toContain('不能大于')
     expect(errors.note).toContain('最多')
   })
 
   it('明细子表逐行校验，错误 key 带行号', () => {
-    const { valid, errors } = validateForm(schema, {
-      title: 't',
-      amount: 10,
-      items: [
-        { name: '', cost: 0 },
-        { name: 'ok', cost: 5 },
-      ],
-    }, t)
+    const { valid, errors } = validateForm(
+      schema,
+      {
+        title: 't',
+        amount: 10,
+        items: [
+          { name: '', cost: 0 },
+          { name: 'ok', cost: 5 },
+        ],
+      },
+      t,
+    )
     expect(valid).toBe(false)
     expect(errors['items[0].name']).toBeTruthy()
     expect(errors['items[0].cost']).toContain('不能小于')
@@ -88,12 +97,16 @@ describe('validateForm', () => {
   })
 
   it('全部合法时通过', () => {
-    const { valid } = validateForm(schema, {
-      title: 't',
-      amount: 50,
-      note: 'ok',
-      items: [{ name: 'a', cost: 2 }],
-    }, t)
+    const { valid } = validateForm(
+      schema,
+      {
+        title: 't',
+        amount: 50,
+        note: 'ok',
+        items: [{ name: 'a', cost: 2 }],
+      },
+      t,
+    )
     expect(valid).toBe(true)
   })
 
@@ -129,5 +142,56 @@ describe('表单值工具', () => {
       { key: 'd', type: 'desc', label: 'D' },
     ])
     expect(row).toEqual({ n: '', u: [] })
+  })
+})
+
+describe('明细默认空行', () => {
+  const schema: FormSchema = [
+    {
+      key: 'items',
+      type: 'table',
+      label: '明细',
+      columns: [
+        { key: 'name', type: 'text', label: '名称', required: true },
+        { key: 'qty', type: 'number', label: '数量' },
+      ],
+    },
+  ]
+
+  it('初始值带一行空行', () => {
+    expect(initialFormValue(schema)).toEqual({ items: [{ name: '', qty: '' }] })
+  })
+
+  it('没填的空行不校验；必填明细只有空行时报必填', () => {
+    const data = initialFormValue(schema)
+    expect(validateForm(schema, data, t).valid).toBe(true)
+    const required: FormSchema = [{ ...schema[0], required: true }]
+    expect(validateForm(required, data, t).errors).toEqual({
+      items: '请填写明细',
+    })
+  })
+
+  it('填了一半的行照常校验，下标不变', () => {
+    const data = {
+      items: [
+        { name: '', qty: '' },
+        { name: '', qty: 2 },
+      ],
+    }
+    expect(validateForm(schema, data, t).errors).toEqual({
+      'items[1].name': '请填写名称',
+    })
+  })
+
+  it('提交前去掉空行', () => {
+    const data = {
+      items: [
+        { name: '', qty: '' },
+        { name: 'A', qty: '' },
+      ],
+    }
+    expect(dropBlankRows(schema, data)).toEqual({
+      items: [{ name: 'A', qty: '' }],
+    })
   })
 })

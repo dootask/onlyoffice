@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from '#/components/ui/dialog'
 import { ScrollArea } from '#/components/ui/scroll-area'
-import { ErrorBar, Loading } from '#/components/ui/misc'
+import { Bone, ErrorBar, Loading } from '#/components/ui/misc'
 
 interface PresetItem {
   key: string
@@ -55,7 +55,9 @@ export function TemplateImportDialog({
     api<{ items: Array<PresetItem> }>('/admin/presets')
       .then((r) => setItems(r.items))
       .catch((e) =>
-        setError(e instanceof ApiError ? e.message : t('designer.import.loadFailed')),
+        setError(
+          e instanceof ApiError ? e.message : t('designer.import.loadFailed'),
+        ),
       )
       .finally(() => setLoading(false))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,7 +125,12 @@ export function TemplateImportDialog({
         </DialogHeader>
 
         {loading ? (
-          <Loading center />
+          <Loading className="space-y-1.5">
+            <Bone className="mb-3 h-4 w-16" />
+            {Array.from({ length: 5 }, (_, i) => (
+              <Bone key={i} className="h-9 rounded-lg" />
+            ))}
+          </Loading>
         ) : items.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             {t('designer.import.empty')}
@@ -134,63 +141,65 @@ export function TemplateImportDialog({
               {groups.map((g) => {
                 const allSelected = g.items.every((it) => selected.has(it.key))
                 return (
-                <div key={g.code} className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {t(groupLabelKey(g.code))}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        toggleGroup(
-                          g.items.map((it) => it.key),
-                          allSelected,
-                        )
-                      }
-                      className="text-xs font-medium text-primary hover:underline"
-                    >
-                      {allSelected
-                        ? t('designer.import.deselectAll')
-                        : t('designer.import.selectAll')}
-                    </button>
-                  </div>
-                  {g.items.map((item) => {
-                    const checked = selected.has(item.key)
-                    return (
+                  <div key={g.code} className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {t(groupLabelKey(g.code))}
+                      </span>
                       <button
-                        key={item.key}
                         type="button"
-                        onClick={() => toggle(item.key)}
-                        className={cn(
-                          'flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left text-sm transition-colors',
-                          checked
-                            ? 'border-primary bg-primary/5'
-                            : 'border-border hover:bg-muted',
-                        )}
+                        onClick={() =>
+                          toggleGroup(
+                            g.items.map((it) => it.key),
+                            allSelected,
+                          )
+                        }
+                        className="text-xs font-medium text-link hover:underline"
                       >
-                        <span
+                        {allSelected
+                          ? t('designer.import.deselectAll')
+                          : t('designer.import.selectAll')}
+                      </button>
+                    </div>
+                    {g.items.map((item) => {
+                      const checked = selected.has(item.key)
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => toggle(item.key)}
                           className={cn(
-                            'flex size-4 shrink-0 items-center justify-center rounded border',
+                            'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors',
                             checked
-                              ? 'border-primary bg-primary text-primary-foreground'
-                              : 'border-input',
+                              ? 'bg-primary-soft'
+                              : 'bg-fill hover:bg-fill-hover',
                           )}
                         >
-                          {checked ? <Check className="size-3" /> : null}
-                        </span>
-                        <span className="text-base leading-none">
-                          {item.icon || '📄'}
-                        </span>
-                        <span className="flex-1 font-medium">{item.name}</span>
-                        {item.exists ? (
-                          <Badge variant="secondary" className="shrink-0">
-                            {t('designer.import.exists')}
-                          </Badge>
-                        ) : null}
-                      </button>
-                    )
-                  })}
-                </div>
+                          <span
+                            className={cn(
+                              'flex size-4 shrink-0 items-center justify-center rounded border',
+                              checked
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-fill-strong bg-surface',
+                            )}
+                          >
+                            {checked ? <Check className="size-3" /> : null}
+                          </span>
+                          <span className="text-base leading-none">
+                            {item.icon || '📄'}
+                          </span>
+                          <span className="flex-1 font-medium">
+                            {item.name}
+                          </span>
+                          {item.exists ? (
+                            <Badge variant="secondary" className="shrink-0">
+                              {t('designer.import.exists')}
+                            </Badge>
+                          ) : null}
+                        </button>
+                      )
+                    })}
+                  </div>
                 )
               })}
             </div>

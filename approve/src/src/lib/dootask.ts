@@ -124,3 +124,14 @@ export async function warnMessage(message: string): Promise<void> {
   }
   if (typeof window !== 'undefined') window.alert(message)
 }
+
+/** 打开 DooTask 的用户卡片（资料、发消息等）；不在 DooTask 里或旧版不支持时不做事。 */
+export async function openUserCard(userid: number): Promise<void> {
+  try {
+    const tools = await loadTools()
+    if ((await tools.isHosted()) && (await tools.isSupported('openUserCard')))
+      await tools.openUserCard(userid)
+  } catch {
+    /* 打不开就算了 */
+  }
+}

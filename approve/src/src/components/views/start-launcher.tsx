@@ -12,8 +12,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
-import { EmptyState, ErrorBar, Loading } from '#/components/ui/misc'
+import { Bone, EmptyState, ErrorBar, Loading } from '#/components/ui/misc'
 import { cn } from '#/lib/utils'
+import { segmentClass, segmentListClass } from '#/components/ui/controls'
 import { useT } from '#/lib/i18n/context'
 import type { DefSummary } from '#/lib/types'
 
@@ -56,31 +57,33 @@ export function StartLauncher() {
   const visibleGroups =
     tab === ALL ? groupsWithDefs : groupsWithDefs.filter((g) => g.code === tab)
 
-  if (loading) return <Loading center />
-
   return (
     <div>
       {/* 桌面端标题（移动端顶部标题栏已显示）；标题独占一行，让右上角留给胶囊 */}
-      <h1 className="mb-4 text-lg font-semibold max-md:hidden">
+      <h1 className="page-head mb-4 text-lg font-semibold max-md:hidden">
         {t('nav.start')}
       </h1>
       {/* 顶部：分类页签（桌面）+ 搜索；移动端搜索框右侧用筛选图标弹出分类 */}
       <div className="mb-5 flex items-center gap-3 max-sm:flex-col max-sm:items-stretch">
-        <div className="flex flex-1 flex-wrap gap-1 max-sm:hidden">
-          <TabPill active={tab === ALL} onClick={() => setTab(ALL)}>
-            {t('common.all')}
-          </TabPill>
-          {groupsWithDefs.map((g) => (
-            <TabPill
-              key={g.code}
-              active={tab === g.code}
-              onClick={() => setTab(g.code)}
-            >
-              {t(g.labelKey)}
+        {loading ? (
+          <Bone className="h-9 w-72 rounded-xl max-sm:hidden" />
+        ) : (
+          <div className={cn(segmentListClass, 'max-sm:hidden')}>
+            <TabPill active={tab === ALL} onClick={() => setTab(ALL)}>
+              {t('common.all')}
             </TabPill>
-          ))}
-        </div>
-        <div className="flex w-full items-center gap-2 sm:w-64">
+            {groupsWithDefs.map((g) => (
+              <TabPill
+                key={g.code}
+                active={tab === g.code}
+                onClick={() => setTab(g.code)}
+              >
+                {t(g.labelKey)}
+              </TabPill>
+            ))}
+          </div>
+        )}
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-64">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -99,7 +102,7 @@ export function StartLauncher() {
                 aria-label={t('start.filterByCategory')}
                 className={cn(
                   'relative shrink-0 sm:hidden',
-                  tab !== ALL && 'border-primary text-primary',
+                  tab !== ALL && 'text-primary-text',
                 )}
               >
                 <ListFilter className="size-4" />
@@ -126,18 +129,29 @@ export function StartLauncher() {
 
       {error ? <ErrorBar message={error} /> : null}
 
-      {visibleGroups.length === 0 ? (
+      {loading ? (
+        <Loading className="space-y-7">
+          {[5, 3].map((count) => (
+            <section key={count}>
+              <Bone className="mb-3 h-5 w-12" />
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {Array.from({ length: count }, (_, i) => (
+                  <Bone key={i} className="h-[52px] rounded-2xl" />
+                ))}
+              </div>
+            </section>
+          ))}
+        </Loading>
+      ) : visibleGroups.length === 0 ? (
         <EmptyState
           title={t('start.empty')}
-          hint={
-            isAdmin ? t('start.emptyHintAdmin') : t('start.emptyHintUser')
-          }
+          hint={isAdmin ? t('start.emptyHintAdmin') : t('start.emptyHintUser')}
         />
       ) : (
         <div className="space-y-7">
           {visibleGroups.map((g) => (
             <section key={g.code}>
-              <h2 className="mb-3 text-sm font-medium text-muted-foreground">
+              <h2 className="mb-3 text-sm font-medium text-text-3">
                 {t(g.labelKey)}
               </h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -152,7 +166,7 @@ export function StartLauncher() {
                         search: { from: '/' },
                       })
                     }
-                    className="flex items-center gap-3 rounded-lg border bg-background px-4 py-3.5 text-left shadow-sm transition hover:border-primary/40 hover:shadow"
+                    className="flex items-center gap-3 rounded-2xl bg-block px-4 py-3.5 text-left transition-colors hover:bg-block-hover"
                   >
                     <span className="text-2xl leading-none">
                       {d.icon || '📄'}
@@ -174,7 +188,7 @@ export function StartLauncher() {
           <Link
             to="/admin/defs/$id"
             params={{ id: 'new' }}
-            className="ml-1 text-primary hover:underline"
+            className="ml-1 text-link hover:underline"
           >
             {t('start.createTemplate')}
           </Link>
@@ -194,16 +208,7 @@ function TabPill({
   children: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'rounded-md px-3 py-1.5 text-sm font-medium transition',
-        active
-          ? 'bg-primary/10 text-primary'
-          : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-      )}
-    >
+    <button type="button" onClick={onClick} className={segmentClass(active)}>
       {children}
     </button>
   )

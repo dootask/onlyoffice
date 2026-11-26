@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { Loader2, Plus, Trash2, Users, X } from 'lucide-react'
+import { Building2, Loader2, Plus, Trash2, X } from 'lucide-react'
 import { cn } from '#/lib/utils'
+import { pillClass } from '#/components/ui/controls'
 import { ApiError, uploadFile } from '#/lib/api'
 import { previewImage } from '#/lib/dootask'
 import { useT } from '#/lib/i18n/context'
@@ -23,7 +24,10 @@ import {
 import { emptyTableRow } from '#/lib/form/validate'
 import { pickUsers } from '#/lib/form/picker'
 import { useUsers } from '#/lib/use-users'
-import { UserAvatar } from '#/components/ui/user-chip'
+import { useDepts } from '#/lib/use-depts'
+import { UserAvatar, UserChip } from '#/components/ui/user-chip'
+import { DeptPicker } from '#/components/form/dept-picker'
+import { PickButton, PickedChip } from '#/components/ui/picked-chip'
 import type {
   FieldDef,
   FieldOption,
@@ -222,11 +226,15 @@ function FieldControl({
             onChange(v === SELECT_NONE ? '' : coerceOption(opts, v))
           }
         >
-          <SelectTrigger className="w-full">
+          <SelectTrigger
+            className={cn('w-full', cur === SELECT_NONE && 'text-text-4')}
+          >
             <SelectValue placeholder={ph ?? t('form.select.placeholder')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={SELECT_NONE}>{ph ?? t('form.select.placeholder')}</SelectItem>
+            <SelectItem value={SELECT_NONE}>
+              {ph ?? t('form.select.placeholder')}
+            </SelectItem>
             {opts.map((o) => (
               <SelectItem key={String(o.value)} value={String(o.value)}>
                 {o.label}
@@ -246,16 +254,17 @@ function FieldControl({
         />
       )
     case 'user':
-    case 'dept':
+    case 'dept': {
+      const Picker = field.type === 'user' ? UserField : DeptField
       return (
-        <UserField
-          kind={field.type}
+        <Picker
           value={Array.isArray(value) ? (value as Array<number>) : []}
           multiple={field.props?.multiple !== false}
           readOnly={readOnly}
           onChange={onChange}
         />
       )
+    }
     case 'file':
       return (
         <FileField
@@ -321,12 +330,7 @@ function MultiSelectField({
             type="button"
             disabled={readOnly}
             onClick={() => toggle(o.value)}
-            className={cn(
-              'rounded-full border px-3 py-1 text-sm transition-colors disabled:opacity-60',
-              active
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-input bg-background hover:bg-accent',
-            )}
+            className={pillClass(active)}
           >
             {o.label}
           </button>
@@ -338,56 +342,96 @@ function MultiSelectField({
 
 // ───────────────────────── 人员/部门 ─────────────────────────
 function UserField({
-  kind,
   value,
   multiple,
   readOnly,
   onChange,
 }: {
-  kind: 'user' | 'dept'
   value: Array<number>
   multiple: boolean
   readOnly: boolean
   onChange: (v: Array<number>) => void
 }) {
   const t = useT()
-  // 人员展示头像+昵称；部门暂无名称解析接口，回退展示 id。
-  const userOf = useUsers(kind === 'user' ? value : [])
+  const userOf = useUsers(value)
   const open = async () => {
-    if (readOnly) return
     const r = await pickUsers({ value, multiple })
     if (r.status === 'picked') onChange(r.ids)
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {value.map((id) =>
+        readOnly ? (
+          <UserChip
+            key={id}
+            user={userOf(id)}
+            card
+            className="h-7 pr-1.5 text-sm pointer-coarse:h-9"
+          />
+        ) : (
+          <PickedChip
+            key={id}
+            icon={<UserAvatar user={userOf(id)} className="size-5" />}
+            label={userOf(id).nickname}
+            onRemove={() => onChange(value.filter((x) => x !== id))}
+          />
+        ),
+      )}
+      {!readOnly ? (
+        <PickButton label={t('form.user.pick')} onClick={open} />
+      ) : value.length === 0 ? (
+        <span className="text-sm text-muted-foreground">—</span>
+      ) : null}
+    </div>
+  )
+}
+
+function DeptField({
+  value,
+  multiple,
+  readOnly,
+  onChange,
+}: {
+  value: Array<number>
+  multiple: boolean
+  readOnly: boolean
+  onChange: (v: Array<number>) => void
+}) {
+  const t = useT()
+  const [picking, setPicking] = React.useState(false)
+  const { depts } = useDepts(value.length > 0 || picking)
+  const nameOf = (id: number) =>
+    depts?.find((d) => d.id === id)?.name ?? t('form.dept.fallback', { id })
+  return (
+    <div className="flex flex-wrap items-center gap-2">
       {value.map((id) => (
-        <span
+        <PickedChip
           key={id}
-          className="inline-flex items-center gap-1.5 rounded-md bg-secondary py-1 pr-2 pl-1 text-xs text-secondary-foreground"
-        >
-          {kind === 'user' ? (
-            <UserAvatar user={userOf(id)} size="sm" className="size-5" />
-          ) : (
-            <Users className="ml-1 size-3" />
-          )}
-          <span className="max-w-32 truncate">
-            {kind === 'user' ? userOf(id).nickname : id}
-          </span>
-          {!readOnly ? (
-            <button
-              type="button"
-              onClick={() => onChange(value.filter((x) => x !== id))}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              ×
-            </button>
-          ) : null}
-        </span>
+          icon={
+            <span className="flex size-5 items-center justify-center rounded bg-primary-soft text-primary">
+              <Building2 className="size-3" />
+            </span>
+          }
+          label={depts ? nameOf(id) : '…'}
+          onRemove={
+            readOnly ? undefined : () => onChange(value.filter((x) => x !== id))
+          }
+        />
       ))}
       {!readOnly ? (
-        <Button variant="outline" size="sm" onClick={open}>
-          <Users className="size-3" /> {t('form.user.pick')}
-        </Button>
+        <>
+          <PickButton
+            label={t('form.user.pick')}
+            onClick={() => setPicking(true)}
+          />
+          <DeptPicker
+            open={picking}
+            onOpenChange={setPicking}
+            value={value}
+            multiple={multiple}
+            onPick={onChange}
+          />
+        </>
       ) : value.length === 0 ? (
         <span className="text-sm text-muted-foreground">—</span>
       ) : null}
@@ -434,7 +478,9 @@ function FileField({
         ])
       } catch (err) {
         setError(
-          err instanceof ApiError ? err.message : t('form.upload.failed', { name: f.name }),
+          err instanceof ApiError
+            ? err.message
+            : t('form.upload.failed', { name: f.name }),
         )
       } finally {
         setUploading((n) => Math.max(0, n - 1))
@@ -489,7 +535,9 @@ function FileField({
                     {!readOnly ? (
                       <button
                         type="button"
-                        onClick={() => onChange(value.filter((_, j) => j !== i))}
+                        onClick={() =>
+                          onChange(value.filter((_, j) => j !== i))
+                        }
                         className="absolute right-0 top-0 hidden rounded-bl bg-black/60 p-0.5 text-white group-hover:block"
                         aria-label={t('form.remove')}
                       >
@@ -505,7 +553,7 @@ function FileField({
             isImageFile(f) ? null : (
               <div
                 key={`${f.url}-${i}`}
-                className="flex items-center justify-between rounded-md border px-3 py-1.5 text-sm"
+                className="flex items-center justify-between rounded-md bg-fill px-3 py-1.5 text-sm"
               >
                 <a
                   href={`${f.url}?download&name=${encodeURIComponent(f.name)}`}
@@ -529,25 +577,46 @@ function FileField({
           )}
         </>
       )}
-      {error ? <p className="break-all text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <p className="break-all text-xs text-destructive">{error}</p>
+      ) : null}
       {!readOnly ? (
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground hover:bg-accent">
-          {uploading > 0 ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Plus className="size-4" />
-          )}
-          {uploading > 0 ? t('form.uploading', { n: uploading }) : t('form.addFile')}
-          <input type="file" multiple className="hidden" onChange={onPick} />
-        </label>
+        <Button asChild variant="outline" size="sm" className="cursor-pointer">
+          <label>
+            {uploading > 0 ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Plus className="size-4" />
+            )}
+            {uploading > 0
+              ? t('form.uploading', { n: uploading })
+              : t('form.addFile')}
+            <input type="file" multiple className="hidden" onChange={onPick} />
+          </label>
+        </Button>
       ) : value.length === 0 ? (
-        <span className="text-sm text-muted-foreground">{t('form.noFile')}</span>
+        <span className="text-sm text-muted-foreground">
+          {t('form.noFile')}
+        </span>
       ) : null}
     </div>
   )
 }
 
 // ───────────────────────── 明细子表（可增删行） ─────────────────────────
+/** 明细列的最小宽度（按控件需要），没列出的用 min-w-28 */
+const COLUMN_MIN_WIDTH: Partial<Record<FieldDef['type'], string>> = {
+  textarea: 'min-w-48',
+  date: 'min-w-36',
+  datetime: 'min-w-48',
+  daterange: 'min-w-72',
+  select: 'min-w-32',
+  multiselect: 'min-w-40',
+  user: 'min-w-40',
+  dept: 'min-w-40',
+  file: 'min-w-48',
+}
+
 function TableField({
   field,
   value,
@@ -574,19 +643,22 @@ function TableField({
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-md border">
+      <div className="overflow-x-auto rounded-lg bg-fill">
         <table className="w-full text-sm">
-          <thead className="bg-muted/50">
+          <thead className="text-text-3">
             <tr>
               {cols.map((c) => (
                 <th
                   key={c.key}
                   className="px-3 py-2 text-left font-medium whitespace-nowrap"
                 >
-                  {c.label}
-                  {c.required ? (
-                    <span className="ml-0.5 text-destructive">*</span>
-                  ) : null}
+                  {/* 列宽下限放在表头里撑开（表格单元格的 min-width 各浏览器不一致），窄屏横向滚动，不把控件挤坏 */}
+                  <div className={COLUMN_MIN_WIDTH[c.type] ?? 'min-w-28'}>
+                    {c.label}
+                    {c.required ? (
+                      <span className="ml-0.5 text-destructive">*</span>
+                    ) : null}
+                  </div>
                 </th>
               ))}
               {!readOnly ? <th className="w-10" /> : null}
@@ -599,12 +671,12 @@ function TableField({
                   colSpan={cols.length + (readOnly ? 0 : 1)}
                   className="px-3 py-3 text-center text-muted-foreground"
                 >
-                  暂无明细
+                  {t('form.noRows')}
                 </td>
               </tr>
             ) : null}
             {value.map((row, i) => (
-              <tr key={i} className="border-t align-top">
+              <tr key={i} className="border-t border-separator align-top">
                 {cols.map((c) => (
                   <td key={c.key} className="px-2 py-1.5">
                     <FieldControl

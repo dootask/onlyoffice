@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@dootask/tools':
-        specifier: ^1.2.7
-        version: 1.3.3
+        specifier: ^3.2.0
+        version: 3.2.0
       '@tailwindcss/vite':
         specifier: ^4.1.18
         version: 4.3.1(vite@8.0.16(@types/node@22.19.21)(jiti@2.7.0))
@@ -203,8 +203,8 @@ packages:
   '@date-fns/tz@1.5.0':
     resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
 
-  '@dootask/tools@1.3.3':
-    resolution: {integrity: sha512-Cu5tuCW2EnBBmlxAUYF93+G4Bvrc4gZIwYW/UXO+7Cs/653LqHOCn16XBKRfGurYOKFTcskONEqzHglEfuEhLQ==}
+  '@dootask/tools@3.2.0':
+    resolution: {integrity: sha512-xxzudyUsHx/uho86h+SFEzewdcQ5mo3ym7138GFxoY7gHZoiXW9/DxnuCkLuxZbpisSC9ObnPfEM1mt0y85NRQ==}
 
   '@emnapi/core@1.10.0':
     resolution: {integrity: sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw==}
@@ -3758,7 +3758,7 @@ snapshots:
 
   '@date-fns/tz@1.5.0': {}
 
-  '@dootask/tools@1.3.3': {}
+  '@dootask/tools@3.2.0': {}
 
   '@emnapi/core@1.10.0':
     dependencies:

@@ -4,17 +4,11 @@ import { ListFilter, Plus, Search } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
 import { confirmAction, useDooTask } from '#/lib/dootask'
 import { cn } from '#/lib/utils'
+import { pillClass } from '#/components/ui/controls'
 import { useT } from '#/lib/i18n/context'
 import { Button } from '#/components/ui/button'
 import { Badge } from '#/components/ui/badge'
 import { Input } from '#/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#/components/ui/select'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,7 +25,12 @@ import {
   TableRow,
 } from '#/components/ui/table'
 import { ListPager } from '#/components/ui/list-pager'
-import { EmptyState, ErrorBar, Loading, formatTime } from '#/components/ui/misc'
+import {
+  EmptyState,
+  ErrorBar,
+  TableSkeleton,
+  formatTime,
+} from '#/components/ui/misc'
 import { AdminTabs } from '#/components/admin-tabs'
 
 interface DefRow {
@@ -46,6 +45,18 @@ interface DefRow {
 }
 
 const STATUS_ALL = '__all__'
+
+/**
+ * 固定列宽：骨架和真表格一样宽，数据回来列不变；模板列占剩下的。
+ * 表格最小宽度 = 固定列（544，窄屏藏掉两列后 304）+ 模板列至少 160，再窄就横向滚动
+ */
+const TABLE_CLASS = 'table-fixed min-w-[704px] max-sm:min-w-[464px]'
+const COL_CLASS = {
+  status: 'w-24',
+  version: 'w-20 max-sm:hidden',
+  updatedAt: 'w-40 max-sm:hidden',
+  actions: 'w-52 text-right',
+}
 
 export function TemplateList() {
   const t = useT()
@@ -121,7 +132,7 @@ export function TemplateList() {
     <div>
       <AdminTabs />
       {/* 桌面端标题独占一行，让右上角留给胶囊 */}
-      <h1 className="mb-4 text-lg font-semibold max-md:hidden">
+      <h1 className="page-head mb-4 text-lg font-semibold max-md:hidden">
         {t('nav.templates')}
       </h1>
 
@@ -146,7 +157,7 @@ export function TemplateList() {
                 aria-label={t('tpl.filterByStatus')}
                 className={cn(
                   'relative shrink-0 sm:hidden',
-                  statusFilter && 'border-primary text-primary',
+                  statusFilter && 'text-primary-text',
                 )}
               >
                 <ListFilter className="size-4" />
@@ -186,20 +197,25 @@ export function TemplateList() {
             <Plus className="size-4" />
           </Button>
         </div>
-        {/* 桌面端状态下拉 */}
-        <Select
-          value={statusFilter || STATUS_ALL}
-          onValueChange={(v) => setStatusFilter(v === STATUS_ALL ? '' : v)}
-        >
-          <SelectTrigger className="w-28 max-sm:hidden">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={STATUS_ALL}>{t('common.all')}</SelectItem>
-            <SelectItem value="enabled">{t('tpl.statusEnabled')}</SelectItem>
-            <SelectItem value="disabled">{t('tpl.statusDisabled')}</SelectItem>
-          </SelectContent>
-        </Select>
+        {/* 桌面端状态筛选：胶囊按钮 */}
+        <div className="flex gap-2 max-sm:hidden">
+          {(
+            [
+              ['', 'common.all'],
+              ['enabled', 'tpl.statusEnabled'],
+              ['disabled', 'tpl.statusDisabled'],
+            ] as const
+          ).map(([value, labelKey]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setStatusFilter(value)}
+              className={pillClass(statusFilter === value)}
+            >
+              {t(labelKey)}
+            </button>
+          ))}
+        </div>
         {/* 桌面端新建 */}
         <Button
           className="ml-auto max-sm:hidden"
@@ -214,23 +230,46 @@ export function TemplateList() {
       {error ? <ErrorBar message={error} /> : null}
 
       {loading ? (
-        <Loading />
+        <TableSkeleton
+          className={TABLE_CLASS}
+          columns={[
+            { label: t('tpl.col.template'), bone: 'w-32' },
+            {
+              label: t('tpl.col.status'),
+              className: COL_CLASS.status,
+              bone: 'h-[22px] w-12 rounded-full',
+            },
+            {
+              label: t('tpl.col.version'),
+              className: COL_CLASS.version,
+              bone: 'h-3 w-6',
+            },
+            {
+              label: t('tpl.col.updatedAt'),
+              className: COL_CLASS.updatedAt,
+              bone: 'h-3 w-28',
+            },
+            { className: COL_CLASS.actions, bone: 'ml-auto h-7 w-36' },
+          ]}
+        />
       ) : rows.length === 0 ? (
         <EmptyState title={t('tpl.empty')} hint={t('tpl.emptyHint')} />
       ) : (
         <>
-          <Table>
+          <Table className={TABLE_CLASS}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('tpl.col.template')}</TableHead>
-                <TableHead>{t('tpl.col.status')}</TableHead>
-                <TableHead className="max-sm:hidden">
+                <TableHead className={COL_CLASS.status}>
+                  {t('tpl.col.status')}
+                </TableHead>
+                <TableHead className={COL_CLASS.version}>
                   {t('tpl.col.version')}
                 </TableHead>
-                <TableHead className="max-sm:hidden">
+                <TableHead className={COL_CLASS.updatedAt}>
                   {t('tpl.col.updatedAt')}
                 </TableHead>
-                <TableHead className="text-right" />
+                <TableHead className={COL_CLASS.actions} />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -241,7 +280,7 @@ export function TemplateList() {
                       <span className="text-lg leading-none">
                         {d.icon || '📄'}
                       </span>
-                      {d.name}
+                      <span className="truncate">{d.name}</span>
                     </span>
                   </TableCell>
                   <TableCell>
@@ -260,31 +299,37 @@ export function TemplateList() {
                     {formatTime(d.updated_at)}
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        navigate({
-                          to: '/admin/defs/$id',
-                          params: { id: String(d.id) },
-                        })
-                      }
-                    >
-                      {t('common.edit')}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => toggle(d)}>
-                      {d.status === 'enabled'
-                        ? t('tpl.action.disable')
-                        : t('tpl.action.enable')}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive"
-                      onClick={() => del(d)}
-                    >
-                      {t('common.delete')}
-                    </Button>
+                    <div className="inline-flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          navigate({
+                            to: '/admin/defs/$id',
+                            params: { id: String(d.id) },
+                          })
+                        }
+                      >
+                        {t('common.edit')}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => toggle(d)}
+                      >
+                        {d.status === 'enabled'
+                          ? t('tpl.action.disable')
+                          : t('tpl.action.enable')}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => del(d)}
+                      >
+                        {t('common.delete')}
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

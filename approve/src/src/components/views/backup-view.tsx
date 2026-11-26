@@ -11,7 +11,12 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table'
-import { EmptyState, ErrorBar, Loading, formatTime } from '#/components/ui/misc'
+import {
+  EmptyState,
+  ErrorBar,
+  TableSkeleton,
+  formatTime,
+} from '#/components/ui/misc'
 import { AdminTabs } from '#/components/admin-tabs'
 import { useT } from '#/lib/i18n/context'
 
@@ -25,6 +30,17 @@ function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
   return `${(n / 1024 / 1024).toFixed(1)} MB`
+}
+
+/**
+ * 固定列宽：骨架和真表格一样宽，数据回来列不变；文件名列占剩下的。
+ * 表格最小宽度 = 固定列 464 + 文件名列至少 176，再窄就横向滚动
+ */
+const TABLE_CLASS = 'table-fixed min-w-[640px]'
+const COL_CLASS = {
+  createdAt: 'w-40',
+  size: 'w-24',
+  actions: 'w-52 text-right',
 }
 
 export function BackupView() {
@@ -155,37 +171,38 @@ export function BackupView() {
     <div>
       <AdminTabs />
       {/* 桌面端标题独占一行（移动端顶部标题栏已显示） */}
-      <h1 className="text-lg font-semibold max-md:hidden">
+      <h1 className="page-head mb-4 text-lg font-semibold max-md:hidden">
         {t('backup.title')}
       </h1>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">
-        {t('backup.desc')}
-      </p>
-
-      <div className="mb-4 flex flex-wrap justify-end gap-2">
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".zip,.db"
-          className="hidden"
-          aria-label={t('backup.upload')}
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) void doUpload(file)
-          }}
-        />
-        <Button
-          variant="outline"
-          onClick={() => fileInput.current?.click()}
-          disabled={busy || maxUploadBytes === null}
-        >
-          <Upload className="size-4" />{' '}
-          {t(uploading ? 'backup.uploading' : 'backup.upload')}
-        </Button>
-        <Button onClick={doBackup} disabled={busy}>
-          <Database className="size-4" /> {t('backup.now')}
-        </Button>
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="min-w-0 flex-1 basis-60 text-sm text-text-3">
+          {t('backup.desc')}
+        </p>
+        <div className="flex shrink-0 gap-2">
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".zip,.db"
+            className="hidden"
+            aria-label={t('backup.upload')}
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void doUpload(file)
+            }}
+          />
+          <Button
+            variant="outline"
+            onClick={() => fileInput.current?.click()}
+            disabled={busy || maxUploadBytes === null}
+          >
+            <Upload className="size-4" />{' '}
+            {t(uploading ? 'backup.uploading' : 'backup.upload')}
+          </Button>
+          <Button onClick={doBackup} disabled={busy}>
+            <Database className="size-4" /> {t('backup.now')}
+          </Button>
+        </div>
       </div>
 
       {error ? <ErrorBar message={error} /> : null}
@@ -196,26 +213,47 @@ export function BackupView() {
       ) : null}
 
       {loading ? (
-        <Loading />
+        <TableSkeleton
+          rows={4}
+          className={TABLE_CLASS}
+          columns={[
+            { label: t('backup.col.name'), bone: 'w-56' },
+            {
+              label: t('backup.col.createdAt'),
+              className: COL_CLASS.createdAt,
+              bone: 'h-3 w-28',
+            },
+            {
+              label: t('backup.col.size'),
+              className: COL_CLASS.size,
+              bone: 'h-3 w-14',
+            },
+            { className: COL_CLASS.actions, bone: 'ml-auto h-7 w-36' },
+          ]}
+        />
       ) : items.length === 0 ? (
         <EmptyState
           title={t('backup.empty.title')}
           hint={t('backup.empty.hint')}
         />
       ) : (
-        <Table>
+        <Table className={TABLE_CLASS}>
           <TableHeader>
             <TableRow>
               <TableHead>{t('backup.col.name')}</TableHead>
-              <TableHead>{t('backup.col.createdAt')}</TableHead>
-              <TableHead>{t('backup.col.size')}</TableHead>
-              <TableHead className="text-right" />
+              <TableHead className={COL_CLASS.createdAt}>
+                {t('backup.col.createdAt')}
+              </TableHead>
+              <TableHead className={COL_CLASS.size}>
+                {t('backup.col.size')}
+              </TableHead>
+              <TableHead className={COL_CLASS.actions} />
             </TableRow>
           </TableHeader>
           <TableBody>
             {items.map((b) => (
               <TableRow key={b.name}>
-                <TableCell className="font-mono font-medium">
+                <TableCell className="truncate font-mono font-medium">
                   {b.name}
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground">
@@ -225,31 +263,33 @@ export function BackupView() {
                   {formatBytes(b.size)}
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => doDownload(b.name)}
-                    disabled={busy}
-                  >
-                    {t('backup.download')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => doRestore(b.name)}
-                    disabled={busy}
-                  >
-                    {t('backup.restore')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive"
-                    onClick={() => doDelete(b.name)}
-                    disabled={busy}
-                  >
-                    {t('common.delete')}
-                  </Button>
+                  <div className="inline-flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => doDownload(b.name)}
+                      disabled={busy}
+                    >
+                      {t('backup.download')}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => doRestore(b.name)}
+                      disabled={busy}
+                    >
+                      {t('backup.restore')}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => doDelete(b.name)}
+                      disabled={busy}
+                    >
+                      {t('common.delete')}
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}

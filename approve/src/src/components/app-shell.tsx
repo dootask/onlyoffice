@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import type { ComponentType } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import {
@@ -16,11 +16,10 @@ import type { LucideProps } from 'lucide-react'
 import { cn } from '#/lib/utils'
 import { useDooTask } from '#/lib/dootask'
 import { connectBackLayers } from '#/lib/back-intercept'
+import { connectHostLayout } from '#/lib/host-layout'
 import { api } from '#/lib/api'
 import { useT } from '#/lib/i18n/context'
 import type { MsgKey } from '#/lib/i18n/messages'
-import { Avatar, AvatarFallback, AvatarImage } from '#/components/ui/avatar'
-import { Badge } from '#/components/ui/badge'
 
 type Icon = ComponentType<LucideProps>
 
@@ -57,7 +56,12 @@ const SIDEBAR_GROUPS: Array<NavGroup> = [
   {
     labelKey: 'nav.group.manage',
     items: [
-      { to: '/admin/insts', labelKey: 'adminInst.title', icon: ClipboardList, adminOnly: true },
+      {
+        to: '/admin/insts',
+        labelKey: 'adminInst.title',
+        icon: ClipboardList,
+        adminOnly: true,
+      },
       { to: '/stats', labelKey: 'nav.stats', icon: BarChart3, adminOnly: true },
       {
         to: '/admin',
@@ -98,7 +102,16 @@ const BOTTOM_TABS: Array<NavItem> = [
 
 // 顶层路由（侧边栏/底部 Tab 可直达）：在这些页点返回 = 退出微应用回 DooTask；
 // 其余子页（详情 / 发起 / 模板编辑）点返回 = 应用内后退。
-const ROOT_PATHS = ['/', '/todo', '/done', '/cc', '/mine', '/stats', '/admin', '/admin/insts']
+const ROOT_PATHS = [
+  '/',
+  '/todo',
+  '/done',
+  '/cc',
+  '/mine',
+  '/stats',
+  '/admin',
+  '/admin/insts',
+]
 
 function normalize(pathname: string): string {
   const p = pathname.replace(/^\/apps\/approve/, '')
@@ -138,12 +151,30 @@ function titleKeyOf(pathname: string): MsgKey {
   return PAGE_TITLE[pathname] ?? 'app.title'
 }
 
+const ADMIN_CACHE_KEY = 'approve:isAdmin'
+
+/** 是否管理员：先用上次的结果画出管理菜单和底部「管理」页签，接口回来再更正，避免菜单晚到把页签挤动 */
 function useIsAdmin(ready: boolean): boolean {
   const [isAdmin, setIsAdmin] = useState(false)
+  useLayoutEffect(() => {
+    try {
+      setIsAdmin(localStorage.getItem(ADMIN_CACHE_KEY) === '1')
+    } catch {
+      /* 存储不可用时等接口 */
+    }
+  }, [])
   useEffect(() => {
     if (!ready) return
+    const save = (value: boolean) => {
+      setIsAdmin(value)
+      try {
+        localStorage.setItem(ADMIN_CACHE_KEY, value ? '1' : '0')
+      } catch {
+        /* 忽略 */
+      }
+    }
     api<{ isAdmin?: boolean }>('/me')
-      .then((me) => setIsAdmin(!!me.isAdmin))
+      .then((me) => save(!!me.isAdmin))
       .catch(() => setIsAdmin(false))
   }, [ready])
   return isAdmin
@@ -151,7 +182,7 @@ function useIsAdmin(ready: boolean): boolean {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useT()
-  const { user, status } = useDooTask()
+  const { status } = useDooTask()
   const isAdmin = useIsAdmin(status === 'ready')
   const raw = useRouterState({ select: (s) => s.location.pathname })
   const pathname = normalize(raw)
@@ -159,34 +190,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const from = typeof search.from === 'string' ? search.from : undefined
   // 子页高亮归属的顶层路径（侧边栏 / 底部 Tab 据此判定激活）。
   const eff = effectivePath(pathname, from)
-  const nickname =
-    user?.nickname ||
-    (user ? t('app.userFallback', { id: user.userid }) : '')
-  const avatar = user?.userimg || undefined
 
-  // 取 DooTask 安全距离（移动端刘海 / 底部 home 条）。
-  const [safe, setSafe] = useState<{ top: number; bottom: number }>({
-    top: 0,
-    bottom: 0,
-  })
-  // 打开方式切换（整页 ↔ 面板）、转屏时安全距离会变，跟着更新。
+  // 胶囊位置、安全区跟随 DooTask（写成 CSS 变量，见 lib/host-layout）。
   useEffect(() => {
     if (status !== 'ready') return
     let cancelled = false
     let dispose: (() => void) | undefined
-    const apply = (s: { top: number; bottom: number }) => {
-      if (!cancelled) setSafe({ top: s.top, bottom: s.bottom })
-    }
     import('@dootask/tools')
       .then(async (tools) => {
-        // 取安全距离给移动标题栏 / 底部 Tab 留位（胶囊由 DooTask 显示）。
-        const off = tools.onSafeAreaChange(apply)
+        const off = await connectHostLayout(tools)
         if (cancelled) off()
         else dispose = off
-        apply(await tools.getSafeArea())
       })
       .catch(() => {
-        /* 取不到 SDK 时忽略 */
+        /* 取不到 SDK 时走样式默认值 */
       })
     return () => {
       cancelled = true
@@ -201,7 +218,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let dispose: (() => void) | undefined
     import('@dootask/tools')
       .then((tools) => {
-        const off = connectBackLayers(tools.onNativeBack)
+        const off = connectBackLayers(tools)
         if (cancelled) off()
         else dispose = off
       })
@@ -237,26 +254,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [status, pathname])
 
-  const shellVars = {
-    '--sat': `${safe.top}px`,
-    '--sab': `${safe.bottom}px`,
-  } as React.CSSProperties
-
   return (
-    <div className="flex min-h-screen bg-muted/30" style={shellVars}>
-      {/* 桌面端左侧边栏 */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-background md:flex">
-        <div className="flex h-14 items-center border-b px-4">
+    <div className="flex min-h-screen">
+      {/* 桌面端左侧边栏：不铺底、不加分割线，标题和胶囊同一条中线 */}
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col md:flex">
+        {/* 子页面时跟着子页面标题行一起变矮（见 lib/host-layout） */}
+        <div className="mt-[var(--capsule-top)] flex h-[var(--capsule-height)] shrink-0 items-center px-6">
           <span className="text-base font-semibold">{t('app.title')}</span>
         </div>
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 pt-5 pb-[calc(1rem+var(--safe-area-bottom))]">
           {SIDEBAR_GROUPS.map((group, gi) => {
             const items = group.items.filter((it) => !it.adminOnly || isAdmin)
             if (items.length === 0) return null
             return (
-              <div key={gi} className="space-y-1">
+              <div key={gi} className="space-y-0.5">
                 {group.labelKey ? (
-                  <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">
+                  <p className="px-3 pb-1 text-xs text-text-3">
                     {t(group.labelKey)}
                   </p>
                 ) : null}
@@ -269,21 +282,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       key={it.to}
                       to={it.to}
                       className={cn(
-                        'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition',
+                        'flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors',
                         active
-                          ? 'bg-primary/10 text-primary'
-                          : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                          ? 'bg-fill font-medium text-foreground'
+                          : 'text-text-2 hover:bg-fill-hover hover:text-foreground',
                       )}
                     >
-                      <it.icon className="size-4 shrink-0" />
+                      <it.icon
+                        className={cn(
+                          'size-4 shrink-0',
+                          active && 'text-primary-text',
+                        )}
+                      />
                       <span className="flex-1 truncate">{t(it.labelKey)}</span>
                       {counts[it.to] ? (
-                        <Badge
-                          variant="secondary"
-                          className="h-5 min-w-5 justify-center rounded-full px-1.5 text-xs tabular-nums"
-                        >
+                        <span className="text-xs text-text-3 tabular-nums">
                           {counts[it.to]}
-                        </Badge>
+                        </span>
                       ) : null}
                     </Link>
                   )
@@ -292,38 +307,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )
           })}
         </nav>
-        {nickname ? (
-          <div className="flex items-center gap-2 border-t px-4 py-3">
-            <Avatar className="size-7">
-              {avatar ? <AvatarImage src={avatar} alt={nickname} /> : null}
-              <AvatarFallback className="text-xs">
-                {nickname.slice(0, 1)}
-              </AvatarFallback>
-            </Avatar>
-            <span className="truncate text-sm text-muted-foreground">
-              {nickname}
-            </span>
-          </div>
-        ) : null}
       </aside>
 
       {/* 主内容区 */}
-      <main className="min-w-0 flex-1 pb-[calc(4rem+var(--sab,0px))] md:pb-0">
-        {/* 移动端顶部标题栏（仅标题；返回交由各子页自身的返回控件 / 胶囊）。h-14 与桌面端表头同高。 */}
-        <div className="sticky top-0 z-30 border-b bg-background/95 pt-[var(--sat,0px)] backdrop-blur md:hidden">
-          <div className="flex h-13 items-center px-4">
-            <span className="text-base font-semibold">
+      <main className="min-w-0 flex-1 pb-[calc(3.5rem+var(--safe-area-bottom))] md:pb-[var(--safe-area-bottom)]">
+        {/* 移动端顶部标题栏：和胶囊同一条中线，右侧让出胶囊（返回交由各子页自身的返回控件 / 胶囊）；
+            下边距等于胶囊离安全区顶的距离，胶囊上下留空一致 */}
+        <div className="sticky top-0 z-30 bg-canvas pt-[var(--capsule-top)] pr-[var(--capsule-inset)] pb-[calc(var(--capsule-top)_-_var(--safe-area-top))] pl-[var(--capsule-right)] md:hidden">
+          <div className="flex h-[var(--capsule-height)] items-center">
+            <span className="truncate text-base font-semibold">
               {t(titleKeyOf(pathname))}
             </span>
           </div>
         </div>
-        <div className="mx-auto max-w-5xl px-4 pb-6 pt-5 max-sm:px-3">
+        <div className="mx-auto max-w-5xl px-[var(--capsule-right)] pt-4 pb-6 md:pt-0 md:pr-[var(--capsule-right)] md:pl-4">
           {children}
         </div>
       </main>
 
-      {/* 移动端底部 Tab */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-background pb-[var(--sab,0px)] md:hidden">
+      {/* 移动端底部 Tab：色块底，不加分割线 */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex bg-block pb-[var(--safe-area-bottom)] md:hidden">
         {BOTTOM_TABS.filter((tab) => !tab.adminOnly || isAdmin).map((tab) => {
           const active = tab.match
             ? tab.match.includes(eff)
@@ -335,8 +338,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={tab.to}
               to={tab.to}
               className={cn(
-                'flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition',
-                active ? 'text-primary' : 'text-muted-foreground',
+                'flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors',
+                active ? 'font-medium text-primary-text' : 'text-text-3',
               )}
             >
               <tab.icon className="size-5" />

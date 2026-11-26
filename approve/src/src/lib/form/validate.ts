@@ -109,16 +109,22 @@ export function validateForm(
     if (field.type === 'desc') continue
     const v = data[field.key]
 
-    if (field.required && isEmpty(field.type, v)) {
+    // 明细里一格没填的行（默认带的空行）当作没有
+    const empty =
+      field.type === 'table'
+        ? filledRows(field, v).length === 0
+        : isEmpty(field.type, v)
+    if (field.required && empty) {
       errors[field.key] = t('form.err.required', { label: field.label })
       continue
     }
-    if (isEmpty(field.type, v)) continue // 非必填且为空：跳过规则校验
+    if (empty) continue // 非必填且为空：跳过规则校验
 
     if (field.type === 'table') {
       const rows = Array.isArray(v) ? (v as Array<Record<string, unknown>>) : []
       const cols = field.columns ?? []
       rows.forEach((row, i) => {
+        if (isBlankRow(cols, row)) return
         for (const col of cols) {
           if (col.type === 'desc') continue
           const cv = (row as Record<string, unknown> | null)?.[col.key]
@@ -166,7 +172,33 @@ export function initialFormValue(schema: FormSchema): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const f of schema) {
     if (f.type === 'desc') continue
-    out[f.key] = emptyValue(f.type)
+    // 明细默认带一行空行，直接填
+    out[f.key] =
+      f.type === 'table' ? [emptyTableRow(f.columns ?? [])] : emptyValue(f.type)
+  }
+  return out
+}
+
+/** 明细行是否一格都没填 */
+function isBlankRow(columns: Array<FieldDef>, row: unknown): boolean {
+  const r = (row ?? {}) as Record<string, unknown>
+  return columns.every((c) => c.type === 'desc' || isEmpty(c.type, r[c.key]))
+}
+
+function filledRows(field: FieldDef, v: unknown): Array<unknown> {
+  if (!Array.isArray(v)) return []
+  return v.filter((row) => !isBlankRow(field.columns ?? [], row))
+}
+
+/** 提交前去掉明细里一格没填的行 */
+export function dropBlankRows(
+  schema: FormSchema,
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  const out = { ...data }
+  for (const f of schema) {
+    if (f.type === 'table' && Array.isArray(out[f.key]))
+      out[f.key] = filledRows(f, out[f.key])
   }
   return out
 }

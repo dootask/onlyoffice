@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import { api, ApiError, downloadFile } from '#/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card'
-import { ErrorBar, Loading } from '#/components/ui/misc'
+import { Bone, ErrorBar, Loading } from '#/components/ui/misc'
 import { AdminTabs } from '#/components/admin-tabs'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from '#/components/ui/select'
 import { confirmAction, warnMessage } from '#/lib/dootask'
-import { cn } from '#/lib/utils'
+import { pillClass } from '#/components/ui/controls'
 import { useT } from '#/lib/i18n/context'
 
 interface Stats {
@@ -68,8 +68,6 @@ export function StatsView() {
       .finally(() => setLoading(false))
   }, [t])
 
-  if (loading) return <Loading center />
-
   const entries = stats
     ? STATUS_ORDER.filter((s) => (stats.byStatus[s] ?? 0) > 0).map((s) => ({
         key: s,
@@ -84,33 +82,53 @@ export function StatsView() {
   return (
     <div>
       <AdminTabs />
-      {/* 标题独占一行；导出按钮另起一行（同「数据备份」），避免与右上角胶囊重叠 */}
-      <h1 className="text-lg font-semibold max-md:hidden">
+      {/* 标题独占一行，让右上角留给胶囊；说明和导出按钮放下一行 */}
+      <h1 className="page-head mb-4 text-lg font-semibold max-md:hidden">
         {t('stats.title')}
       </h1>
-      {stats ? (
-        <p className="mt-1 mb-4 text-sm text-muted-foreground">
-          {stats.scope === 'all'
-            ? t('stats.scope.all')
-            : t('stats.scope.mine')}
-          {t('stats.scope.suffix')}
-        </p>
+      {loading ? (
+        <Loading>
+          <div className="mb-4 flex min-h-8 items-center">
+            <Bone className="h-4 w-28" />
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Card key={i} className="gap-3">
+                <CardHeader>
+                  <Bone className="h-5 w-20" />
+                </CardHeader>
+                <CardContent>
+                  <Bone className="h-9 w-16" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </Loading>
       ) : null}
-      {stats?.scope === 'all' ? (
-        <div className="mb-4 flex">
-          <Button
-            className="ml-auto"
-            onClick={() => setExportOpen(true)}
-          >
-            <Download className="size-4" /> {t('stats.export')}
-          </Button>
+      {stats ? (
+        <div className="mb-4 flex min-h-8 items-center gap-3">
+          <p className="flex-1 text-sm text-text-3">
+            {stats.scope === 'all'
+              ? t('stats.scope.all')
+              : t('stats.scope.mine')}
+            {t('stats.scope.suffix')}
+          </p>
+          {stats.scope === 'all' ? (
+            <Button onClick={() => setExportOpen(true)}>
+              <Download className="size-4" /> {t('stats.export')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {error ? <ErrorBar message={error} /> : null}
       {stats ? (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <StatCard label={t('adminInst.effectiveTotal')} count={stats.total} highlight />
+            <StatCard
+              label={t('adminInst.effectiveTotal')}
+              count={stats.total}
+              highlight
+            />
             <StatCard label={t('stats.card.todo')} count={stats.todo} />
             {entries.map((e) => (
               <StatCard key={e.key} label={e.label} count={e.count} />
@@ -135,9 +153,9 @@ function StatCard({
   highlight?: boolean
 }) {
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">
+    <Card className="gap-3">
+      <CardHeader>
+        <CardTitle className="text-sm font-medium text-text-3">
           {label}
         </CardTitle>
       </CardHeader>
@@ -145,7 +163,7 @@ function StatCard({
         <span
           className={
             highlight
-              ? 'text-3xl font-semibold text-primary'
+              ? 'text-3xl font-semibold text-primary-text'
               : 'text-3xl font-semibold'
           }
         >
@@ -299,7 +317,9 @@ function ExportDialog({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">
               {t('stats.export.statusLabel')}
-              <span className="ml-2 font-normal text-muted-foreground">{t('adminInst.exportDefault')}</span>
+              <span className="ml-2 font-normal text-muted-foreground">
+                {t('adminInst.exportDefault')}
+              </span>
             </Label>
             <div className="flex flex-wrap gap-2">
               {EXPORT_STATUSES.map(([v, l]) => (
@@ -307,12 +327,7 @@ function ExportDialog({
                   key={v}
                   type="button"
                   onClick={() => toggleStatus(v)}
-                  className={cn(
-                    'rounded-full border px-3 py-1 text-sm transition-colors',
-                    statuses.has(v)
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border text-muted-foreground hover:bg-muted',
-                  )}
+                  className={pillClass(statuses.has(v))}
                 >
                   {t(l)}
                 </button>

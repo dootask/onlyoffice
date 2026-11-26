@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { Plus, Trash2, Users, X } from 'lucide-react'
+import { Plus, Trash2, X } from 'lucide-react'
+import { holdDrawerCapsule } from '#/lib/host-layout'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
@@ -26,7 +27,8 @@ import {
 } from '#/components/ui/drawer'
 import { pickUsers } from '#/lib/form/picker'
 import { useUsers } from '#/lib/use-users'
-import { UserChip } from '#/components/ui/user-chip'
+import { UserAvatar } from '#/components/ui/user-chip'
+import { PickButton, PickedChip } from '#/components/ui/picked-chip'
 import {
   addBranch,
   approveModeLabel,
@@ -193,10 +195,10 @@ function NodeCard(props: ChainProps) {
   const { t, node, onEditNode, onDeleteNode } = props
   const color =
     node.type === 'start'
-      ? 'bg-slate-500'
+      ? 'bg-fill-strong text-foreground'
       : node.type === 'approver'
-        ? 'bg-orange-500'
-        : 'bg-sky-500'
+        ? 'bg-warning-soft text-warning-text'
+        : 'bg-info-soft text-info-text'
   const title =
     node.type === 'start'
       ? t('designer.node.initiator')
@@ -204,10 +206,10 @@ function NodeCard(props: ChainProps) {
         ? t('designer.node.approver')
         : t('designer.node.cc')
   return (
-    <div className="w-60 overflow-hidden rounded-lg border bg-card shadow-sm">
+    <div className="w-60 overflow-hidden rounded-xl bg-block">
       <div
         className={cn(
-          'flex items-center px-3 py-1.5 text-xs font-medium text-white',
+          'flex items-center px-3 py-1.5 text-xs font-medium',
           color,
         )}
       >
@@ -216,7 +218,7 @@ function NodeCard(props: ChainProps) {
           <button
             type="button"
             onClick={() => onDeleteNode(node.nodeId)}
-            className="opacity-80 hover:opacity-100"
+            className="rounded-sm opacity-80 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <X className="size-3.5" />
           </button>
@@ -226,7 +228,7 @@ function NodeCard(props: ChainProps) {
         type="button"
         onClick={() => node.type !== 'start' && onEditNode(node.nodeId)}
         disabled={node.type === 'start'}
-        className="block w-full px-3 py-2.5 text-left text-sm text-muted-foreground hover:bg-accent disabled:cursor-default disabled:hover:bg-transparent"
+        className="block w-full rounded-b-xl px-3 py-2.5 text-left text-sm text-muted-foreground outline-none hover:bg-block-hover focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset disabled:cursor-default disabled:hover:bg-transparent"
       >
         {node.type === 'start'
           ? t('designer.flow.anyoneCanStart')
@@ -274,17 +276,17 @@ function RouteNode(props: ChainProps) {
       <button
         type="button"
         onClick={() => onAddBranch(node.nodeId)}
-        className="whitespace-nowrap rounded-full border bg-background px-3 py-1 text-xs hover:bg-accent"
+        className="whitespace-nowrap rounded-full bg-fill-button px-3 py-1 text-xs transition-colors hover:bg-fill-button-hover"
       >
         <Plus className="mr-1 inline size-3" />
         {t('designer.flow.addCondition')}
       </button>
-      <div className="h-4 w-px bg-border" />
+      <div className="h-4 w-px bg-fill-strong" />
       <div className="relative flex items-stretch gap-4">
         {multi ? (
           <>
-            <div className="absolute top-0 right-28 left-28 h-px bg-border" />
-            <div className="absolute bottom-0 right-28 left-28 h-px bg-border" />
+            <div className="absolute top-0 right-28 left-28 h-px bg-fill-strong" />
+            <div className="absolute bottom-0 right-28 left-28 h-px bg-fill-strong" />
           </>
         ) : null}
         {branches.map((b, i) => (
@@ -293,16 +295,16 @@ function RouteNode(props: ChainProps) {
             className="relative flex flex-col items-center pt-4"
           >
             {/* 顶部竖线：接上方合流横线（或单分支时接「添加条件」竖线） */}
-            <div className="absolute top-0 left-1/2 h-4 w-px -translate-x-1/2 bg-border" />
-            <div className="w-56 overflow-hidden rounded-lg border bg-card shadow-sm">
-              <div className="flex items-center bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white">
+            <div className="absolute top-0 left-1/2 h-4 w-px -translate-x-1/2 bg-fill-strong" />
+            <div className="w-56 overflow-hidden rounded-xl bg-block">
+              <div className="flex items-center bg-primary-soft px-3 py-1.5 text-xs font-medium text-primary-text">
                 <span className="flex-1">
                   {b.name || t('designer.branch.n', { n: i + 1 })}
                 </span>
                 <button
                   type="button"
                   onClick={() => onDeleteBranch(node.nodeId, b.nodeId)}
-                  className="opacity-80 hover:opacity-100"
+                  className="rounded-sm opacity-80 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -310,7 +312,7 @@ function RouteNode(props: ChainProps) {
               <button
                 type="button"
                 onClick={() => onEditBranch(b.nodeId)}
-                className="block w-full px-3 py-2.5 text-left text-sm text-muted-foreground hover:bg-accent"
+                className="block w-full rounded-b-xl px-3 py-2.5 text-left text-sm text-muted-foreground outline-none hover:bg-block-hover focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
               >
                 {describeBranch(b, condFields, t)}
               </button>
@@ -322,7 +324,7 @@ function RouteNode(props: ChainProps) {
             />
             {b.childNode ? <NodeChain {...props} node={b.childNode} /> : null}
             {/* 底部竖线：用 flex-1 填满到分支行底部，接下方合流横线，使长短不一的分支也对齐合流 */}
-            <div className="w-px flex-1 bg-border" />
+            <div className="w-px flex-1 bg-fill-strong" />
           </div>
         ))}
       </div>
@@ -356,13 +358,13 @@ function AddButton({
   // 用 DropdownMenu（portal 渲染），避免被画布的 overflow-x-auto 容器裁剪。
   return (
     <div className="flex flex-col items-center">
-      <div className="h-5 w-px bg-border" />
+      <div className="h-5 w-px bg-fill-strong" />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label={t('designer.flow.addNode')}
-            className="flex size-6 items-center justify-center rounded-full border bg-primary text-primary-foreground hover:bg-primary/90"
+            className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-brand-hover"
           >
             <Plus className="size-4" />
           </button>
@@ -381,7 +383,7 @@ function AddButton({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <div className="h-5 w-px bg-border" />
+      <div className="h-5 w-px bg-fill-strong" />
     </div>
   )
 }
@@ -410,6 +412,8 @@ function Drawer({
     window.setTimeout(onClose, 600)
   }, [onClose])
   useBackLayer(open, closeWithAnim)
+  // 宽屏开着时胶囊移到抽屉标题行
+  React.useEffect(() => (open ? holdDrawerCapsule() : undefined), [open])
   return (
     <DrawerRoot
       open={open}
@@ -423,17 +427,24 @@ function Drawer({
     >
       <DrawerContent
         className="flex flex-col sm:max-w-md"
-        // 取消 Esc 关闭：关闭统一交给左上角 X / 手机返回（onNativeBack）。
-        onEscapeKeyDown={(e) => e.preventDefault()}
+        // Esc 和返回一样走带动画的关闭（vaul 自己的 Esc 关闭从外部翻 open 时不一定触发 onAnimationEnd）
+        onEscapeKeyDown={(e) => {
+          e.preventDefault()
+          closeWithAnim()
+        }}
       >
-        {/* 关闭按钮放标题前面（左侧），避开右上角被胶囊遮挡 */}
-        <DrawerHeader className="flex-row items-center gap-2 space-y-0 border-b">
-          <DrawerClose className="text-muted-foreground hover:text-foreground">
+        {/* 关闭按钮放标题前面（左侧）；标题行和胶囊同一条中线，右侧让出胶囊 */}
+        <DrawerHeader className="flex-row items-center gap-2 space-y-0 p-0 pt-[var(--capsule-top)] pr-[var(--capsule-inset)] pb-3 pl-2 md:pt-[var(--drawer-capsule-top,var(--capsule-top))] md:pr-[var(--drawer-capsule-inset,var(--capsule-inset))] md:pl-4">
+          <DrawerClose className="flex size-8 shrink-0 items-center justify-center rounded-md text-text-3 transition-colors hover:bg-fill hover:text-foreground">
             <X className="size-5" />
           </DrawerClose>
-          <DrawerTitle className="text-base">{title}</DrawerTitle>
+          <DrawerTitle className="truncate text-base leading-[var(--capsule-height)]">
+            {title}
+          </DrawerTitle>
         </DrawerHeader>
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">{children}</div>
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 pt-1 pb-[calc(1rem+var(--safe-area-bottom))] md:px-6">
+          {children}
+        </div>
       </DrawerContent>
     </DrawerRoot>
   )
@@ -547,27 +558,21 @@ function NodeConfigPanel({
           <Label>{t('designer.flow.selectMembersLabel')}</Label>
           <div className="flex flex-wrap items-center gap-2">
             {(node.userIds ?? []).map((id) => (
-              <span
+              <PickedChip
                 key={id}
-                className="inline-flex items-center gap-1 rounded-md bg-secondary py-1 pr-2 pl-1 text-xs"
-              >
-                <UserChip user={userOf(id)} />
-                <button
-                  type="button"
-                  onClick={() =>
-                    onChange({
-                      userIds: (node.userIds ?? []).filter((x) => x !== id),
-                    })
-                  }
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  ×
-                </button>
-              </span>
+                icon={<UserAvatar user={userOf(id)} className="size-5" />}
+                label={userOf(id).nickname}
+                onRemove={() =>
+                  onChange({
+                    userIds: (node.userIds ?? []).filter((x) => x !== id),
+                  })
+                }
+              />
             ))}
-            <Button variant="outline" size="sm" onClick={pickUserIds}>
-              <Users className="size-3" /> {t('designer.flow.select')}
-            </Button>
+            <PickButton
+              label={t('designer.flow.select')}
+              onClick={pickUserIds}
+            />
           </div>
         </div>
       ) : null}
@@ -748,14 +753,19 @@ function BranchConfigPanel({
                     }}
                   >
                     <SelectTrigger className="h-8 w-full">
-                      <SelectValue placeholder={t('designer.flow.pleaseSelect')} />
+                      <SelectValue
+                        placeholder={t('designer.flow.pleaseSelect')}
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={COND_VALUE_NONE}>
                         {t('designer.flow.pleaseSelect')}
                       </SelectItem>
                       {field.options.map((o) => (
-                        <SelectItem key={String(o.value)} value={String(o.value)}>
+                        <SelectItem
+                          key={String(o.value)}
+                          value={String(o.value)}
+                        >
                           {o.label}
                         </SelectItem>
                       ))}
