@@ -3,6 +3,7 @@ import {
   dropBlankRows,
   emptyTableRow,
   emptyValue,
+  fitFormValue,
   initialFormValue,
   isEmpty,
   validateForm,
@@ -193,5 +194,30 @@ describe('明细默认空行', () => {
     expect(dropBlankRows(schema, data)).toEqual({
       items: [{ name: 'A', qty: '' }],
     })
+  })
+})
+
+describe('fitFormValue', () => {
+  const schema: FormSchema = [
+    { key: 'title', type: 'text', label: '标题' },
+    {
+      key: 'items',
+      type: 'table',
+      label: '明细',
+      columns: [{ key: 'name', type: 'text', label: '名称' }],
+    },
+  ]
+
+  it('只填回现在还有的字段和列，缺的用初始值', () => {
+    const out = fitFormValue(schema, {
+      title: '出差',
+      removed: 'x',
+      items: [{ name: '机票', gone: 1 }],
+    })
+    expect(out).toEqual({ title: '出差', items: [{ name: '机票' }] })
+  })
+
+  it('草稿不是对象时返回初始值', () => {
+    expect(fitFormValue(schema, null)).toEqual(initialFormValue(schema))
   })
 })

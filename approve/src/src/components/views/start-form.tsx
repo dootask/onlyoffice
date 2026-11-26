@@ -1,11 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { api, ApiError } from '#/lib/api'
 import { FormRenderer } from '#/components/form/FormRenderer'
-import { dropBlankRows, initialFormValue, validateForm } from '#/lib/form'
+import {
+  dropBlankRows,
+  fitFormValue,
+  initialFormValue,
+  validateForm,
+} from '#/lib/form'
+import { useDraft } from '#/lib/draft'
 import { Button } from '#/components/ui/button'
 import {
   Bone,
+  DraftNotice,
   ErrorBar,
   FormSkeleton,
   Loading,
@@ -51,6 +58,17 @@ export function StartForm({
       .finally(() => setLoading(false))
   }, [defId])
 
+  const pristine = useMemo(
+    () => (detail ? initialFormValue(detail.form_schema) : {}),
+    [detail],
+  )
+  const draft = useDraft(
+    detail ? `start:${detail.id}` : null,
+    value,
+    pristine,
+    (saved) => detail && setValue(fitFormValue(detail.form_schema, saved)),
+  )
+
   async function submit() {
     if (!detail) return
     const { valid, errors: errs } = validateForm(detail.form_schema, value, t)
@@ -69,6 +87,7 @@ export function StartForm({
           formData: dropBlankRows(detail.form_schema, value),
         },
       })
+      draft.discard()
       navigate({
         to: '/insts/$id',
         params: { id: String(res.id) },
@@ -122,6 +141,9 @@ export function StartForm({
         </Loading>
       ) : detail ? (
         <div className="space-y-5">
+          {draft.restored ? (
+            <DraftNotice onClear={() => setValue(pristine)} />
+          ) : null}
           <FormRenderer
             schema={detail.form_schema}
             value={value}

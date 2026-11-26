@@ -179,6 +179,35 @@ export function initialFormValue(schema: FormSchema): Record<string, unknown> {
   return out
 }
 
+/**
+ * 把草稿填回表单：只取现在还有的字段（模板改过时删掉的字段丢弃），明细行只留现在还有的列；
+ * 草稿里没有的字段用初始值
+ */
+export function fitFormValue(
+  schema: FormSchema,
+  saved: unknown,
+): Record<string, unknown> {
+  const out = initialFormValue(schema)
+  if (!saved || typeof saved !== 'object') return out
+  const data = saved as Record<string, unknown>
+  for (const f of schema) {
+    if (f.type === 'desc' || !(f.key in data)) continue
+    const v = data[f.key]
+    if (f.type !== 'table') {
+      out[f.key] = v
+    } else if (Array.isArray(v) && v.length) {
+      const columns = f.columns ?? []
+      out[f.key] = v.map((row: unknown) => {
+        const r = (row ?? {}) as Record<string, unknown>
+        const fitted = emptyTableRow(columns)
+        for (const c of columns) if (c.key in r) fitted[c.key] = r[c.key]
+        return fitted
+      })
+    }
+  }
+  return out
+}
+
 /** 明细行是否一格都没填 */
 function isBlankRow(columns: Array<FieldDef>, row: unknown): boolean {
   const r = (row ?? {}) as Record<string, unknown>

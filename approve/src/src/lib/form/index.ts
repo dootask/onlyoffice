@@ -15,6 +15,7 @@ export {
   isEmpty,
   emptyValue,
   initialFormValue,
+  fitFormValue,
   emptyTableRow,
   dropBlankRows,
 } from './validate'

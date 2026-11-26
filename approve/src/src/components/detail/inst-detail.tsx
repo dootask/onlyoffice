@@ -15,6 +15,8 @@ import { FormRenderer } from '#/components/form/FormRenderer'
 import { VoidApproval } from './void-approval'
 import { pickUsers } from '#/lib/form/picker'
 import { useUsers } from '#/lib/use-users'
+import { useDraft } from '#/lib/draft'
+import { fitFormValue } from '#/lib/form'
 import { UserAvatar, UserChip } from '#/components/ui/user-chip'
 import { Button } from '#/components/ui/button'
 import { Textarea } from '#/components/ui/textarea'
@@ -22,6 +24,7 @@ import { Badge } from '#/components/ui/badge'
 import { Alert, AlertDescription } from '#/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card'
 import {
+  DraftNotice,
   ErrorBar,
   Bone,
   FormSkeleton,
@@ -41,6 +44,11 @@ import type {
 // 引擎运行态：0待审(退回待修改)/1审批中/2通过/3拒绝/4撤回/5作废。
 const STATE_RUNNING = 1
 const STATE_RETURNED = 0
+
+const EMPTY_COMMENT: { comment: string; images: Array<FileValue> } = {
+  comment: '',
+  images: [],
+}
 
 const EVENT_LABEL: Partial<Record<string, MsgKey>> = {
   submit: 'detail.event.submit',
@@ -134,6 +142,20 @@ export function InstDetailView({
   // 退回后发起人改表单续提交。
   const [editValue, setEditValue] = useState<Record<string, unknown>>({})
 
+  // 草稿：审批意见和图片；退回后改的表单
+  useDraft(`comment:${instId}`, { comment, images }, EMPTY_COMMENT, (saved) => {
+    setComment(saved.comment)
+    setImages(saved.images)
+  })
+  const resubmitting =
+    !!data?.is_initiator && data.inst.state === STATE_RETURNED
+  const editDraft = useDraft(
+    resubmitting ? `resubmit:${instId}` : null,
+    editValue,
+    data?.form_data ?? {},
+    (saved) => data && setEditValue(fitFormValue(data.form_schema, saved)),
+  )
+
   async function load() {
     try {
       const d = await api<InstDetailData>(`/insts/${instId}`)
@@ -205,7 +227,7 @@ export function InstDetailView({
     !!data.active_task &&
     data.active_task.pending_count === data.active_task.total_approvers
   // 退回待修改：发起人 + state=0。
-  const canResubmit = is_initiator && inst.state === STATE_RETURNED
+  const canResubmit = resubmitting
 
   async function runAct(
     action: string,
@@ -288,6 +310,7 @@ export function InstDetailView({
         method: 'POST',
         json: { formData: editValue },
       })
+      editDraft.discard()
       await load()
     } catch (e) {
       setActionError(
@@ -352,6 +375,11 @@ export function InstDetailView({
                 {t('detail.returnedHint')}
               </AlertDescription>
             </Alert>
+            {editDraft.restored ? (
+              <div className="mb-3">
+                <DraftNotice onClear={() => setEditValue(data.form_data)} />
+              </div>
+            ) : null}
             <FormRenderer
               schema={data.form_schema}
               value={editValue}

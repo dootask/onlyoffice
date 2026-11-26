@@ -1,4 +1,4 @@
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, History } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useBackLayer } from '#/lib/back-intercept'
@@ -192,6 +192,25 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
         <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
       ) : null}
     </div>
+  )
+}
+
+/** 填回草稿后的提示：一行小字 + 清空 */
+export function DraftNotice({ onClear }: { onClear: () => void }) {
+  const t = useT()
+  return (
+    <p role="status" className="flex items-center gap-1.5 text-xs text-text-3">
+      <History className="size-3.5 shrink-0" />
+      {t('ui.draft.restored')}
+      <span aria-hidden>·</span>
+      <button
+        type="button"
+        onClick={onClear}
+        className="rounded text-primary-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        {t('ui.draft.clear')}
+      </button>
+    </p>
   )
 }
 

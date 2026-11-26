@@ -12,6 +12,13 @@ export const uiMisc = {
   'ui.crumb.admin': { zh: '模板管理', en: 'Templates' },
   'ui.crumb.backup': { zh: '数据备份', en: 'Backup' },
 
+  // 表单草稿。
+  'ui.draft.restored': {
+    zh: '已恢复上次没提交的内容',
+    en: 'Restored what you entered last time',
+  },
+  'ui.draft.clear': { zh: '清空', en: 'Clear' },
+
   // 流程实例状态标签。
   'ui.status.draft': { zh: '草稿', en: 'Draft' },
   'ui.status.running': { zh: '审批中', en: 'In Progress' },
