@@ -114,14 +114,14 @@
         @submit="submitSelectAlignment"></SelectAlignment>
 
     <!-- OKR详情 -->
-    <OkrDetailsModal ref="RefOkrDetails" :id="eidtId" :show="okrDetailsShow" @close="() => { okrDetailsShow = false }"
+    <OkrDetailsDrawer ref="RefOkrDetails" :id="eidtId" :show="okrDetailsShow" @close="() => { okrDetailsShow = false }"
         @edit="handleEdit" @upData="(id) => { emit('upData', id) }" @getList="() => { emit('getList') }"
-        @openDetail="handleOpenDetail"></OkrDetailsModal>
+        @openDetail="handleOpenDetail"></OkrDetailsDrawer>
 </template>
 <script setup lang="ts">
 import AlignTargetModal from '@/views/components/AlignTargetModal.vue';
 import SelectAlignment from '@/views/components/SelectAlignment.vue'
-import OkrDetailsModal from '@/views/components/OkrDetailsModal.vue';
+import OkrDetailsDrawer from '@/views/components/OkrDetailsDrawer.vue';
 import { CheckmarkSharp } from '@vicons/ionicons5'
 import utils from '@/utils/utils';
 import webTs from '@/utils/web'

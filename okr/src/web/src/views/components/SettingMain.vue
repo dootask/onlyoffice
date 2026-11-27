@@ -22,7 +22,7 @@
                 :model="formModel"
                 label-placement="left"
                 label-width="auto"
-                require-mark-placement="right-hanging"
+                require-mark-placement="left"
                 :size="'medium'"
                 :style="{ maxWidth: '640px'}"
             >

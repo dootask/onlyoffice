@@ -41,7 +41,7 @@
         </WarningPopup>
 
         <!-- OKR详情 -->
-        <OkrDetailsModal :id="okrDetailsId" @openDetail="handleOpenDetail" :show="okrDetailsShow" @getList="handleGetOkrArchive"
+        <OkrDetailsDrawer :id="okrDetailsId" @openDetail="handleOpenDetail" :show="okrDetailsShow" @getList="handleGetOkrArchive"
             @close="() => { okrDetailsShow = false }" />
 
     </div>
@@ -49,7 +49,7 @@
 <script setup lang="ts">
 import { DataTableColumn } from 'naive-ui';
 import WarningPopup from '@/views/components/WarningPopup.vue';
-import OkrDetailsModal from '@/views/components/OkrDetailsModal.vue';
+import OkrDetailsDrawer from '@/views/components/OkrDetailsDrawer.vue';
 import { getOkrArchive, okrArchiveRestore, okrDelete } from '@/api/modules/okrList'
 import utils from '@/utils/utils';
 import { useMessage } from "@/utils/messageAll"
@@ -117,7 +117,7 @@ const columns = ref<DataTableColumn[]>([
     },
     {
         title: $t('归档人员'),
-        minWidth: 180,
+        minWidth: 112,
         key: 'nickname',
         render(rowData) {
             return h('div', {
@@ -126,8 +126,8 @@ const columns = ref<DataTableColumn[]>([
     },
     {
         title: $t('操作'),
-        minWidth: 160,
-        width: 160,
+        minWidth: 140,
+        width: 140,
         key: "",
         render(rowData) {
             let arr = []

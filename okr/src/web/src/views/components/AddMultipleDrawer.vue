@@ -2,7 +2,7 @@
     <OkrDrawer
         :show="show"
         :title="$t('复盘')"
-        width="948px"
+        width="800px"
         @update:show="(value) => !value && emit('close')"
         @afterLeave="addMultipleMainRef.closeDrawer()">
         <AddMultipleMain

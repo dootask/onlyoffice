@@ -82,7 +82,7 @@ const columns = ref<DataTableColumn[]>([
     {
         title: $t('目标（O）'),
         key: 'O',
-        minWidth: 200,
+        minWidth: 170,
         rowSpan: (rowData) => (rowData.lenght),
         render(rowData) {
             let arr = []
@@ -102,12 +102,12 @@ const columns = ref<DataTableColumn[]>([
     {
         title: $t('O完成度'),
         key: 'Ocomplete',
-        minWidth: 100,
+        minWidth: 90,
         rowSpan: (rowData) => (rowData.lenght),
     },
     {
         title: $t('关键KR'),
-        minWidth: 200,
+        minWidth: 190,
         key: 'KR',
         render(rowData, index) {
             let arr = []
@@ -131,18 +131,18 @@ const columns = ref<DataTableColumn[]>([
     },
     {
         title: $t('KR完成度'),
-        minWidth: 100,
+        minWidth: 90,
         key: 'KRcomplete',
     },
     {
         title: $t('KR评分'),
-        minWidth: 100,
+        minWidth: 80,
         key: 'KRMark',
     },
     {
         title: $t('评价'),
         key: 'evaluate',
-        minWidth: 150,
+        minWidth: 130,
         render(rowData) {
             if (props.multipleId == 0) {
                 return h(NSelect, {

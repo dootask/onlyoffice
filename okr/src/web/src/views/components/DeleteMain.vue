@@ -92,7 +92,7 @@
     </div>
 
     <!-- OKR详情 -->
-    <OkrDetailsModal :id="okrDetailsId" :show="okrDetailsShow" @getList="()=>{  getList('init') }" @close="() => { okrDetailsShow = false }"/>
+    <OkrDetailsDrawer :id="okrDetailsId" :show="okrDetailsShow" @getList="()=>{  getList('init') }" @close="() => { okrDetailsShow = false }"/>
 
     <!-- 警告框 -->
     <WarningPopup v-model:show="popupShow" :loading="deleteLoadIng>0" :title="popupTitle" :content="popupContent" @close="popupShow = false" @submit="handleDelete"></WarningPopup>
@@ -137,7 +137,7 @@ import { getOwnerList ,getUserList} from '@/api/modules/created'
 import { getLeaveList, okrDelete, okrAssign } from '@/api/modules/okrList'
 import { UserStore } from '@/store/user'
 import { NButton, DataTableRowKey } from 'naive-ui'
-import OkrDetailsModal from '@/views/components/OkrDetailsModal.vue';
+import OkrDetailsDrawer from '@/views/components/OkrDetailsDrawer.vue';
 import  WarningPopup from './WarningPopup.vue';
 import { ResultDialog } from "@/api"
 import { getUserInfo } from '@/api/modules/user';

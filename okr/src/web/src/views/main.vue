@@ -7,7 +7,7 @@
         </div>
     </div>
 
-    <OkrDetailsModal
+    <OkrDetailsDrawer
         :id="globalStore.okrDetailId"
         :show="detailsShow"
         @edit="handleEdit"
@@ -22,7 +22,7 @@
 
 <script lang="ts" setup>
 import { watch } from "vue"
-import OkrDetailsModal from "@/views/components/OkrDetailsModal.vue"
+import OkrDetailsDrawer from "@/views/components/OkrDetailsDrawer.vue"
 import AddOkrsDrawer from "@/views/components/AddOkrsDrawer.vue"
 import { GlobalStore } from "@/store"
 

@@ -1,5 +1,5 @@
 <template>
-    <OkrDrawer :show="show" :title="$t('离职/删除人员') + ' OKR'" width="998px" @update:show="(value) => emit('update:show', value)">
+    <OkrDrawer :show="show" :title="$t('离职/删除人员') + ' OKR'" width="800px" @update:show="(value) => emit('update:show', value)">
         <DeleteMain @close="(e, id) => emit('close', e, id)" />
     </OkrDrawer>
 </template>

@@ -155,10 +155,10 @@
 
         <OkrLoading v-if="onscrolloading" position='onscroll'></OkrLoading>
         <!-- OKR详情 -->
-        <OkrDetailsModal ref="RefOkrDetails" :id="detailId" :show="okrDetailsShow" @openDetail="openOkrDetail" @close="() => {
+        <OkrDetailsDrawer ref="RefOkrDetails" :id="detailId" :show="okrDetailsShow" @openDetail="openOkrDetail" @close="() => {
             okrDetailsShow = false
         }
-            "></OkrDetailsModal>
+            "></OkrDetailsDrawer>
     </div>
 </template>
 
@@ -168,7 +168,7 @@ import OkrReplayDetail from "@/views/components/OkrReplayDetails.vue"
 import OkrNotDatas from "@/views/components/OkrNotDatas.vue"
 import { getReplayList } from '@/api/modules/replay'
 import { getDepartmentList } from '@/api/modules/department'
-import OkrDetailsModal from '@/views/components/OkrDetailsModal.vue';
+import OkrDetailsDrawer from '@/views/components/OkrDetailsDrawer.vue';
 import OkrLoading from '../components/OkrLoading.vue'
 import { GlobalStore } from '@/store';
 import { UserStore } from '@/store/user'

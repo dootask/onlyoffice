@@ -1,5 +1,5 @@
 <template>
-    <div class="py-16 px-24 h-[100vh] overflow-hidden">
+    <div class="h-[100vh] overflow-hidden">
         <OkrDetailsMain ref="OkrDetailsMainRef" :show="true" :single="true" :id="id" @openDetail="openDetail" />
     </div>
 </template>

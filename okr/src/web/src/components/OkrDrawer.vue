@@ -4,6 +4,7 @@
         - 标题行与 DooTask 胶囊同一条中线，右边让出胶囊；关闭在标题左边（窄屏返回箭头，宽屏 ✕）
         - 宽屏宽度为 width（最多占 90%），窄屏全屏
         - 内容区撑满剩余高度，由内容自己滚动；footer 插槽固定在滚动区下面
+        - headless：不要标题行和内容边距，由内容自己画标题栏（详情的标题栏带操作按钮）
     -->
     <n-drawer
         :show="show"
@@ -14,7 +15,7 @@
         @after-enter="emit('afterEnter')"
         @after-leave="emit('afterLeave')">
         <n-drawer-content>
-            <template #header>
+            <template v-if="!headless" #header>
                 <div class="okr-drawer-header">
                     <button class="okr-drawer-close" type="button" @click="emit('update:show', false)">
                         <n-icon class="md:hidden" size="22" :component="ChevronBack" />
@@ -23,7 +24,7 @@
                     <span class="okr-drawer-title">{{ title }}</span>
                 </div>
             </template>
-            <div class="okr-drawer-body" :class="{ 'okr-drawer-body--bare': !$slots.footer }">
+            <div class="okr-drawer-body" :class="headless ? 'okr-drawer-body--headless' : { 'okr-drawer-body--bare': !$slots.footer }">
                 <slot />
             </div>
             <template v-if="$slots.footer" #footer>
@@ -42,6 +43,7 @@ defineProps({
     show: { type: Boolean, default: false },
     title: { type: String, default: '' },
     width: { type: String, default: '600px' },
+    headless: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:show', 'afterEnter', 'afterLeave'])
@@ -134,6 +136,10 @@ const emit = defineEmits(['update:show', 'afterEnter', 'afterLeave'])
     // 没有底部按钮时内容自己让出手机底部导航条
     &--bare {
         padding-bottom: calc(var(--navigation-bar-height, 0px) + 16px);
+    }
+
+    &--headless {
+        padding: 0;
     }
 }
 
