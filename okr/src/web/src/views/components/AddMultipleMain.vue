@@ -1,21 +1,19 @@
 <template >
     <n-scrollbar class="h-full">
         <div class="flex flex-col shrink-0 h-full">
-            <h3 class="text-text-2 text-18 font-medium mb-16  hidden md:block">OKR</h3>
-            <n-data-table class="hidden md:block" :columns="columns" :data="tableData" :single-line="false" :hover="false"
-                style="--n-td-color-hover-modal:var(--fill-hover)" />
-            <div class="flex flex-col md:hidden pt-24 md:pt-0" v-if="props.data">
-                <h3 class=" text-text-2 text-14 font-normal md:font-medium flex justify-between items-center">{{
+            <h3 class="text-text text-15 font-semibold mb-12 hidden md:block">OKR</h3>
+            <n-data-table class="hidden md:block" :columns="columns" :data="tableData" :single-line="false" />
+            <div class="flex flex-col md:hidden" v-if="props.data">
+                <h3 class="text-text text-15 font-semibold flex justify-between items-center">{{
                     $t('目标（O）') }} <span class="text-primary-text">{{ props.data.progress }}%</span></h3>
                 <div
-                    class="border-solid border-[1px] border-separator rounded mt-8 md:mt-12 p-16 text-14 text-text-2 font-normal">
+                    class="rounded-[16px] bg-block mt-8 p-16 text-14 text-text">
                     {{ props.data.title }}
                 </div>
-                <h3 class="mt-16 text-text-2 text-14 font-normal md:font-medium flex justify-between items-center ">{{
-                    $t('关键KR') }}</h3>
+                <h3 class="mt-24 text-text text-15 font-semibold">{{ $t('关键KR') }}</h3>
                 <div v-for="(item, index) in tableData"
-                    class="border-solid border-[1px] border-separator rounded mt-8 md:mt-12 p-16 ">
-                    <h3 class="text-14 text-text-2 font-normal"><span class="mr-8 text-12 text-text-2 opacity-50">KR{{
+                    class="rounded-[16px] bg-block mt-8 p-16">
+                    <h3 class="text-14 text-text font-normal"><span class="mr-8 text-12 text-primary-text">KR{{
                         index +
                         1 }}</span>{{ item.KR }}</h3>
                     <div class="mt-12 flex items-center">
@@ -34,16 +32,15 @@
                     </div>
                 </div>
             </div>
-            <h3 class="text-text-2 text-16 md:text-18 font-medium mt-24">{{ $t('回顾') }}</h3>
+            <h3 class="text-text text-15 font-semibold mt-24">{{ $t('回顾') }}</h3>
             <div class="flex-auto flex flex-col shrink-0 min-h-[250px]">
                 <!-- <TEditor v-if="props.multipleId == 0" v-model:value="review" :readOnly="false"></TEditor>
                 <div v-else v-html="review"></div> -->
-                <h3 class="mt-8 md:mt-12 text-text-2 text-18 md:text-20 font-medium flex justify-between items-center ">{{
-                    $t('价值与收获') }}</h3>
+                <h3 class="mt-12 text-text-2 text-14 font-normal">{{ $t('价值与收获') }}</h3>
                 <n-input v-if="props.multipleId == 0" class="mt-8" :rows="8" v-model:value="review" type="textarea"
                     maxlength="255" show-count :placeholder="$t('我们从过程中学到了什么新东西')" />
                 <p class="mt-6 md:mt-8" v-else v-html="review"></p>
-                <h3 class="mt-16 text-text-2 text-18 md:text-20 font-medium flex justify-between items-center ">{{
+                <h3 class="mt-16 text-text-2 text-14 font-normal">{{
                     $t('问题与不足') }}</h3>
                 <n-input v-if="props.multipleId == 0" class="mt-8" :rows="8" v-model:value="problem" type="textarea"
                     maxlength="255" show-count :placeholder="$t('请描述出现的某个问题并针对该问题展开分析')" />
@@ -291,6 +288,4 @@ defineExpose({
     @apply text-12 md:text-14;
 }
 
-.n-data-table .n-data-table-th {
-    @apply bg-fill-hover;
-}</style>
+</style>
