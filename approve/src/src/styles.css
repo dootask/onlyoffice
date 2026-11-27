@@ -14,6 +14,7 @@
   /* 胶囊、安全区（lib/host-layout.ts 按 DooTask 推送写入，没有时用这里的默认值） */
   --safe-area-top: 0px;
   --safe-area-bottom: 0px;
+  --overlay-top: 0px;
   --capsule-top: 12px;
   --capsule-height: 32px;
   --capsule-right: 16px;
