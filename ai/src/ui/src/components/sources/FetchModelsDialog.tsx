@@ -96,7 +96,7 @@ export const FetchModelsDialog = ({ models, existing, onClose, onConfirm }: Prop
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent
-        className="flex max-h-[80dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0"
+        className="flex max-h-[min(80dvh,calc(100dvh-2rem-var(--overlay-top)-var(--safe-area-bottom)))] max-w-2xl flex-col gap-0 overflow-hidden p-0"
         onPointerDownOutside={(event) => event.preventDefault()}
       >
         <DialogHeader className="px-5 pb-3 pt-5">

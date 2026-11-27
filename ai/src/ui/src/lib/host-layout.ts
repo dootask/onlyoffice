@@ -11,11 +11,25 @@ const CAPSULE_VARS = ["--capsule-top", "--capsule-height", "--capsule-right", "-
 
 let supported = false
 let safeTop = 0
+let safeBottom = 0
+/** 胶囊下边离页面顶部的距离，没有胶囊时为 0 */
+let capsuleBottom = 0
 let capsuleWidth = 0
 /** 打开着的抽屉数 */
 let drawers = 0
 /** 胶囊正待在抽屉标题行的位置；DooTask 换打开方式、转屏时会自己作废，这时收到的别的位置就是默认位置 */
 let moved: { top: number; right: number } | null = null
+
+/** 弹窗、下拉从这以下开始，不被刘海和胶囊挡住：胶囊下边和顶部安全区取大的，写成 --overlay-top */
+const overlayTop = () => Math.max(safeTop, capsuleBottom)
+
+/** Radix 下拉、弹出层的碰撞边距（只能给数值，读不了 CSS 变量）：上面让开刘海和胶囊，下面让开 Home 条 */
+export const overlayCollisionPadding = () => ({
+  top: Math.max(12, overlayTop()),
+  bottom: Math.max(12, safeBottom),
+  left: 12,
+  right: 12,
+})
 
 /** 宽屏开着抽屉时胶囊移到抽屉标题行，否则回默认位置；DooTask 不支持移胶囊时抽屉和页面一样用默认位置 */
 const syncDrawerCapsule = () => {
@@ -35,7 +49,9 @@ export const applyCapsule = (rect: Rect) => {
   if (moved && rect.top === moved.top && rect.right === moved.right) return
   moved = null
   capsuleWidth = rect.width
+  capsuleBottom = rect.width ? rect.top + rect.height : 0
   const style = document.documentElement.style
+  style.setProperty("--overlay-top", `${overlayTop()}px`)
   // 没有胶囊时不写，走样式里的默认值
   if (!rect.width) {
     CAPSULE_VARS.forEach((name) => style.removeProperty(name))
@@ -50,9 +66,11 @@ export const applyCapsule = (rect: Rect) => {
 
 export const applySafeArea = (area: SafeArea) => {
   safeTop = area.top
+  safeBottom = area.bottom
   const style = document.documentElement.style
   style.setProperty("--safe-area-top", `${area.top}px`)
   style.setProperty("--safe-area-bottom", `${area.bottom}px`)
+  style.setProperty("--overlay-top", `${overlayTop()}px`)
   syncDrawerCapsule()
 }
 
