@@ -3,7 +3,6 @@
         <div class="okr-head">
             <div class="okr-left">
                 <h2>OKR {{ $t(pageTitle) }}</h2>
-                <div class="okr-app-refresh" v-if="!loadIng" @click="reLoadList"><i class="okrfont">&#xe6ae;</i></div>
             </div>
             <n-input
                 v-if="!isAnalysisTab"
@@ -73,7 +72,7 @@
                 </n-tab-pane>
                 <n-tab-pane v-if="isAdmin" :tab="'OKR ' + $t('结果分析')" name="analysis">
                     <div class="okr-scrollbar">
-                        <Analysis ref="OkrAnalysisRef" embed/>
+                        <Analysis embed/>
                     </div>
                 </n-tab-pane>
             </n-tabs>
@@ -119,7 +118,6 @@ const isDepartmentOwner = UserStore().auth().isDepartmentOwner
 
 const router = useRouter()
 const pageTitle = ref("管理")
-const loadIng = ref(false)
 const route = useRoute()
 const pageOkrRef = ref(null)
 const ICreatedRef = ref(null)
@@ -127,7 +125,6 @@ const OkrParticipantRef = ref(null)
 const OkrDepartmentRef = ref(null)
 const OkrFollowRef = ref(null)
 const OkrReplayRef = ref(null)
-const OkrAnalysisRef = ref(null)
 
 // 分析（OKR 结果）标签页：搜索框 / 新增按钮对该页无意义，需隐藏
 const isAnalysisTab = computed(() => tabsName.value === 'analysis')
@@ -180,32 +177,6 @@ const changeTabs = (e) => {
         path: route.path,
         query: { active: e }
     })
-}
-
-const reLoadList = () => {
-    loadIng.value = true;
-    //重新获取列表
-   if (tabsName.value == 'created' ) {
-        ICreatedRef.value.resetGetList('search')
-    }
-    if (tabsName.value == 'engage') {
-        OkrParticipantRef.value.resetGetList('search')
-    }
-    if (tabsName.value == 'dept') {
-        OkrDepartmentRef.value.resetGetList('search')
-    }
-    if (tabsName.value == 'attention') {
-        OkrFollowRef.value.resetGetList('search')
-    }
-    if (tabsName.value == 'review') {
-        OkrReplayRef.value.resetGetList('search')
-    }
-    if (tabsName.value == 'analysis') {
-        OkrAnalysisRef.value?.refresh()
-    }
-    setTimeout(()=>{
-        loadIng.value = false;
-    },300)
 }
 
 //编辑

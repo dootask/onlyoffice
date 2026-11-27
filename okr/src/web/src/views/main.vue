@@ -11,8 +11,7 @@
         :id="globalStore.okrDetailId"
         :show="detailsShow"
         @edit="handleEdit"
-        @close="handleCloseDetails"
-        @openDetail="handleOpenDetail"/>
+        @close="handleCloseDetails"/>
     <AddOkrsDrawer
         v-model:show="addShow"
         :edit="isEdit"
@@ -51,14 +50,6 @@ const handleEdit = (data: any) => {
     addShow.value = true
     isEdit.value = true
     editData.value = data
-}
-
-/**
- * 点击对齐目标名字再次打开
- * @param id
- */
-const handleOpenDetail = (id: any) => {
-    globalStore.okrDetailId = id
 }
 
 /**

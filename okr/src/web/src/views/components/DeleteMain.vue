@@ -8,20 +8,14 @@
                 </div>
                 <div class="flex items-center overflow-hidden" >
                     <p class="delete-box-search-title text-text-2 mr-8 font-medium">{{ $t('负责人') }}</p>
-                    <n-select v-model:value="principalValue" :options="principalOptions" :on-blur="getPrincipalList" :on-search="getPrincipalList" :class="isAdmin ? '' :'max-w-[225px] ' " class="flex-1 overflow-hidden"
+                    <n-select :reset-menu-on-options-change="false" v-model:value="principalValue" :options="principalOptions" :on-blur="getPrincipalList" :on-search="getPrincipalList" :class="isAdmin ? '' :'max-w-[225px] ' " class="flex-1 overflow-hidden"
                         filterable :placeholder="$t('全部')" clearable>
                         <template #action>
-                            <div v-if="principalLastPage > principalPage" quaternary
-                                class=" h-full w-full whitespace-nowrap text-center" @click.stop="getPrincipalList('more')">
-                                {{ $t('更多...') }}
-                            </div>
-                            <div v-else quaternary class=" h-full w-full whitespace-nowrap text-center">
-                                {{ $t('已经到底了') }}
-                            </div>
+                            <OkrSelectMore :has-more="principalLastPage > principalPage" :load="() => getPrincipalList('more')" />
                         </template>
                     </n-select>
                 </div>
-                <n-button class="search-button" :loading="tableLoadIng > 0" type="primary" size="small" @click="getList('search')">
+                <n-button class="search-button" :loading="tableLoadIng > 0" type="primary" @click="getList('search')">
                     <template #icon>
                         <i class="okrfont">&#xe6f8;</i>
                     </template>
@@ -29,7 +23,7 @@
                 </n-button>
             </div>
             <div class="delete-box-search-btn-row">
-                <n-button class="search-button" :loading="tableLoadIng > 0" type="primary" size="small" @click="getList('search')">
+                <n-button class="search-button" :loading="tableLoadIng > 0" type="primary" @click="getList('search')">
                     <template #icon>
                     <i class="okrfont">&#xe6f8;</i>
                     </template>
@@ -41,7 +35,6 @@
                     :type="tableCheckedRowKeys.length == 0 ? 'tertiary' : 'primary'"
                     :disabled="tableCheckedRowKeys.length == 0"
                     class="float-right"
-                    size="small"
                     @click="handleAssign"
                 >
                     {{ $t('批量分配') }}
@@ -108,16 +101,10 @@
                     {{ $t('分配') }} OKR
                 </h3>
             </template>
-            <n-select v-model:value="assignUserId" :options="assignOptions" :on-blur="getAssignList" :on-search="getAssignList" class="flex-1 overflow-hidden"
+            <n-select :reset-menu-on-options-change="false" v-model:value="assignUserId" :options="assignOptions" :on-blur="getAssignList" :on-search="getAssignList" class="flex-1 overflow-hidden"
                 filterable :placeholder="$t('请选择用户')" clearable>
                 <template #action>
-                    <div v-if="assignLastPage > assignPage" quaternary
-                        class=" h-full w-full whitespace-nowrap text-center" @click.stop="getAssignList('more')">
-                        {{ $t('更多...') }}
-                    </div>
-                    <div v-else quaternary class=" h-full w-full whitespace-nowrap text-center">
-                        {{ $t('已经到底了') }}
-                    </div>
+                    <OkrSelectMore :has-more="assignLastPage > assignPage" :load="() => getAssignList('more')" />
                 </template>
             </n-select>
             <template #footer>
@@ -131,6 +118,7 @@
 
 </template>
 <script setup lang="ts">
+import OkrSelectMore from '@/components/OkrSelectMore.vue'
 import { DataTableColumn } from 'naive-ui';
 import { useMessage } from "@/utils/messageAll"
 import { getOwnerList ,getUserList} from '@/api/modules/created'
@@ -262,63 +250,57 @@ const tableColumns = ref<DataTableColumn[]>([
 ])
 
 //负责人
-const getPrincipalList = (type:any) => {
-    let keyWord = '';
-    if (type == 'init' || type === false) {
-        principalPage.value = 1
-        principalOptions.value = ([
-            { label: $t('全部'), value: null }
-        ])
-    } else if(type == 'more') {
-        principalPage.value++
-    } else if(typeof type != 'object'){
-        keyWord = type + ''
-    }
-    const sendata = {
-        status: '2',
-        page: principalPage.value,
-        page_size: 20,
-        keyword: keyWord,
-    }
-    getOwnerList(sendata).then(({ data }) => {
-        principalOptions.value = data.data?.map(item=>{
-            return {
-                label: item.nickname,
-                value: item.userid,
-            }
-        }) || []
+// 搜索词，翻页时沿用
+let principalKeyword = ''
 
+const getPrincipalList = (type:any) => {
+    if (type == 'init' || type === false || typeof type == 'object') {
+        principalKeyword = ''
+        principalPage.value = 1
+    } else if (type == 'more') {
+        principalPage.value++
+    } else {
+        principalKeyword = type + ''
+        principalPage.value = 1
+    }
+    const page = principalPage.value
+    return getOwnerList({
+        status: '2',
+        page,
+        page_size: 20,
+        keyword: principalKeyword,
+    }).then(({ data }) => {
+        const list = data.data?.map(item => ({ label: item.nickname, value: item.userid })) || []
+        // 翻页接在后面，第一页（含搜索）换掉
+        principalOptions.value = page > 1 ? [...principalOptions.value, ...list] : list
         principalLastPage.value = data.last_page
     })
 }
 
+// 搜索词，翻页时沿用
+let assignKeyword = ''
+
 //用户列表
 const getAssignList = (type:any) => {
-    let keyWord = '';
-    if (type == 'init' || type === false) {
+    if (type == 'init' || type === false || typeof type == 'object') {
+        assignKeyword = ''
         assignPage.value = 1
-        assignOptions.value = ([
-            { label: $t('全部'), value: null }
-        ])
-    } else if(type == 'more') {
+    } else if (type == 'more') {
         assignPage.value++
-    } else if(typeof type != 'object'){
-        keyWord = type + ''
+    } else {
+        assignKeyword = type + ''
+        assignPage.value = 1
     }
-    const sendata = {
+    const page = assignPage.value
+    return getUserList({
         status: '2',
-        page: assignPage.value,
+        page,
         page_size: 20,
-        keyword: keyWord,
-    }
-    getUserList(sendata).then(({ data }) => {
-        assignOptions.value = data.data?.map(item=>{
-            return {
-                label: item.nickname,
-                value: item.userid,
-            }
-        }) || []
-
+        keyword: assignKeyword,
+    }).then(({ data }) => {
+        const list = data.data?.map(item => ({ label: item.nickname, value: item.userid })) || []
+        // 翻页接在后面，第一页（含搜索）换掉
+        assignOptions.value = page > 1 ? [...assignOptions.value, ...list] : list
         assignLastPage.value = data.last_page
     })
 }
@@ -423,7 +405,8 @@ onMounted(() => {
     @apply flex flex-col h-full;
 
     .delete-box-search {
-        @apply flex gap-16 items-center;
+        @apply flex items-center;
+        gap: 16px;
 
         .delete-box-search-input {
             @apply flex items-center gap-2;

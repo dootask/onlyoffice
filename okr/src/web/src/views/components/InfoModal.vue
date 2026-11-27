@@ -13,10 +13,10 @@
             <p class=" text-text-2 text-14 pl-[40px]">{{ props.content }}</p>
             <template #footer>
                 <div class="flex justify-end gap-3">
-                    <n-button quaternary size="small" @click="() => { emit('close') }">
+                    <n-button quaternary @click="() => { emit('close') }">
                         {{ $t('取消') }}
                     </n-button>
-                    <n-button type="primary" size="small"  @click="() => { emit('submit') }">
+                    <n-button type="primary"  @click="() => { emit('submit') }">
                         {{ $t('确定') }}
                     </n-button>
                 </div>

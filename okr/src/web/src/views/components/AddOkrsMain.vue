@@ -93,15 +93,15 @@
 
                                 <!-- pc -->
                                 <n-form-item-gi class="hidden md:block" :span="2" :label="$t('参与人')">
-                                    <div class="okr-fake-input w-full min-h-[32px] px-8 py-4">
-                                        <UserSelectField v-model:value="item.participant" :title="$t('选择参与人')" :placeholder="$t('请选择参与人')" :avatar-size="23" />
+                                    <div class="okr-fake-input w-full min-h-[32px] flex items-center pl-8 pr-4 py-[3px]">
+                                        <UserSelectField class="flex-1" v-model:value="item.participant" :title="$t('选择参与人')" :placeholder="$t('请选择参与人')" :avatar-size="22" clearable />
                                     </div>
                                 </n-form-item-gi>
 
                                 <!-- app -->
                                 <n-form-item-gi class="block md:hidden" :span="4" :label="$t('参与人')">
-                                    <div class="okr-fake-input w-full min-h-[32px] px-8 py-4">
-                                        <UserSelectField v-model:value="item.participant" :title="$t('选择参与人')" :placeholder="$t('请选择参与人')" :avatar-size="23" />
+                                    <div class="okr-fake-input w-full min-h-[32px] flex items-center pl-8 pr-4 py-[3px]">
+                                        <UserSelectField class="flex-1" v-model:value="item.participant" :title="$t('选择参与人')" :placeholder="$t('请选择参与人')" :avatar-size="22" clearable />
                                     </div>
                                 </n-form-item-gi>
 
@@ -135,6 +135,7 @@ import { addOkr, upDateOkr } from '@/api/modules/created'
 import { useMessage } from "@/utils/messageAll"
 import utils from "@/utils/utils";
 import { UserStore } from '@/store/user'
+import { GlobalStore } from '@/store'
 import { AlertCircleOutline } from '@vicons/ionicons5'
 import { dateRangeShortcuts } from "@/utils/datePresets"
 import { useNarrow } from "@/utils/narrow"
@@ -327,6 +328,7 @@ const handleSubmit = () => {
             upDateOkr(upData)
                 .then(({ msg }) => {
                     message.success($t('修改成功'))
+                    GlobalStore().markOkrSaved(formValue.value.id)
                     emit('close', 2, formValue.value.id)
                     emit('submit')
                 })

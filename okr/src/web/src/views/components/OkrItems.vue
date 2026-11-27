@@ -116,7 +116,7 @@
     <!-- OKR详情 -->
     <OkrDetailsDrawer ref="RefOkrDetails" :id="eidtId" :show="okrDetailsShow" @close="() => { okrDetailsShow = false }"
         @edit="handleEdit" @upData="(id) => { emit('upData', id) }" @getList="() => { emit('getList') }"
-        @openDetail="handleOpenDetail"></OkrDetailsDrawer>
+        ></OkrDetailsDrawer>
 </template>
 <script setup lang="ts">
 import AlignTargetModal from '@/views/components/AlignTargetModal.vue';
@@ -221,8 +221,8 @@ const submitSelectAlignment = (e) => {
 
 //编辑
 const handleEdit = (data) => {
+    // 编辑叠在详情上面，保存后详情自己刷新（OkrDetailsMain 监听 okrSaved）
     emit('edit', data)
-    okrDetailsShow.value = false
 }
 
 //时间

@@ -11,7 +11,7 @@
             <p class=" text-text-2 text-14 pl-[40px]">{{ props.content }}</p>
             <template #footer>
                 <div class="flex justify-end">
-                    <n-button type="primary" size="small" @click="handleClose">
+                    <n-button type="primary" @click="handleClose">
                         {{ $t('确定') }}
                     </n-button>
                 </div>

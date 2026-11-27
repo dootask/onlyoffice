@@ -4,26 +4,26 @@
         抽屉里和独立页面共用；独立页面（single）没有关闭按钮
     -->
     <div class="okr-detail">
-        <div class="okr-detail-bar">
-            <button v-if="!single" class="okr-detail-bar-btn okr-drawer-close" type="button" @click="closeModal">
-                <n-icon class="md:hidden" size="22" :component="ChevronBack" />
-                <n-icon class="max-md:hidden" size="18" :component="Close" />
+        <div class="okr-drawer-header">
+            <button v-if="!single" class="okr-drawer-icon-btn okr-drawer-close" type="button" @click="closeModal">
+                <n-icon class="md:hidden" size="24" :component="ChevronBack" />
+                <n-icon class="max-md:hidden" size="20" :component="Close" />
             </button>
-            <span class="okr-detail-bar-title" :class="{ 'okr-detail-bar-title--single': single }">{{ $t('目标详情') }}</span>
+            <span class="okr-drawer-title">{{ $t('目标详情') }}</span>
             <n-tooltip v-if="inDooTask" trigger="hover">
                 <template #trigger>
-                    <button class="okr-detail-bar-btn" type="button" :disabled="!detailData.dialog_id" @click="openComment">
+                    <button class="okr-drawer-icon-btn" type="button" :disabled="!detailData.dialog_id" @click="openComment">
                         <n-icon size="20" :component="ChatbubbleEllipsesOutline" />
                     </button>
                 </template>
                 {{ $t('打开讨论') }}
             </n-tooltip>
-            <button v-if="canEdit" class="okr-detail-bar-btn" type="button" @click="handleEdit">
+            <button v-if="canEdit" class="okr-drawer-icon-btn" type="button" @click="handleEdit">
                 <i class="okrfont text-18">&#xe779;</i>
             </button>
             <n-popover placement="bottom-end" :show="showPopover" trigger="manual" @clickoutside="handleClosePopover">
                 <template #trigger>
-                    <button class="okr-detail-bar-btn" type="button" @click="showPopover = !showPopover">
+                    <button class="okr-drawer-icon-btn" type="button" @click="showPopover = !showPopover">
                         <n-icon size="20" :component="EllipsisHorizontal" />
                     </button>
                 </template>
@@ -1031,6 +1031,13 @@ watch(() => props.show, (newValue) => {
     }
 }, { immediate: true })
 
+// 叠在上面的编辑保存了这个目标，刷新
+watch(() => globalStore.okrSaved, (saved) => {
+    if (props.show && saved.id == props.id) {
+        getDetail('')
+    }
+})
+
 watch(() => props.id, (newValue) => {
     if (newValue) {
         getDetail('')
@@ -1064,7 +1071,7 @@ defineExpose({
 <style lang="less" scoped>
 .okr-detail {
     // 左右边距：窄屏同页面（胶囊离右边的距离），宽屏 24
-    --okr-detail-gutter: 24px;
+    --okr-drawer-gutter: 24px;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -1072,68 +1079,7 @@ defineExpose({
     background: var(--canvas);
 
     @media (max-width: 767px) {
-        --okr-detail-gutter: var(--capsule-right, 16px);
-    }
-}
-
-// 标题栏 32 高、与胶囊同中线；右边让出胶囊再留 12（没有胶囊时上边距 12、右边不让）
-.okr-detail-bar {
-    display: flex;
-    align-items: center;
-    flex-shrink: 0;
-    gap: 4px;
-    height: 32px;
-    box-sizing: content-box;
-    margin-top: calc(var(--capsule-top, 28px) + var(--capsule-height, 0px) / 2 - 16px);
-    margin-bottom: 8px;
-    padding-left: calc(var(--okr-detail-gutter) - 6px);
-    padding-right: calc(var(--capsule-right, 0px) + var(--capsule-width, -12px) + 12px);
-
-    @media (max-width: 767px) {
-        padding-left: calc(var(--okr-detail-gutter) - 8px);
-    }
-}
-
-.okr-detail-bar-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 32px;
-    height: 32px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text);
-    cursor: pointer;
-
-    &:hover {
-        background: var(--fill-hover);
-    }
-
-    &:disabled {
-        color: var(--text-4);
-        cursor: not-allowed;
-    }
-}
-
-.okr-detail-bar-title {
-    flex: 1;
-    width: 0;
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-
-    // 没有关闭按钮时文字和下面的内容对齐
-    &--single {
-        padding-left: 6px;
-
-        @media (max-width: 767px) {
-            padding-left: 8px;
-        }
+        --okr-drawer-gutter: var(--capsule-right, 16px);
     }
 }
 
@@ -1150,7 +1096,7 @@ defineExpose({
 
 .okr-detail-content {
     position: relative;
-    padding: 4px var(--okr-detail-gutter) calc(var(--navigation-bar-height, 0px) + 24px);
+    padding: 8px var(--okr-drawer-gutter) calc(var(--navigation-bar-height, 0px) + 24px);
 }
 
 .okr-detail-title {

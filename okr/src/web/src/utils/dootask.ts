@@ -11,6 +11,8 @@ import {
     onSafeAreaChange,
     getCapsuleRect,
     onCapsuleChange,
+    setCapsulePosition,
+    isSupported,
     onNativeBack,
 } from "@dootask/tools"
 import type { Language, Rect, SafeArea, Theme, UserInfo } from "@dootask/tools"
@@ -40,18 +42,66 @@ export const appToken = async (): Promise<string> => {
     }
 }
 
+/** 宽屏抽屉标题行离上、离右的距离：抽屉打开时胶囊移到这里，和抽屉标题同一条中线、右边和抽屉内容对齐 */
+const DRAWER_TOP = 20
+const DRAWER_RIGHT = 24
+/** 内容和胶囊之间留的距离 */
+const CAPSULE_GAP = 12
+/** 抽屉是侧边面板的屏宽，和 OkrDrawer 的断点一致；窄屏抽屉占满屏幕，胶囊留在默认位置 */
+const wideQuery = window.matchMedia("(min-width: 768px)")
+
+let canMove = false
+let safeTop = 0
+let capsuleWidth = 0
+/** 打开着的抽屉数 */
+let drawers = 0
+/** 胶囊正待在抽屉标题行；DooTask 换打开方式、转屏时会自己作废，这时收到的别的位置就是默认位置 */
+let moved: { top: number; right: number } | null = null
+
+/** 宽屏开着抽屉时胶囊移到抽屉标题行，否则回默认位置；DooTask 不支持移胶囊时抽屉和页面一样用默认位置 */
+const syncDrawerCapsule = () => {
+    if (!canMove || !capsuleWidth) return
+    const root = document.documentElement.style
+    const top = safeTop + DRAWER_TOP
+    root.setProperty("--drawer-capsule-top", `${top}px`)
+    root.setProperty("--drawer-capsule-inset", `${DRAWER_RIGHT + capsuleWidth + CAPSULE_GAP}px`)
+    const want = drawers > 0 && wideQuery.matches ? { top, right: DRAWER_RIGHT } : null
+    if (want?.top === moved?.top && want?.right === moved?.right) return
+    moved = want
+    setCapsulePosition(want).catch(() => {})
+}
+
+/** 抽屉打开时调用，返回关闭时调用的函数：宽屏把胶囊移到抽屉标题行，最后一个抽屉关掉时移回来 */
+export const holdDrawerCapsule = (): (() => void) => {
+    drawers++
+    syncDrawerCapsule()
+    let released = false
+    return () => {
+        if (released) return
+        released = true
+        drawers--
+        syncDrawerCapsule()
+    }
+}
+
 /** 移动端安全距离写进页面用的 CSS 变量（顶部状态栏、底部导航条） */
 const applySafeArea = (area: SafeArea) => {
     const root = document.documentElement.style
+    safeTop = area.top
     root.setProperty("--status-bar-height", `${area.top}px`)
     root.setProperty("--navigation-bar-height", `${area.bottom}px`)
+    syncDrawerCapsule()
 }
 
 /**
  * 胶囊的位置写进 CSS 变量（--capsule-top 含安全距离），顶栏据此让开胶囊、和胶囊上下居中；
- * 没有胶囊（非沉浸式、独立打开）时去掉变量，样式里按默认值排
+ * 没有胶囊（非沉浸式、独立打开）时去掉变量，样式里按默认值排。
+ * 页面的变量只跟默认位置，抽屉移走胶囊时不变，抽屉后面的页面不会跳
  */
 const applyCapsule = (rect: Rect) => {
+    if (moved && rect.top === moved.top && rect.right === moved.right) return
+    moved = null
+    capsuleWidth = rect.width
     const root = document.documentElement.style
     for (const name of ["top", "right", "width", "height"] as const) {
         if (rect.width > 0) {
@@ -60,6 +110,11 @@ const applyCapsule = (rect: Rect) => {
             root.removeProperty(`--capsule-${name}`)
         }
     }
+    if (!rect.width) {
+        root.removeProperty("--drawer-capsule-top")
+        root.removeProperty("--drawer-capsule-inset")
+    }
+    syncDrawerCapsule()
 }
 
 export interface DooTaskInitData {
@@ -77,11 +132,20 @@ export const initDooTask = async (handlers: {
     onLanguage: (language: Language) => void
 }): Promise<DooTaskInitData | null> => {
     if (!(await hosted())) return null
-    const [theme, language, userInfo, safeArea, capsule] = await Promise.all([getTheme(), getLanguage(), getUserInfo(), getSafeArea(), getCapsuleRect()])
+    const [theme, language, userInfo, safeArea, capsule, movable] = await Promise.all([
+        getTheme(),
+        getLanguage(),
+        getUserInfo(),
+        getSafeArea(),
+        getCapsuleRect(),
+        isSupported("setCapsulePosition"),
+    ])
+    canMove = movable
     applySafeArea(safeArea)
     applyCapsule(capsule)
     onSafeAreaChange(applySafeArea)
     onCapsuleChange(applyCapsule)
+    wideQuery.addEventListener("change", syncDrawerCapsule)
     onThemeChange(handlers.onTheme)
     onLanguageChange(handlers.onLanguage)
     return { theme, language, userInfo }

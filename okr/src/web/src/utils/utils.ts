@@ -881,7 +881,11 @@ const utils = {
      */
     closeTopLayer(): boolean {
         const closeClass = [".okr-drawer-close", ".n-close", ".n-drawer-header__close .n-base-icon", ".n-card-header__extra .n-icon"]
-        const containers = [...document.querySelectorAll(".n-modal-container, .n-drawer-container")].reverse()
+        // 抽屉、弹窗会叠着开，按 z-index 找最上面的（Naive 每打开一层就加一），同层取 DOM 里靠后的
+        const containers = [...document.querySelectorAll(".n-modal-container, .n-drawer-container")]
+            .map((el, index) => ({ el, index, z: Number(getComputedStyle(el).zIndex) || 0 }))
+            .sort((a, b) => b.z - a.z || b.index - a.index)
+            .map(({ el }) => el)
         for (let i = 0; i < containers.length; i++) {
             const container = containers[i]
             if (container.querySelector(".n-modal-mask, .n-drawer-mask")) {

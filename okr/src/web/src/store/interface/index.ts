@@ -13,6 +13,7 @@ export interface GlobalState {
     okrEditData: any
     okrEdit: boolean
     doubleSkip: any,
+    okrSaved: { id: number, seq: number },
 }
 
 export interface UserState {

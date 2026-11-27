@@ -1,10 +1,7 @@
 <template>
     <div class="page-okr-analysis" :class="{ 'is-embed': embed }" ref="pageOkrAnalysisRef">
         <div class="page-title" v-if="!embed">
-            <div class="flex items-center">
-                <h2>{{ pageTitle }}</h2>
-                <div class="okr-app-refresh" v-if="!loadIng" @click="getData"><i class="okrfont">&#xe6ae;</i></div>
-            </div>
+            <h2>{{ pageTitle }}</h2>
         </div>
         <div class="dept-tabs" v-if="(departments.length) > 1">
             <n-tabs type="line" animated :value="tabsValue" :on-update:value="(e)=>{ tabsValue = e }">
@@ -131,7 +128,7 @@
                                         <div class="text-16 flex font-medium">{{ $t('评分率') }}
                                             <n-tooltip trigger="hover" :width="widthWindow < 768 ? 200 : 300">
                                                 <template #trigger>
-                                                    <img class="ml-8 w-15" :src="utils.apiUrl(tipsSvgfrom)" />
+                                                    <img class="ml-8 w-[15px]" :src="utils.apiUrl(tipsSvgfrom)" />
                                                 </template>
                                                 <p class="max-w-[300px]">
                                                     {{ $t('已完成评分的 OKR 所占比例，一个 OKR 里负责人与上级都完成评分，才能计为完成评分的 OKR') }}</p>
@@ -160,7 +157,7 @@
                                             {{ tabsValue == 0 ? $t('部门评分占比') : $t('个人评分占比') }}
                                             <n-tooltip trigger="hover">
                                                 <template #trigger>
-                                                    <img class="ml-8 w-15" :src="utils.apiUrl(tipsSvgfrom)" />
+                                                    <img class="ml-8 w-[15px]" :src="utils.apiUrl(tipsSvgfrom)" />
                                                 </template>
                                                 {{ tabsValue == 0 ? $t('各个部门完成 OKR 评分的所占比例') : $t('各个人员完成 OKR 评分的所占比例') }}
                                             </n-tooltip>
@@ -440,10 +437,6 @@ nextTick(() => {
     getDepartment()
 })
 
-// 供「OKR 管理」页顶部刷新按钮调用（embed 模式）
-defineExpose({
-    refresh: () => getData(),
-})
 </script>
 
 <style lang="less" scoped>

@@ -5,7 +5,7 @@
                 <p class=" text-text-2 shrink-0 font-medium">{{ $t('目标名称') }}</p><n-input v-model:value="objective" :loading="loadIng"
                     :placeholder="$t('目标名称')" clearable />
             </div>
-            <n-button :loading="loadIng" type="primary" size="small" @click="onSearch">
+            <n-button :loading="loadIng" type="primary" @click="onSearch">
                 <template #icon>
                     <i class="okrfont">&#xe6f8;</i>
                 </template>
@@ -41,7 +41,7 @@
         </WarningPopup>
 
         <!-- OKR详情 -->
-        <OkrDetailsDrawer :id="okrDetailsId" @openDetail="handleOpenDetail" :show="okrDetailsShow" @getList="handleGetOkrArchive"
+        <OkrDetailsDrawer :id="okrDetailsId" :show="okrDetailsShow" @getList="handleGetOkrArchive"
             @close="() => { okrDetailsShow = false }" />
 
     </div>
@@ -246,11 +246,6 @@ const handleDelete = () => {
         })
 }
 //点击对齐目标名字再次打开
-const handleOpenDetail = (id)=>{
-    okrDetailsId.value = id
-    okrDetailsShow.value = true
-}
-
 const onSearch = () => {
     tablePage.value = 1
     handleGetOkrArchive('');

@@ -1,41 +1,29 @@
 <template>
     <div class="flex flex-col h-full">
-        <div class="flex justify-between flex-row flex-wrap gap-x-12 gap-y-3 mb-16 mt-24">
-            <div class="flex-1 flex items-center min-w-[600px] max-w-[800px]">
-                <div class="flex-1 flex items-center overflow-hidden" v-if="(userInfo == 'admin' || okrAdminOwner)">
-                    <div  class="mb-2 mr-8 text-text-2 whitespace-nowrap font-medium">
-                        {{ $t('部门') }}
-                    </div>
-                    <n-select  v-model:value="departmentsvalue" :options="departments" clearable
-                        class="mr-16 flex-1 overflow-hidden" :placeholder="$t('全部')" />
+        <div class="flex justify-between flex-row flex-wrap gap-x-[24px] gap-y-[12px] mb-16 mt-24">
+            <div class="flex flex-wrap items-center gap-x-[16px] gap-y-[12px]">
+                <div class="flex items-center gap-[8px]" v-if="(userInfo == 'admin' || okrAdminOwner)">
+                    <div class="text-text-2 whitespace-nowrap font-medium">{{ $t('部门') }}</div>
+                    <OkrFilterSelect v-model:value="departmentsvalue" :options="departments" clearable :placeholder="$t('全部')" />
                 </div>
 
-                <div class=" flex items-center overflow-hidden" :class="(userInfo == 'admin' || okrAdminOwner) ? 'flex-1' :'' ">
-                    <div class="text-text-2 mr-8 whitespace-nowrap font-medium">
-                        {{ $t('负责人') }}
-                    </div>
-                    <n-select v-model:value="principalvalue" :options="principal" :on-search="getUser" :class="(userInfo == 'admin' || okrAdminOwner) ? '' :'max-w-[225px] ' " class="flex-1 overflow-hidden"
+                <div class="flex items-center gap-[8px]">
+                    <div class="text-text-2 whitespace-nowrap font-medium">{{ $t('负责人') }}</div>
+                    <OkrFilterSelect :reset-menu-on-options-change="false" v-model:value="principalvalue" :options="principal" :on-search="getUser"
                         filterable :placeholder="$t('全部')" clearable>
                         <template #action>
-                            <div v-if="principallast_page > principalpage" quaternary
-                                class=" h-full w-full whitespace-nowrap text-center" @click.stop="principalClick('')">
-                                {{ $t('更多...') }}
-                            </div>
-                            <div v-else quaternary class=" h-full w-full whitespace-nowrap text-center">
-                                {{ $t('已经到底了') }}
-                            </div>
+                            <OkrSelectMore :has-more="principallast_page > principalpage" :load="() => principalClick('')" />
                         </template>
-                    </n-select>
+                    </OkrFilterSelect>
                 </div>
 
-                <div class="flex items-center" :class="(userInfo == 'admin' || okrAdminOwner) ? 'flex-1' :'' ">
-                    <div class="mr-8 ml-16 whitespace-nowrap text-text-2 font-medium">{{ $t('时间') }}</div>
-                    <n-date-picker :class="(userInfo == 'admin' || okrAdminOwner) ? '' :'max-w-[225px] ' " v-model:value="daterange" value-format="yyyy-MM-dd"
+                <div class="flex items-center gap-[8px]">
+                    <div class="text-text-2 whitespace-nowrap font-medium">{{ $t('时间') }}</div>
+                    <n-date-picker class="okr-filter-daterange" v-model:value="daterange" value-format="yyyy-MM-dd"
                         type="daterange" clearable size="medium" :shortcuts="shortcuts" />
                 </div>
 
-                <n-button :loading="isloading" type="primary" size="small" class="ml-16 rounded px-16"
-                    @click="handleClick()">
+                <n-button :loading="isloading" type="primary" @click="handleClick()">
                     <template #icon>
                         <i class="okrfont" v-if="!(isloading)">&#xe72a;</i>
                     </template>
@@ -118,16 +106,10 @@
                     <div class=" whitespace-nowrap text-text-2 mb-4" :class="(userInfo == 'admin' || okrAdminOwner) ? 'mt-16' : ''">
                         {{ $t('负责人') }}
                     </div>
-                    <n-select v-model:value="principalvalue" :options="principal" :on-search="getUser" class=""
+                    <n-select :reset-menu-on-options-change="false" v-model:value="principalvalue" :options="principal" :on-search="getUser" class=""
                         filterable :placeholder="$t('全部')" clearable>
                         <template #action>
-                            <div v-if="principallast_page > principalpage" quaternary
-                                class=" h-full w-full whitespace-nowrap text-center" @click.stop="principalClick('')">
-                                {{ $t('更多...') }}
-                            </div>
-                            <div v-else quaternary class=" h-full w-full whitespace-nowrap text-center">
-                                {{ $t('已经到底了') }}
-                            </div>
+                            <OkrSelectMore :has-more="principallast_page > principalpage" :load="() => principalClick('')" />
                         </template>
                     </n-select>
 
@@ -162,6 +144,8 @@
 </template>
 
 <script lang="ts" setup>
+import OkrSelectMore from '@/components/OkrSelectMore.vue'
+import OkrFilterSelect from '@/components/OkrFilterSelect.vue'
 import OkrItems from '@/views/components/OkrItems.vue'
 import { getDepartmentOkrList } from '@/api/modules/department'
 import { getOkrDetail } from '@/api/modules/okrList'
@@ -354,7 +338,7 @@ const principalClick = (type) => {
         page_size: 20,
         keyword: keyWord.value,
     }
-    getUserList(sendata).then(({ data }) => {
+    return getUserList(sendata).then(({ data }) => {
         if (data.data) {
             data.data.map(item => {
                 principal.value.push({

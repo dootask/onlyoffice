@@ -22,6 +22,8 @@ export const GlobalStore = defineStore({
         okrEditData: null,
         okrEdit: false,
         doubleSkip: null,
+        // 最近一次保存（编辑）的目标，打开着的详情据此刷新
+        okrSaved: { id: 0, seq: 0 },
     }),
     actions: {
         async init() {
@@ -31,6 +33,9 @@ export const GlobalStore = defineStore({
         },
         openOkrDetails(id: any) {
             this.okrDetailId = id
+        },
+        markOkrSaved(id: number) {
+            this.okrSaved = { id: Number(id), seq: this.okrSaved.seq + 1 }
         },
         setBaseUrl(url: string) {
             this.baseUrl = url

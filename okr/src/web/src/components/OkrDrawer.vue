@@ -1,7 +1,7 @@
 <template>
     <!--
         右侧抽屉的统一外壳：
-        - 标题行与 DooTask 胶囊同一条中线，右边让出胶囊；关闭在标题左边（窄屏返回箭头，宽屏 ✕）
+        - 标题行样式在 assets/styles/index.less（.okr-drawer-header）；宽屏打开时胶囊移到标题行
         - 宽屏宽度为 width（最多占 90%），窄屏全屏
         - 内容区撑满剩余高度，由内容自己滚动；footer 插槽固定在滚动区下面
         - headless：不要标题行和内容边距，由内容自己画标题栏（详情的标题栏带操作按钮）
@@ -17,9 +17,9 @@
         <n-drawer-content>
             <template v-if="!headless" #header>
                 <div class="okr-drawer-header">
-                    <button class="okr-drawer-close" type="button" @click="emit('update:show', false)">
-                        <n-icon class="md:hidden" size="22" :component="ChevronBack" />
-                        <n-icon class="max-md:hidden" size="18" :component="Close" />
+                    <button class="okr-drawer-icon-btn okr-drawer-close" type="button" @click="emit('update:show', false)">
+                        <n-icon class="md:hidden" size="24" :component="ChevronBack" />
+                        <n-icon class="max-md:hidden" size="20" :component="Close" />
                     </button>
                     <span class="okr-drawer-title">{{ title }}</span>
                 </div>
@@ -38,8 +38,9 @@
 
 <script setup lang="ts">
 import { ChevronBack, Close } from '@vicons/ionicons5'
+import { holdDrawerCapsule } from '@/utils/dootask'
 
-defineProps({
+const props = defineProps({
     show: { type: Boolean, default: false },
     title: { type: String, default: '' },
     width: { type: String, default: '600px' },
@@ -47,11 +48,17 @@ defineProps({
 })
 
 const emit = defineEmits(['update:show', 'afterEnter', 'afterLeave'])
+
+// 宽屏开着时胶囊移到标题行，开始关闭就移回去
+watchEffect((onCleanup) => {
+    if (props.show) onCleanup(holdDrawerCapsule())
+})
 </script>
 
 <style lang="less">
 .okr-drawer.n-drawer {
-    width: min(var(--okr-drawer-width), 90%) !important;
+    // Less 自带 min()，会把这里算成 90%，要原样输出
+    width: ~"min(var(--okr-drawer-width), 90%)" !important;
     // 内容左右边距：窄屏同页面（胶囊离右边的距离），宽屏 24
     --okr-drawer-gutter: 24px;
     --n-header-padding: 0 !important;
@@ -80,49 +87,6 @@ const emit = defineEmits(['update:show', 'afterEnter', 'afterLeave'])
         position: relative;
         height: 100%;
     }
-}
-
-// 标题行 32 高、与胶囊同中线；右边让出胶囊再留 12（没有胶囊时上边距 12、右边不让）
-.okr-drawer-header {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    height: 32px;
-    margin-top: calc(var(--capsule-top, 28px) + var(--capsule-height, 0px) / 2 - 16px);
-    margin-bottom: 8px;
-    padding-left: calc(var(--okr-drawer-gutter) - 6px);
-    padding-right: calc(var(--capsule-right, 0px) + var(--capsule-width, -12px) + 12px);
-
-    @media (max-width: 767px) {
-        padding-left: calc(var(--okr-drawer-gutter) - 8px);
-    }
-}
-
-.okr-drawer-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text);
-    cursor: pointer;
-
-    &:hover {
-        background: var(--fill-hover);
-    }
-}
-
-.okr-drawer-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .okr-drawer-body {

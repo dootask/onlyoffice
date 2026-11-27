@@ -14,16 +14,11 @@ body {
 }
 
 /* 刷新按钮 */
-.okr-app-refresh i {
-    font-size: 16px;
-    cursor: pointer;
-    padding: 0 10px;
-    color: var(--text-3);
-}
-
 /* 触屏：输入、选择、按钮加大到高 40、圆角 10、字号 16（同主程序与应用商店；Naive 的尺寸变量写在行内，这里要 !important） */
 /* 点开选择器的假输入框（对齐目标、参与人），外观同 Naive 输入框 */
 .okr-fake-input {
+    // preflight 关着，不写的话高度会再加上内边距和边框，比 Naive 输入框高
+    box-sizing: border-box;
     background-color: var(--fill);
     border: 1px solid transparent;
     border-radius: 8px;
@@ -32,6 +27,19 @@ body {
     &:hover {
         border-color: var(--input-border-hover);
     }
+}
+
+// 输入框占位放不下时省略（Naive 默认直接截断，日期范围的「结束日期」会被截成「结束日」）
+.n-input__placeholder span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+// 筛选条的日期范围：放得下两个日期
+.okr-filter-daterange {
+    width: 248px;
 }
 
 @media (pointer: coarse) {
@@ -63,6 +71,73 @@ body {
         --n-height: 40px !important;
         --n-border-radius: 10px !important;
     }
+
+    .okr-filter-daterange {
+        width: 272px;
+    }
+}
+
+/*
+ * 抽屉标题行（独立详情页也用）：和胶囊同一条中线，右边让出胶囊再留 12；关闭在标题左边，窄屏返回箭头、宽屏 ✕
+ * 宽屏抽屉打开时胶囊移到离上 20、离右 24（utils/dootask.ts 的 holdDrawerCapsule），抽屉里的标题行跟着走
+ * 左右边距 --okr-drawer-gutter：窄屏取胶囊离右边的距离，宽屏 24；没有胶囊时右边留同样的边距
+ */
+.okr-drawer-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+    box-sizing: content-box;
+    height: var(--capsule-height, 40px);
+    padding: var(--capsule-top, 16px) calc(var(--capsule-right, var(--okr-drawer-gutter)) + var(--capsule-width, -12px) + 12px) 16px var(--okr-drawer-gutter);
+}
+
+@media (min-width: 768px) {
+    .okr-drawer .okr-drawer-header {
+        padding-top: var(--drawer-capsule-top, var(--capsule-top, 16px));
+        padding-right: var(--drawer-capsule-inset, calc(var(--capsule-right, var(--okr-drawer-gutter)) + var(--capsule-width, -12px) + 12px));
+    }
+}
+
+.okr-drawer-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 标题行的图标按钮：36 圆形，关闭按钮往左收 6，图标和下面的内容对齐 */
+.okr-drawer-icon-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: color-mix(in srgb, var(--text) 80%, transparent);
+    cursor: pointer;
+    transition: background-color 0.15s;
+
+    &:hover {
+        background: var(--fill-hover);
+    }
+
+    &:disabled {
+        color: var(--text-4);
+        background: transparent;
+        cursor: not-allowed;
+    }
+}
+
+.okr-drawer-close {
+    margin-left: -6px;
 }
 
 /* drawer样式调整  */

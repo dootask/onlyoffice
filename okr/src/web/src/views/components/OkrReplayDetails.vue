@@ -8,7 +8,7 @@
             @click="openActive(index)">
             <div class="flex items-center justify-between">
                 <h3 class="text-text-2 text-16">{{ item.okr_title }} ({{ utils.GoDateHMS(item.created_at, '/') }})</h3>
-                <img class="ml-8 w-15" :src="index == active ? utils.apiUrl(packUp) : utils.apiUrl(unfold)" />
+                <img class="ml-8 w-[15px]" :src="index == active ? utils.apiUrl(packUp) : utils.apiUrl(unfold)" />
             </div>
             <template v-if="index == active">
                 <div class="bg-block rounded-2xl overflow-hidden mt-12 md:mt-24">

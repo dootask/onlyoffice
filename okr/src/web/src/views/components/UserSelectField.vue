@@ -20,11 +20,18 @@
         <span
             v-else-if="!resolvedUsers.length && placeholder"
             class="text-14 text-text-4">{{ placeholder }}</span>
+        <div
+            v-if="clearable && !disabled && resolvedUsers.length"
+            class="okr-user-select-clear ml-auto shrink-0 flex items-center justify-center w-[24px] h-[24px] rounded-full text-text-4"
+            @click.stop="handleClear">
+            <n-icon :size="16"><CloseCircle /></n-icon>
+        </div>
     </div>
 </template>
 
 <script setup lang="ts">
 import { selectUsers, fetchUsers } from "@dootask/tools"
+import { CloseCircle } from "@vicons/ionicons5"
 
 /**
  * 选人字段：替代原本借主程序实例渲染的 UserSelect。
@@ -70,6 +77,11 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    // 有已选时右边显示清除按钮（选人弹窗里清空等于取消，清空只能走这里）
+    clearable: {
+        type: Boolean,
+        default: false,
+    },
 })
 
 const emit = defineEmits(["update:value", "change"])
@@ -98,6 +110,11 @@ const resolve = async () => {
 
 watch(ids, resolve, { immediate: true, deep: true })
 
+const handleClear = () => {
+    emit("update:value", [])
+    emit("change", [])
+}
+
 const handleOpen = async () => {
     if (props.disabled) {
         return
@@ -119,3 +136,9 @@ const handleOpen = async () => {
     }
 }
 </script>
+
+<style lang="less" scoped>
+.okr-user-select-clear:hover {
+    color: var(--text-2);
+}
+</style>
