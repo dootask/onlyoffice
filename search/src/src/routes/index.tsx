@@ -13,7 +13,7 @@ import {
   type Locale,
   type MsgKey,
 } from '#/lib/i18n'
-import type { DashboardStatus } from '#/lib/status'
+import type { CoverageRow, DashboardStatus } from '#/lib/status'
 import { Btn, Card, CardHeader, Chip, Dot, Progress } from '#/components/ui'
 import { fieldBaseClass, fieldSizeClass } from '#/components/ui/controls'
 import { cn } from '#/lib/utils'
@@ -317,11 +317,30 @@ function Coverage({
     }
   }
 
+  const stateChip = (row: CoverageRow) =>
+    row.state === 'synced' ? (
+      <Chip tone="green">{t('synced')}</Chip>
+    ) : row.state === 'offline' ? (
+      <Chip tone="red">{t('stateOffline')}</Chip>
+    ) : row.state === 'unloaded' ? (
+      <Chip tone="amber">{t('stateUnloaded')}</Chip>
+    ) : row.state === 'missing' ? (
+      <Chip tone="red">{t('missing')}</Chip>
+    ) : (
+      <Chip tone="blue">
+        {t('syncing')}
+        {row.ratePerMin ? ` · ${t('rowsPerMin', { n: fmtNum(row.ratePerMin) })}` : ''}
+        {row.etaMinutes
+          ? ` · ${t('etaAbout', { t: fmtDuration(locale, row.etaMinutes * 60) })}`
+          : ''}
+      </Chip>
+    )
+
   return (
     <Card>
       <CardHeader title={t('coverage')} hint={t('coverageHint')} />
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[560px]">
+      <div className="hidden md:block">
+        <table className="w-full text-sm">
           <thead>
             <tr className="text-xs text-text-3 border-b border-separator">
               <th className="text-left font-medium px-5 py-2 whitespace-nowrap">{t('colType')}</th>
@@ -346,23 +365,7 @@ function Coverage({
                   <Progress percent={row.percent} tone={row.state === 'synced' ? 'green' : 'blue'} />
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap">
-                  {row.state === 'synced' ? (
-                    <Chip tone="green">{t('synced')}</Chip>
-                  ) : row.state === 'offline' ? (
-                    <Chip tone="red">{t('stateOffline')}</Chip>
-                  ) : row.state === 'unloaded' ? (
-                    <Chip tone="amber">{t('stateUnloaded')}</Chip>
-                  ) : row.state === 'missing' ? (
-                    <Chip tone="red">{t('missing')}</Chip>
-                  ) : (
-                    <Chip tone="blue">
-                      {t('syncing')}
-                      {row.ratePerMin ? ` · ${t('rowsPerMin', { n: fmtNum(row.ratePerMin) })}` : ''}
-                      {row.etaMinutes
-                        ? ` · ${t('etaAbout', { t: fmtDuration(locale, row.etaMinutes * 60) })}`
-                        : ''}
-                    </Chip>
-                  )}
+                  {stateChip(row)}
                 </td>
                 <td className="px-3 py-3 text-right whitespace-nowrap">
                   <Btn className="min-w-12" busy={busy} onClick={() => void askRefill(row.type)}>
@@ -373,6 +376,30 @@ function Coverage({
             ))}
           </tbody>
         </table>
+      </div>
+      {/* 窄屏：每类一张卡片，状态 → 进度 → 数量与重灌，不用横向滚动 */}
+      <div className="md:hidden divide-y divide-separator">
+        {(status?.coverage ?? []).map((row) => (
+          <div key={row.type} className="px-5 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium text-sm whitespace-nowrap">
+                {TYPE_ICONS[row.type]} {t(TYPE_LABEL_KEYS[row.type])}
+              </span>
+              {stateChip(row)}
+            </div>
+            <div className="mt-2">
+              <Progress percent={row.percent} tone={row.state === 'synced' ? 'green' : 'blue'} />
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <span className="text-xs text-text-3 tabular-nums truncate">
+                {t('colIndexed')} {fmtNum(row.indexed)} / {t('colSource')} {fmtNum(row.source)}
+              </span>
+              <Btn className="min-w-12" busy={busy} onClick={() => void askRefill(row.type)}>
+                {t('refill')}
+              </Btn>
+            </div>
+          </div>
+        ))}
       </div>
       {deltas.length >= 2 ? (
         <div className="px-5 py-3 border-t border-separator flex items-end gap-3">
