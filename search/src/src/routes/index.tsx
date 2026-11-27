@@ -15,6 +15,8 @@ import {
 } from '#/lib/i18n'
 import type { DashboardStatus } from '#/lib/status'
 import { Btn, Card, CardHeader, Chip, Dot, Progress } from '#/components/ui'
+import { fieldBaseClass, fieldSizeClass } from '#/components/ui/controls'
+import { cn } from '#/lib/utils'
 import {
   Select,
   SelectContent,
@@ -128,20 +130,14 @@ function Dashboard() {
 
   if (authError) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 text-center text-sm text-slate-500 dark:text-neutral-400">
+      <div className="min-h-screen flex items-center justify-center p-6 text-center text-sm text-text-2">
         {authError === 403 ? t('notAdmin') : t('unauthorized')}
       </div>
     )
   }
 
   return (
-    <div
-      className="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5"
-      style={{
-        paddingTop: 'calc(var(--safe-top) + 1.25rem)',
-        paddingBottom: 'calc(var(--safe-bottom) + 1rem)',
-      }}
-    >
+    <div className="page max-w-5xl mx-auto space-y-4">
       <Header t={t} status={status} countdown={countdown} />
       <Overview t={t} locale={locale} status={status} />
       <Coverage t={t} locale={locale} status={status} refresh={refresh} showToast={showToast} />
@@ -158,11 +154,11 @@ function Dashboard() {
       </div>
       <SearchTest t={t} />
       <DangerZone t={t} refresh={refresh} showToast={showToast} />
-      <div className="text-center text-xs text-slate-300 dark:text-neutral-600 pb-2">
+      <div className="text-center text-xs text-text-4 pb-2">
         {t('adminOnly')}
       </div>
       {toast ? (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 dark:bg-neutral-100 text-white dark:text-neutral-900 text-xs rounded-full px-4 py-2 shadow-lg">
+        <div className="fixed bottom-[calc(var(--safe-area-bottom)+24px)] left-1/2 -translate-x-1/2 z-50 bg-overlay text-foreground text-xs rounded-full px-4 py-2 shadow-overlay">
           {toast}
         </div>
       ) : null}
@@ -183,16 +179,14 @@ function Header({
 }) {
   const online = status?.engine.online
   return (
-    // 右侧留白给主程序悬浮胶囊（更多/关闭）
-    <div className="flex items-center gap-3 pr-25">
-      <div className="flex items-center gap-3">
-        <h1 className="text-xl font-semibold">{t('title')}</h1>
+    // 和主程序胶囊同一条中线，右边让出胶囊
+    <div className="page-head gap-3">
+      <div className="flex items-center gap-3 min-w-0">
+        <h1 className="text-lg font-semibold truncate">{t('title')}</h1>
         {status ? (
           <span
-            className={`inline-flex items-center gap-1.5 text-xs font-medium rounded-full px-2.5 py-0.5 border ${
-              online
-                ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950 dark:border-emerald-900'
-                : 'text-red-700 bg-red-50 border-red-200 dark:text-red-400 dark:bg-red-950 dark:border-red-900'
+            className={`inline-flex items-center gap-1.5 text-xs font-medium rounded-full px-2.5 py-0.5 shrink-0 ${
+              online ? 'text-primary-text bg-primary-soft' : 'text-danger-text bg-danger-soft'
             }`}
           >
             <Dot color={online ? 'green' : 'red'} />
@@ -200,7 +194,7 @@ function Header({
           </span>
         ) : null}
       </div>
-      <div className="text-xs text-slate-400 dark:text-neutral-500 tabular-nums hidden sm:block">
+      <div className="text-xs text-text-3 tabular-nums hidden sm:block">
         {t('autoRefresh', { n: countdown })}
       </div>
     </div>
@@ -224,52 +218,52 @@ function Overview({
   const failTotal = s?.failures.total ?? 0
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-      <Card className="p-4">
-        <div className="text-xs text-slate-400 dark:text-neutral-500 mb-1">{t('cardEngine')}</div>
+      <Card className="p-5">
+        <div className="text-xs text-text-3 mb-1">{t('cardEngine')}</div>
         <div className="text-lg font-semibold truncate">
           {s ? `Manticore ${s.engine.version || '—'}` : '…'}
         </div>
-        <div className="text-xs text-slate-500 dark:text-neutral-400 mt-1 truncate">
+        <div className="text-xs text-text-2 mt-1 truncate">
           {s
             ? `${t('up')} ${fmtDuration(locale, s.engine.uptimeSec)} · ${t('disk')} ${fmtBytes(s.engine.diskBytes)}`
             : ''}
         </div>
       </Card>
-      <Card className="p-4">
-        <div className="text-xs text-slate-400 dark:text-neutral-500 mb-1">{t('cardVector')}</div>
+      <Card className="p-5">
+        <div className="text-xs text-text-3 mb-1">{t('cardVector')}</div>
         <div className="text-lg font-semibold flex items-center gap-2">
           {s ? (vs?.reachable ? t('ok') : t('unreachable')) : '…'}
           {s ? <Dot color={vs?.reachable ? 'green' : 'red'} /> : null}
         </div>
-        <div className="text-xs text-slate-500 dark:text-neutral-400 mt-1 truncate">
+        <div className="text-xs text-text-2 mt-1 truncate">
           {vs?.model || vs?.cachedModel || '—'}
           {vs?.dims ? ` · ${vs.dims} ${t('dims')}` : ''}
         </div>
         {modelMismatch ? (
-          <div className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">{t('modelMismatch')}</div>
+          <div className="text-xs text-warning-text mt-0.5">{t('modelMismatch')}</div>
         ) : null}
       </Card>
-      <Card className="p-4">
-        <div className="text-xs text-slate-400 dark:text-neutral-500 mb-1">{t('cardIndexed')}</div>
+      <Card className="p-5">
+        <div className="text-xs text-text-3 mb-1">{t('cardIndexed')}</div>
         <div className="text-lg font-semibold">
           {s ? fmtNum(s.totals.indexed) : '…'}{' '}
-          <span className="text-sm font-normal text-slate-400">{t('unit')}</span>
+          <span className="text-sm font-normal text-text-3">{t('unit')}</span>
         </div>
-        <div className="text-xs text-slate-500 dark:text-neutral-400 mt-1">
+        <div className="text-xs text-text-2 mt-1">
           {s?.totals.ratePerMin ? t('perMinNow', { n: fmtNum(s.totals.ratePerMin) }) : ''}
         </div>
       </Card>
       <Card
-        className={`p-4 ${failTotal > 0 ? 'border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/30' : ''}`}
+        className={`p-5 ${failTotal > 0 ? 'bg-warning-soft' : ''}`}
       >
-        <div className="text-xs text-slate-400 dark:text-neutral-500 mb-1">{t('cardFailures')}</div>
+        <div className="text-xs text-text-3 mb-1">{t('cardFailures')}</div>
         <div
-          className={`text-lg font-semibold ${failTotal > 0 ? 'text-amber-700 dark:text-amber-400' : ''}`}
+          className={`text-lg font-semibold ${failTotal > 0 ? 'text-warning-text' : ''}`}
         >
           {s ? fmtNum(failTotal) : '…'}{' '}
-          <span className="text-sm font-normal text-slate-400">{t('unit')}</span>
+          <span className="text-sm font-normal text-text-3">{t('unit')}</span>
         </div>
-        <div className="text-xs text-slate-500 dark:text-neutral-400 mt-1">
+        <div className="text-xs text-text-2 mt-1">
           {s
             ? failTotal > 0 && s.failures.oldestAgeSec != null
               ? `${t('oldestAgo', { t: fmtDuration(locale, s.failures.oldestAgeSec) })} · ${t('autoRetrying')}`
@@ -329,8 +323,8 @@ function Coverage({
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[560px]">
           <thead>
-            <tr className="text-xs text-slate-400 dark:text-neutral-500 border-b border-slate-100 dark:border-neutral-800">
-              <th className="text-left font-medium px-4 sm:px-5 py-2 whitespace-nowrap">{t('colType')}</th>
+            <tr className="text-xs text-text-3 border-b border-separator">
+              <th className="text-left font-medium px-5 py-2 whitespace-nowrap">{t('colType')}</th>
               <th className="text-right font-medium px-3 py-2 whitespace-nowrap">{t('colSource')}</th>
               <th className="text-right font-medium px-3 py-2 whitespace-nowrap">{t('colIndexed')}</th>
               <th className="text-left font-medium px-4 py-2 w-52">{t('colCoverage')}</th>
@@ -338,13 +332,13 @@ function Coverage({
               <th className="px-3 py-2" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-50 dark:divide-neutral-800/60">
+          <tbody className="divide-y divide-separator">
             {(status?.coverage ?? []).map((row) => (
               <tr key={row.type}>
-                <td className="px-4 sm:px-5 py-3 font-medium whitespace-nowrap">
+                <td className="px-5 py-3 font-medium whitespace-nowrap">
                   {TYPE_ICONS[row.type]} {t(TYPE_LABEL_KEYS[row.type])}
                 </td>
-                <td className="px-3 py-3 text-right text-slate-500 dark:text-neutral-400 whitespace-nowrap">
+                <td className="px-3 py-3 text-right text-text-2 whitespace-nowrap">
                   {fmtNum(row.source)}
                 </td>
                 <td className="px-3 py-3 text-right whitespace-nowrap">{fmtNum(row.indexed)}</td>
@@ -371,7 +365,7 @@ function Coverage({
                   )}
                 </td>
                 <td className="px-3 py-3 text-right whitespace-nowrap">
-                  <Btn tone="gray" className='min-w-11.5 min-h-6.5' busy={busy} onClick={() => void askRefill(row.type)}>
+                  <Btn className="min-w-12" busy={busy} onClick={() => void askRefill(row.type)}>
                     {t('refill')}
                   </Btn>
                 </td>
@@ -381,20 +375,20 @@ function Coverage({
         </table>
       </div>
       {deltas.length >= 2 ? (
-        <div className="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-neutral-800 flex items-end gap-3">
-          <span className="text-xs text-slate-400 dark:text-neutral-500 pb-0.5 shrink-0">
+        <div className="px-5 py-3 border-t border-separator flex items-end gap-3">
+          <span className="text-xs text-text-3 pb-0.5 shrink-0">
             {t('writeRate')}
           </span>
           <div className="flex items-end gap-[3px] h-8 flex-1 overflow-hidden">
             {deltas.slice(-30).map((d, i) => (
               <div
                 key={i}
-                className="w-2 bg-blue-300 dark:bg-blue-700 rounded-sm shrink-0"
+                className="w-2 bg-info/40 rounded-sm shrink-0"
                 style={{ height: `${Math.max(6, Math.round((d / maxDelta) * 100))}%` }}
               />
             ))}
           </div>
-          <span className="text-xs text-slate-500 dark:text-neutral-400 pb-0.5 shrink-0">
+          <span className="text-xs text-text-2 pb-0.5 shrink-0">
             {t('rowsPerMin', { n: fmtNum(Math.round(deltas[deltas.length - 1])) })}
           </span>
         </div>
@@ -441,7 +435,7 @@ function SyncTasks({
       <CardHeader
         title={t('syncTasks')}
         right={
-          <span className="text-xs text-slate-400 dark:text-neutral-500">
+          <span className="text-xs text-text-3">
             {cron
               ? cron.lastRunAgoSec == null
                 ? t('cronUnknown')
@@ -452,12 +446,12 @@ function SyncTasks({
           </span>
         }
       />
-      <div className="divide-y divide-slate-50 dark:divide-neutral-800/60 text-sm">
+      <div className="divide-y divide-separator text-sm">
         {(status?.syncTasks ?? []).map((task) => (
           <div
             key={task.key}
-            className={`px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2 ${
-              task.stuck ? 'bg-red-50/50 dark:bg-red-950/20' : ''
+            className={`px-5 py-2.5 flex items-center justify-between gap-2 ${
+              task.stuck ? 'bg-danger-soft' : ''
             }`}
           >
             <span className="flex items-center gap-2 flex-wrap">
@@ -467,7 +461,7 @@ function SyncTasks({
               ) : null}
             </span>
             {task.stuck ? (
-              <Btn tone="red" busy={busy} onClick={() => void clearLocks()}>
+              <Btn tone="danger" busy={busy} onClick={() => void clearLocks()}>
                 {t('clearLocks')}
               </Btn>
             ) : task.running ? (
@@ -553,18 +547,13 @@ function FailureQueue({
         title={
           <>
             {t('failureQueue')}{' '}
-            <span className="text-xs font-normal text-slate-400 ml-1">{fmtNum(total)}</span>
+            <span className="text-xs font-normal text-text-3 ml-1">{fmtNum(total)}</span>
           </>
         }
         right={
           total > 0 ? (
             <div className="flex items-center gap-2 shrink-0">
-              <Btn
-                tone="blue"
-                busy={busy}
-                className="h-8"
-                onClick={() => void askRetryAll()}
-              >
+              <Btn busy={busy} onClick={() => void askRetryAll()}>
                 {t('retryAll')}
               </Btn>
               {/* 清空是破坏性操作：收进下拉里选范围，选中后再弹确认框，避免与「重试」并排被误点 */}
@@ -573,7 +562,7 @@ function FailureQueue({
                 disabled={busy}
                 onValueChange={(v) => void askClear(v === 'all' ? undefined : v)}
               >
-                <SelectTrigger size="sm" className="px-2.5 text-xs">
+                <SelectTrigger size="sm" className="text-xs">
                   <SelectValue placeholder={t('clearQueue')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -590,7 +579,7 @@ function FailureQueue({
         }
       />
       {total > 0 ? (
-        <div className="px-4 sm:px-5 py-2 border-b border-slate-100 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-slate-400 dark:text-neutral-500">
+        <div className="px-5 py-2 border-b border-separator flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-text-3">
           <span>
             {byTypeEntries
               .map(([type, n]) => `${TYPE_ICONS[type] ?? ''} ${makeTypeLabel(t, type)} ${fmtNum(n)}`)
@@ -602,17 +591,17 @@ function FailureQueue({
         </div>
       ) : null}
       {failures.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center px-5 py-8 text-xs text-slate-400 dark:text-neutral-500">
+        <div className="flex flex-1 items-center justify-center px-5 py-8 text-xs text-text-3">
           {t('emptyQueue')} 🎉
         </div>
       ) : (
-        <div className="divide-y divide-slate-50 dark:divide-neutral-800/60 text-sm max-h-96 overflow-y-auto overscroll-contain">
+        <div className="divide-y divide-separator text-sm max-h-96 overflow-y-auto overscroll-contain">
           {failures.map((f) => (
-            <div key={f.id} className="px-4 sm:px-5 py-2.5">
+            <div key={f.id} className="px-5 py-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-xs">
                   {TYPE_ICONS[f.data_type] ?? ''} {makeTypeLabel(t, f.data_type)} #{f.data_id}{' '}
-                  <span className="text-slate-400 font-normal">
+                  <span className="text-text-3 font-normal">
                     · {f.action === 'delete' ? t('actionDelete') : t('actionSync')}
                   </span>
                 </span>
@@ -620,7 +609,7 @@ function FailureQueue({
                   <button
                     type="button"
                     disabled={busy}
-                    className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 px-1.5 disabled:opacity-50"
+                    className="text-xs text-text-3 hover:text-info-text px-1.5 pointer-coarse:py-1.5 disabled:opacity-50"
                     onClick={() =>
                       void act(() => api(`/failures/${f.id}`, { method: 'POST' }), t('retryAllDone'))
                     }
@@ -630,14 +619,14 @@ function FailureQueue({
                   <button
                     type="button"
                     disabled={busy}
-                    className="text-xs text-slate-400 hover:text-red-500 px-1.5 disabled:opacity-50"
+                    className="text-xs text-text-3 hover:text-danger-text px-1.5 pointer-coarse:py-1.5 disabled:opacity-50"
                     onClick={() => void act(() => api(`/failures/${f.id}`, { method: 'DELETE' }))}
                   >
                     {t('del')}
                   </button>
                 </span>
               </div>
-              <div className="text-xs text-slate-400 dark:text-neutral-500 mt-0.5 truncate">
+              <div className="text-xs text-text-3 mt-0.5 truncate">
                 {f.error_message || '—'} · {t('retriedTimes', { n: f.retry_count })} ·{' '}
                 {f.nextRetryInMinutes > 0
                   ? t('nextRetryIn', { n: f.nextRetryInMinutes })
@@ -683,14 +672,14 @@ function SearchTest({ t }: { t: T }) {
   return (
     <Card>
       <CardHeader title={t('searchTest')} hint={t('searchTestHint')} />
-      <div className="p-4 sm:p-5 space-y-4">
+      <div className="px-5 pb-5 space-y-4">
         {/* flex-wrap：空间不够时控件组整体换行，输入框靠 min-w 保住宽度不被挤压 */}
         <div className="flex flex-wrap gap-2">
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void run()}
-            className="flex-1 min-w-56 h-9 text-sm border border-slate-200 dark:border-neutral-700 bg-transparent rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            className={cn(fieldBaseClass, fieldSizeClass, 'flex-1 min-w-56')}
             placeholder={t('queryPlaceholder')}
           />
           <div className="flex gap-2">
@@ -716,34 +705,34 @@ function SearchTest({ t }: { t: T }) {
                 <SelectItem value="vector">{t('modeVector')}</SelectItem>
               </SelectContent>
             </Select>
-            <Btn tone="primary" busy={busy} onClick={() => void run()} className="px-4 h-9 min-w-15">
+            <Btn tone="primary" size="default" busy={busy} onClick={() => void run()} className="min-w-15">
               {t('search')}
             </Btn>
           </div>
         </div>
         {busy ? (
           <div className="flex items-center justify-center py-6">
-            <Loader2 className="size-5 animate-spin text-slate-400 dark:text-neutral-500" />
+            <Loader2 className="size-5 animate-spin text-text-3" />
           </div>
         ) : hits !== null ? (
           hits.length === 0 ? (
-            <div className="text-center text-xs text-slate-400 py-4">{t('noHits')}</div>
+            <div className="text-center text-xs text-text-3 py-4">{t('noHits')}</div>
           ) : (
             <div className="space-y-2">
-              <div className="text-xs text-slate-400">{t('tookMs', { n: tookMs })}</div>
+              <div className="text-xs text-text-3">{t('tookMs', { n: tookMs })}</div>
               {hits.map((h, i) => (
                 <div
                   key={`${h.id}-${i}`}
-                  className="flex items-center gap-3 text-sm border border-slate-100 dark:border-neutral-800 rounded-lg px-3 py-2"
+                  className="flex items-center gap-3 text-sm bg-fill rounded-lg px-3 py-2"
                 >
-                  <span className="text-xs text-slate-400 shrink-0">#{i + 1}</span>
+                  <span className="text-xs text-text-3 shrink-0">#{i + 1}</span>
                   <span className="flex-1 truncate">{h.snippet || `id=${h.id}`}</span>
-                  <span className="text-xs text-slate-400 shrink-0 hidden sm:inline">
+                  <span className="text-xs text-text-3 shrink-0 hidden sm:inline">
                     {srcLabel(h.source)} {h.score.toFixed(2)}
                   </span>
-                  <div className="w-16 h-1.5 bg-slate-100 dark:bg-neutral-800 rounded-full shrink-0 hidden sm:block">
+                  <div className="w-16 h-1.5 bg-fill-button rounded-full shrink-0 hidden sm:block">
                     <div
-                      className={`h-full rounded-full ${h.source === 'fulltext' ? 'bg-blue-500' : 'bg-violet-500'}`}
+                      className={`h-full rounded-full ${h.source === 'fulltext' ? 'bg-info' : 'bg-primary'}`}
                       style={{ width: `${Math.min(100, Math.round(h.score * 100))}%` }}
                     />
                   </div>
@@ -797,20 +786,21 @@ function DangerZone({
   }
 
   return (
-    <Card className="border-red-200 dark:border-red-900">
-      <div className="px-4 sm:px-5 py-3.5 border-b border-red-100 dark:border-red-950">
-        <h2 className="text-sm font-semibold text-red-700 dark:text-red-400">{t('dangerZone')}</h2>
+    <Card>
+      <div className="px-5 h-14 flex items-center">
+        <h2 className="text-sm font-semibold text-danger-text">{t('dangerZone')}</h2>
       </div>
-      <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="px-5 pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="text-sm font-medium">{t('rebuildTitle')}</div>
-          <div className="text-xs text-slate-400 dark:text-neutral-500 mt-0.5">{t('rebuildDesc')}</div>
+          <div className="text-xs text-text-3 mt-0.5">{t('rebuildDesc')}</div>
         </div>
         <Btn
-          tone="red"
+          tone="danger"
+          size="default"
           busy={busy}
           onClick={() => void askRebuild()}
-          className="px-4 py-2 shrink-0 self-start sm:self-auto"
+          className="shrink-0 self-start sm:self-auto"
         >
           {t('rebuildBtn')}
         </Btn>
