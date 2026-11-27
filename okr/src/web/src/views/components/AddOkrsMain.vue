@@ -1,13 +1,13 @@
 <template >
     <n-scrollbar>
-        <div class="add-main-box pr-14">
+        <div class="pb-8">
             <n-form
                 ref="formRef"
                 :model="formValue"
                 :rules="rules"
                 size="medium"
-                :label-align="props.labelAlign"
-                :label-placement="props.labelPlacement"
+                label-align="left"
+                :label-placement="narrow ? 'top' : 'left'"
                 label-width="auto"
                 require-mark-placement="left">
 
@@ -16,41 +16,15 @@
                 </n-form-item>
 
                 <n-form-item :label="$t('类型')" path="type">
-                    <n-radio-group v-model:value="formValue.type" name="radiogroup1">
-                        <n-space>
-                            <n-radio :value="1">{{ $t('承诺型') }}</n-radio>
-                            <n-radio :value="2">{{ $t('挑战性') }}</n-radio>
-                        </n-space>
-                    </n-radio-group>
+                    <OkrSegment v-model:value="formValue.type" :options="[{ label: $t('承诺型'), value: 1 }, { label: $t('挑战性'), value: 2 }]" />
                 </n-form-item>
 
                 <n-form-item :label="$t('优先级')" path="priority">
-                    <n-radio-group v-model:value="formValue.priority" name="radiogroup2">
-                        <n-space>
-                            <template v-if="formValue.type == 1">
-                                <n-radio value="P0">
-                                    <span class="span span-1">P0</span>
-                                </n-radio>
-                                <n-radio value="P1">
-                                    <span class="span span-2">P1</span>
-                                </n-radio>
-                            </template>
-                            <template v-else>
-                                <n-radio value="P2">
-                                    <span class="span span-3">P2</span>
-                                </n-radio>
-                            </template>
-                        </n-space>
-                    </n-radio-group>
+                    <OkrSegment v-model:value="formValue.priority" :options="formValue.type == 1 ? [{ label: 'P0', value: 'P0' }, { label: 'P1', value: 'P1' }] : [{ label: 'P2', value: 'P2' }]" />
                 </n-form-item>
 
                 <n-form-item v-if="departmentOwner" :label="$t('归属')" path="ascription">
-                    <n-radio-group v-model:value="formValue.ascription" name="radiogroup3" :disabled="edit">
-                        <n-space>
-                            <n-radio :value="1">{{ $t('部门') }}</n-radio>
-                            <n-radio :value="2">{{ $t('个人') }}</n-radio>
-                        </n-space>
-                    </n-radio-group>
+                    <OkrSegment v-model:value="formValue.ascription" :disabled="edit" :options="[{ label: $t('部门'), value: 1 }, { label: $t('个人'), value: 2 }]" />
                 </n-form-item>
 
                 <n-form-item :label="$t('周期')" path="time">
@@ -63,9 +37,9 @@
 
                 <n-form-item :label="$t('对齐目标')">
                     <div @click="handleGoal"
-                        class="w-full h-[32px] bg-white border-[1px] border-okr-input-border border-solid rounded cursor-pointer pl-12 pr-8 flex items-center">
-                        <p :class="formValue.align_objective?.length > 0 ? 'text-text-li' : 'text-[rgba(194,194,194,1)]'" class=" text-14">{{ formValue.align_objective?.length > 0 ? `${$t('已选')}${formValue.align_objective.length}${$t('项')}` : $t('请选择对齐目标') }}</p>
-                        <i class="okrfont text-[rgba(194,194,194,1)] ml-auto">&#xe72b;</i>
+                        class="okr-fake-input w-full h-[32px] cursor-pointer pl-12 pr-8 flex items-center">
+                        <p :class="formValue.align_objective?.length > 0 ? 'text-text-2' : 'text-text-4'" class=" text-14">{{ formValue.align_objective?.length > 0 ? `${$t('已选')}${formValue.align_objective.length}${$t('项')}` : $t('请选择对齐目标') }}</p>
+                        <i class="okrfont text-text-4 ml-auto">&#xe72b;</i>
                     </div>
                 </n-form-item>
 
@@ -73,43 +47,40 @@
                     <ItemList :edit="props.edit" v-model:value="formValue.project_id" />
                 </n-form-item>
             </n-form>
-            <div class="mt-8 pt-24  border-solid border-0 border-t-[1px] border-okr-divider">
+            <div class="mt-8">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-14 text-text-li font-medium flex items-center">
+                    <h3 class="text-14 text-foreground font-medium flex items-center">
                         {{ $t('关键KR') }}
                         <n-popover class="popover-tips" trigger="hover" placement="right-start" :width="220">
                             <template #trigger>
-                                <n-icon class=" cursor-pointer text-text-tips ml-4" size="18" :component="AlertCircleOutline" />
+                                <n-icon class=" cursor-pointer text-text-2 ml-4" size="18" :component="AlertCircleOutline" />
                             </template>
                             <div class="">
-                                <p class="text-14 text-[#FFBD23] font-medium">{{ $t('KR1：动词+你要追踪的内容+从到Y/或者具体值') }}</p>
-                                <p class="text-14 text-[#FFBD23] mt-8 font-medium">{{ $t('KR2：动词+什么时间节点+达成什么关键成果') }}</p>
-                                <p class="text-12 text-title-color mt-12">{{ $t('示例') }}</p>
-                                <p class="text-12 text-text-li">{{ $t('将客户续约率从70%提高到90%') }}</p>
-                                <p class="text-12 text-text-li mt-8 flex items-center"><img class="mr-4" src="@/assets/images/icon/addIcon1.png" />{{ $t('至少包含1个关键KR') }}</p>
-                                <p class="text-12 text-text-li mt-4 flex items-center"><img class="mr-4" src="@/assets/images/icon/addIcon1.png" />{{ $t('不建议超过5个关键KR') }}</p>
-                                <p class="text-12 text-text-li mt-4 flex items-center"><img class="mr-4" src="@/assets/images/icon/addIcon2.png" />{{ $t('关键成功定量可衡量') }}</p>
+                                <p class="text-14 text-warning-text font-medium">{{ $t('KR1：动词+你要追踪的内容+从到Y/或者具体值') }}</p>
+                                <p class="text-14 text-warning-text mt-8 font-medium">{{ $t('KR2：动词+什么时间节点+达成什么关键成果') }}</p>
+                                <p class="text-12 text-foreground mt-12">{{ $t('示例') }}</p>
+                                <p class="text-12 text-text-2">{{ $t('将客户续约率从70%提高到90%') }}</p>
+                                <p class="text-12 text-text-2 mt-8 flex items-center"><img class="mr-4" src="@/assets/images/icon/addIcon1.png" />{{ $t('至少包含1个关键KR') }}</p>
+                                <p class="text-12 text-text-2 mt-4 flex items-center"><img class="mr-4" src="@/assets/images/icon/addIcon1.png" />{{ $t('不建议超过5个关键KR') }}</p>
+                                <p class="text-12 text-text-2 mt-4 flex items-center"><img class="mr-4" src="@/assets/images/icon/addIcon2.png" />{{ $t('关键成功定量可衡量') }}</p>
                             </div>
                         </n-popover>
                     </h3>
                     <div class="flex items-center cursor-pointer" @click="handleAddKr">
-                        <i class="okrfont text-14 text-primary-color">&#xe731;</i>
-                        <p class="text-14 text-primary-color ml-4">{{ $t('添加KR') }}</p>
+                        <i class="okrfont text-14 text-primary-text">&#xe731;</i>
+                        <p class="text-14 text-primary-text ml-4">{{ $t('添加KR') }}</p>
                     </div>
                 </div>
 
-                <div v-for="(item, index) in formKRValue" class="border-[1px] border-solid border-okr-divider mt-12 rounded">
-                    <div
-                        class="flex items-center justify-between px-[12px] py-[8px] bg-okr-fill-2 border-0 border-b-[1px] border-solid border-okr-divider">
-                        <h3 class="text-14 text-text-li font-medium">KR{{ index + 1 }}</h3>
-                        <div v-if="item.score == -1" class="flex items-center cursor-pointer" @click="handleRemoveKr(index)">
-                            <i class="okrfont text-14 text-text-tips">&#xe787;</i>
-                        </div>
+                <div v-for="(item, index) in formKRValue" class="bg-block rounded-[12px] mt-12 px-16 pt-12 pb-[2px]">
+                    <div class="flex items-center justify-between mb-12">
+                        <h3 class="text-14 text-text-2 font-medium">KR{{ index + 1 }}</h3>
+                        <span v-if="item.score == -1" class="text-14 text-text-3 cursor-pointer hover:text-danger-text" @click="handleRemoveKr(index)">{{ $t('删除') }}</span>
                     </div>
 
-                    <div class="p-24 py-20 pb-8">
+                    <div>
                         <n-form ref="formRefs" :model="formKRValue[index]" size="medium" :rules="timeRule"
-                            :label-align="props.labelAlign" :label-placement="props.labelPlacement" label-width="auto"
+                            label-align="left" :label-placement="narrow ? 'top' : 'left'" label-width="auto"
                             require-mark-placement="left">
                             <n-grid :cols="4" :x-gap="16">
                                 <n-form-item-gi :span="4" class="w-full" label="KR" path="title">
@@ -122,14 +93,14 @@
 
                                 <!-- pc -->
                                 <n-form-item-gi class="hidden md:block" :span="2" :label="$t('参与人')">
-                                    <div class="w-full min-h-[32px] bg-white border-[1px] border-okr-input-border border-solid rounded-[4px] px-8 py-4">
+                                    <div class="okr-fake-input w-full min-h-[32px] px-8 py-4">
                                         <UserSelectField v-model:value="item.participant" :title="$t('选择参与人')" :placeholder="$t('请选择参与人')" :avatar-size="23" />
                                     </div>
                                 </n-form-item-gi>
 
                                 <!-- app -->
                                 <n-form-item-gi class="block md:hidden" :span="4" :label="$t('参与人')">
-                                    <div class="w-full min-h-[32px] bg-white border-[1px] border-okr-input-border border-solid rounded-[4px] px-8 py-4">
+                                    <div class="okr-fake-input w-full min-h-[32px] px-8 py-4">
                                         <UserSelectField v-model:value="item.participant" :title="$t('选择参与人')" :placeholder="$t('请选择参与人')" :avatar-size="23" />
                                     </div>
                                 </n-form-item-gi>
@@ -166,6 +137,8 @@ import utils from "@/utils/utils";
 import { UserStore } from '@/store/user'
 import { AlertCircleOutline } from '@vicons/ionicons5'
 import { dateRangeShortcuts } from "@/utils/datePresets"
+import { useNarrow } from "@/utils/narrow"
+import OkrSegment from '@/components/OkrSegment.vue'
 
 const emit = defineEmits(['close', 'loadIng', 'submit'])
 
@@ -178,6 +151,7 @@ const formRef = ref()
 const formRefs = ref()
 const selectAlignmentShow = ref(false)
 const shortcuts = dateRangeShortcuts()
+const narrow = useNarrow()
 
 const props = defineProps({
     edit: {
@@ -187,14 +161,6 @@ const props = defineProps({
     editData: {
         type: Object,
         default: {},
-    },
-    labelPlacement: {
-        type: undefined,
-        default: 'left',
-    },
-    labelAlign: {
-        type: undefined,
-        default: 'right',
     },
 })
 
@@ -481,55 +447,7 @@ defineExpose({
 </style>
 
 <style lang="less" scoped>
-:deep(.n-drawer-body-content-wrapper) {
-    @apply relative;
-}
-
-.add-main-box {
-    @apply flex-auto shrink-0;
-}
-
-.button-box {
-    @apply flex gap-2 mt-24 flex-initial;
-}
-
-:deep(.n-drawer-header__close) {
-    @apply absolute -left-36;
-
-    &:focus {
-        @apply bg-none;
-    }
-
-    i {
-        @apply text-[#fff];
-    }
-}
-
-:deep(.n-base-close:not(.n-base-close--disabled):focus::before) {
-    @apply bg-transparent;
-}
-
-.span {
-    @apply text-14 text-white px-6 py-4 rounded-full flex items-center leading-3 shrink-0 font-medium;
-}
-
-.span-1 {
-    @apply bg-[#FF7070];
-}
-
-.span-2 {
-    @apply bg-[#FC984B];
-}
-
-.span-3 {
-    @apply bg-[#72A1F7];
-}
-
 :deep(.okr-user-selects) {
     @apply w-full bg-none border-none !important;
-}
-
-:deep(.n-radio__dot) {
-    box-shadow: inset var(--okr-input-border) 0 0 0 1px;
 }
 </style>

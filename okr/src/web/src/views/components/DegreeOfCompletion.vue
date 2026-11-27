@@ -3,10 +3,10 @@
         <n-card class="w-[480px] max-w-[90%]"  :bordered="false" size="huge" role="dialog"
             aria-modal="true">
             <template #header>
-                <h3 class="text-16 md:text-18 text-title-color ">{{ $t('更新 KR 完成度') }}</h3>
+                <h3 class="text-16 md:text-18 text-foreground ">{{ $t('更新 KR 完成度') }}</h3>
             </template>
             <template #header-extra>
-                <n-icon class="cursor-pointer text-okr-text-3" size="24" :component="Close" @click="handleClose" />
+                <n-icon class="cursor-pointer text-text-3" size="24" :component="Close" @click="handleClose" />
             </template>
             <div>
                 <n-form ref="formRef" :model="formValue" size="medium" label-placement="left" label-width="auto">
@@ -19,20 +19,20 @@
                     <n-form-item :label="$t('状态')" class="">
                         <div class="flex items-center  gap-6">
                             <div class="flex items-center gap-2 cursor-pointer " @click="()=>{ formValue.progress_status = 1 }">
-                                <div class="border-[1px] border-solid border-[#8BCF70] rounded-full w-[16px] h-[16px] relative">
-                                    <div v-if="formValue.progress_status == 1" class="absolute bg-[#8BCF70] w-[10px] h-[10px] rounded-full top-2 left-2"></div>
+                                <div class="border-[1px] border-solid border-brand rounded-full w-[16px] h-[16px] relative">
+                                    <div v-if="formValue.progress_status == 1" class="absolute bg-brand w-[10px] h-[10px] rounded-full top-2 left-2"></div>
                                 </div>
                                 <span>{{ $t('正常') }}</span>
                             </div>
                             <div class="flex items-center gap-2 cursor-pointer" @click="()=>{ formValue.progress_status = 2 }">
-                                <div class="border-[1px] border-solid border-[#FFA25A] rounded-full w-[16px] h-[16px] relative">
-                                    <div v-if="formValue.progress_status == 2" class="absolute bg-[#FFA25A] w-[10px] h-[10px] rounded-full top-2 left-2"></div>
+                                <div class="border-[1px] border-solid border-warning rounded-full w-[16px] h-[16px] relative">
+                                    <div v-if="formValue.progress_status == 2" class="absolute bg-warning w-[10px] h-[10px] rounded-full top-2 left-2"></div>
                                 </div>
                                 <span>{{ $t('有风险') }}</span>
                             </div>
                             <div class="flex items-center gap-2 cursor-pointer" @click="()=>{ formValue.progress_status = 3 }">
-                                <div class="border-[1px] border-solid border-[#FF7070] rounded-full w-[16px] h-[16px] relative">
-                                    <div v-if="formValue.progress_status == 3" class="absolute bg-[#FF7070] w-[10px] h-[10px] rounded-full top-2 left-2"></div>
+                                <div class="border-[1px] border-solid border-danger rounded-full w-[16px] h-[16px] relative">
+                                    <div v-if="formValue.progress_status == 3" class="absolute bg-danger w-[10px] h-[10px] rounded-full top-2 left-2"></div>
                                 </div>
                                 <span>{{ $t('已延期') }}</span>
                             </div>

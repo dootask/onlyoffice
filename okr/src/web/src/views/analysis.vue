@@ -16,7 +16,7 @@
                     <n-grid x-gap="24" cols="1 600:2 800:3">
 
                         <!-- 整体平均完成度 -->
-                        <n-gi class="bg-white mb-12 md:mb-20">
+                        <n-gi class="bg-block rounded-2xl mb-12 md:mb-20">
                             <n-spin :show="loadIng" size="small">
                                 <div class="list-body">
                                     <div class="echarts-pie">
@@ -47,7 +47,7 @@
                                                 {{ item.department_name }}</p>
                                             <div class="custom-progres">
                                                 <div class="progres h-[16px] leading-4">
-                                                    <p class="bg-[#8BCF70]"
+                                                    <p class="bg-brand"
                                                         :style="{ width: calculatingProgress(item.complete, item.total) + '%' }"></p>
                                                 </div>
                                                 <div class="collect">{{ calculatingProgress(item.complete, item.total) }}%</div>
@@ -59,7 +59,7 @@
                         </n-gi>
 
                         <!-- OKR评分分布 -->
-                        <n-gi class="bg-white mb-12 md:mb-20">
+                        <n-gi class="bg-block rounded-2xl mb-12 md:mb-20">
                             <n-spin :show="loadIng" size="small">
                                 <div class="list-body">
                                     <div class="echarts-pie">
@@ -98,20 +98,20 @@
                                         <div class="text-14 text-center py-50" v-if="analyzeDatas.deptScores?.length == 0">
                                             {{ $t('暂无数据') }}</div>
                                         <div class="mt-20" v-else v-for="item in analyzeDatas.deptScores">
-                                            <p class="text-text-li max-w-[calc(100%-50px)] line-clamp-1">
+                                            <p class="text-text-2 max-w-[calc(100%-50px)] line-clamp-1">
                                                 {{ item.department_name }}</p>
                                             <div class="custom-progres">
                                                 <div class="progres h-[16px] leading-4">
-                                                    <p class="bg-[#FF7070]" v-if="item.zero_to_three"
+                                                    <p class="bg-danger" v-if="item.zero_to_three"
                                                         :style="{ width: calculatingProgress(item.zero_to_three, item.total) + '%' }">
                                                         {{ item.zero_to_three }}</p>
-                                                    <p class="bg-[#FC984B]" v-if="item.three_to_seven"
+                                                    <p class="bg-warning" v-if="item.three_to_seven"
                                                         :style="{ width: calculatingProgress(item.three_to_seven, item.total) + '%' }">
                                                         {{ item.three_to_seven }}</p>
-                                                    <p class="bg-[#8BCF70]" v-if="item.seven_to_ten"
+                                                    <p class="bg-brand" v-if="item.seven_to_ten"
                                                         :style="{ width: calculatingProgress(item.seven_to_ten, item.total) + '%' }">
                                                         {{ item.seven_to_ten }}</p>
-                                                    <p class="bg-okr-input-border" v-if="item.unscored"
+                                                    <p class="bg-fill-strong" v-if="item.unscored"
                                                         :style="{ width: calculatingProgress(item.unscored, item.total) + '%' }">
                                                         {{ item.unscored }}</p>
                                                 </div>
@@ -124,7 +124,7 @@
                         </n-gi>
 
                         <!-- OKR评分率 -->
-                        <n-gi class="bg-white mb-12 md:mb-20">
+                        <n-gi class="bg-block rounded-2xl mb-12 md:mb-20">
                             <n-spin :show="loadIng" size="small">
                                 <div class="list-body">
                                     <div class="echarts-pie">
@@ -168,14 +168,14 @@
                                         <div class="text-14 text-center py-50"
                                             v-if="analyzeDatas.deptScoreProportion?.length == 0">{{ $t('暂无数据') }}</div>
                                         <div class="mt-20" v-else v-for="item in analyzeDatas.deptScoreProportion">
-                                            <p class="text-text-li max-w-[calc(100%-50px)] line-clamp-1">
+                                            <p class="text-text-2 max-w-[calc(100%-50px)] line-clamp-1">
                                                 {{ item.department_name }}</p>
                                             <div class="custom-progres">
                                                 <div class="progres h-[16px] leading-4">
-                                                    <p class="bg-[#8BCF70]" v-if="item.already_reviewed"
+                                                    <p class="bg-brand" v-if="item.already_reviewed"
                                                         :style="{ width: calculatingProgress(item.already_reviewed, item.total) + '%' }">
                                                         {{ item.already_reviewed }}</p>
-                                                    <p class="bg-okr-input-border" v-if="item.unscored"
+                                                    <p class="bg-fill-strong" v-if="item.unscored"
                                                         :style="{ width: calculatingProgress(item.unscored, item.total) + '%' }">
                                                         {{ item.unscored }}</p>
                                                 </div>
@@ -199,6 +199,7 @@ import * as http from "@/api/modules/analysis";
 import utils from '@/utils/utils';
 import tipsSvgfrom from '@/assets/images/icon/tips.svg';
 import { GlobalStore } from '@/store';
+import { getTokens, Tokens } from '@/utils/tokens';
 
 // embed=true 时作为「OKR 管理」页内的标签页嵌入，隐藏自带的页面大标题与外层
 // 留白，让内容直接填充进 tab 的滚动容器；独立路由 /analysis 仍按原样渲染。
@@ -256,9 +257,9 @@ const widthWindow = computed(() => {
     return window.innerWidth
 })
 
-// 图表画在 canvas 上，读不到 CSS 变量：取当前主题的文字色，主题切换时重画
+// 图表画在 canvas 上，读不到 CSS 变量：直接取当前主题的 token，主题切换时重画
 const { themeName } = GlobalStore().appSetup()
-const chartColor = (name: string) => getComputedStyle(document.body).getPropertyValue(name).trim()
+const chartColor = (name: keyof Tokens) => getTokens(themeName.value === "dark")[name]
 watch(themeName, () => nextTick(() => {
     loadComplete()
     loadScoreDistribute()
@@ -285,18 +286,18 @@ const loadComplete = () => {
                 },
                 rich: {
                     p: {
-                        color: chartColor('--primary-title-color'),
+                        color: chartColor("text"),
                         fontSize: 22,
                         fontWeight: 'bold',
                     },
                     span: {
-                        color: chartColor('--okr-text'),
+                        color: chartColor("text-2"),
                         fontSize: 16,
                         fontWeight: '400'
                     }
                 },
             },
-            color: ['#8BCF70', '#bcbfca40'],
+            color: [chartColor("brand"), chartColor("fill")],
             data: [
                 { value: data.complete, name: $t('已完成') },
                 { value: data.total < 1 ? 1 : data.total - data.complete, name: $t('未完成') },
@@ -325,13 +326,13 @@ const loadScoreDistribute = () => {
                 },
                 rich: {
                     p: {
-                        color: chartColor('--primary-title-color'),
+                        color: chartColor("text"),
                         fontSize: 22,
                         fontWeight: 'bold',
                         textAlign:'center',
                     },
                     span: {
-                        color: chartColor('--okr-text'),
+                        color: chartColor("text-2"),
                         fontSize: 12,
                         opacity: 0.5,
                         textAlign:'center',
@@ -340,7 +341,7 @@ const loadScoreDistribute = () => {
                 fontSize: 20,
                 fontWeight: 'bold'
             },
-            color: ['#8BCF70', '#FC984B', '#FF7070', '#bcbfca40'],
+            color: [chartColor("brand"), chartColor("warning"), chartColor("danger"), chartColor("fill")],
             data: [
                 { value: data.seven_to_ten, name: '7-10分' },
                 { value: data.three_to_seven, name: '3-7分' },
@@ -371,18 +372,18 @@ const loadScoreRate = () => {
                 },
                 rich: {
                     p: {
-                        color: chartColor('--primary-title-color'),
+                        color: chartColor("text"),
                         fontSize: 22,
                         fontWeight: 'bold',
                     },
                     span: {
-                        color: chartColor('--okr-text'),
+                        color: chartColor("text-2"),
                         fontSize: 16,
                         fontWeight: '400'
                     }
                 },
             },
-            color: ['#8BCF70', '#bcbfca40'],
+            color: [chartColor("brand"), chartColor("fill")],
             data: [
                 { value: data.complete, name: $t('已完成') },
                 { value: data.total < 1 ? 1 : data.total - data.complete, name: $t('未完成') },
@@ -447,7 +448,7 @@ defineExpose({
 
 <style lang="less" scoped>
 .page-okr-analysis {
-    @apply absolute top-0 bottom-0 left-0 right-0 flex flex-col bg-page-bg p-16;
+    @apply absolute top-0 bottom-0 left-0 right-0 flex flex-col p-16;
 
     &:before {
         content: "";
@@ -518,7 +519,7 @@ defineExpose({
     }
 
     .page-title {
-        @apply h-40 flex mb-16 md:mb-24 text-title-color font-medium justify-between;
+        @apply h-40 flex mb-16 md:mb-24 text-foreground font-medium justify-between;
 
         .open-new-win .okrfont{
             font-size: 24px;
@@ -556,22 +557,22 @@ defineExpose({
                 }
 
                 span.legend-name {
-                    @apply text-text-li opacity-50 text-12 mr-5;
+                    @apply text-text-2 opacity-50 text-12 mr-5;
                 }
 
                 .dot {
-                    @apply bg-[#bcbfca40] mr-3 inline-block w-10 h-10 rounded-full;
+                    @apply bg-fill-strong mr-3 inline-block w-10 h-10 rounded-full;
 
                     &.ff {
-                        @apply bg-[#FF7070];
+                        @apply bg-danger;
                     }
 
                     &.fc {
-                        @apply bg-[#FC984B];
+                        @apply bg-warning;
                     }
 
                     &.bc {
-                        @apply bg-[#8BCF70];
+                        @apply bg-brand;
                     }
                 }
             }
@@ -579,14 +580,14 @@ defineExpose({
 
         .list-progress {
             .progress-name {
-                @apply text-text-li;
+                @apply text-text-2;
             }
 
             .custom-progres {
                 @apply flex text-center mt-5;
 
                 .progres {
-                    @apply flex flex-1 text-12 text-right rounded overflow-hidden bg-[#bcbfca40] text-[#FFFFFF];
+                    @apply flex flex-1 text-12 text-right rounded overflow-hidden bg-fill-strong text-white;
 
                     >p {
                         @apply whitespace-nowrap px-5;
@@ -594,7 +595,7 @@ defineExpose({
                 }
 
                 .collect {
-                    @apply w-50 text-okr-text-3 text-right;
+                    @apply w-50 text-text-3 text-right;
                 }
             }
         }
@@ -605,7 +606,7 @@ defineExpose({
     @apply flex md:hidden items-center justify-between absolute top-0 left-0 right-0 px-16;
 
     .icon-return {
-        @apply text-20 text-text-tips;
+        @apply text-20 text-text-2;
     }
 }
 </style>

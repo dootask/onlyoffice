@@ -32,6 +32,7 @@ import { computed } from "vue"
 import { NLocale } from "naive-ui/es/locales/common/enUS"
 import { NDateLocale } from "naive-ui/es/locales"
 import { themeOverrides } from "../utils/naive.config"
+import { applyTokens } from "../utils/tokens"
 
 const resultCode = result.code()
 const globalStore = GlobalStore()
@@ -71,11 +72,13 @@ const dateLocale = computed((): NDateLocale => {
     return dateZhCN
 })
 
+// 颜色 token 写成 CSS 变量；body 上的 okr-theme-* 类给 Tailwind 的 dark: 变体用
 watch(
     themeName,
     (newVal, oldVal) => {
-        document.querySelector("body").classList.remove("okr-theme-" + oldVal)
-        document.querySelector("body").classList.add("okr-theme-" + newVal)
+        applyTokens(newVal === "dark")
+        document.body.classList.remove("okr-theme-" + oldVal)
+        document.body.classList.add("okr-theme-" + newVal)
     },
     { immediate: true },
 )

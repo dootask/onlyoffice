@@ -1,47 +1,47 @@
 <template>
     <div class=" hidden md:block">
         <n-data-table  :columns="columns" :data="tableData" :single-line="false" :hover="false"
-            style="--n-merged-td-color-hover:var(--white-color)" size="large"/>
+            style="--n-merged-td-color-hover:var(--fill-hover)" size="large"/>
     </div>
     <div class="flex flex-col md:gap-[16px] gap-[12px] mt-16 md:mt-[24px]" v-if="props.okrReplayList.replays">
-        <div class="bg-okr-fill p-[16px] rounded-lg cursor-pointer" v-for="(item, index) in props.okrReplayList.replays"
+        <div class="bg-fill p-[16px] rounded-lg cursor-pointer" v-for="(item, index) in props.okrReplayList.replays"
             @click="openActive(index)">
             <div class="flex items-center justify-between">
-                <h3 class="text-text-li text-16">{{ item.okr_title }} ({{ utils.GoDateHMS(item.created_at, '/') }})</h3>
+                <h3 class="text-text-2 text-16">{{ item.okr_title }} ({{ utils.GoDateHMS(item.created_at, '/') }})</h3>
                 <img class="ml-8 w-15" :src="index == active ? utils.apiUrl(packUp) : utils.apiUrl(unfold)" />
             </div>
             <template v-if="index == active">
-                <div class="bg-white border-okr-divider border-[1px] rounded-lg overflow-hidden mt-12 md:mt-24">
-                    <div class="flex items-center  px-[16px] text-text-li text-14"
-                        :class="(indexs + 1) < (item.kr_history || []).length ? 'border-solid border-0 border-b-[1px] border-okr-divider' : ''"
+                <div class="bg-block rounded-2xl overflow-hidden mt-12 md:mt-24">
+                    <div class="flex items-center  px-[16px] text-text-2 text-14"
+                        :class="(indexs + 1) < (item.kr_history || []).length ? 'border-solid border-0 border-b-[1px] border-separator' : ''"
                         v-for="(items, indexs) in item.kr_history">
 
                         <div class="flex-[7] py-[14px] hidden md:block">
-                            <span class="text-primary-color text-12 mr-4">KR{{ indexs + 1 }}</span> {{ items.title }}
+                            <span class="text-primary-text text-12 mr-4">KR{{ indexs + 1 }}</span> {{ items.title }}
                         </div>
-                        <div class="flex-[3] py-[14px] md:pl-16 border-solid border-0  md:border-l-[1px] border-okr-divider">
-                            <span class="inline-block md:hidden text-primary-color text-12 mr-4">KR{{ indexs + 1 }}</span>
+                        <div class="flex-[3] py-[14px] md:pl-16 border-solid border-0  md:border-l-[1px] border-separator">
+                            <span class="inline-block md:hidden text-primary-text text-12 mr-4">KR{{ indexs + 1 }}</span>
                             <span class="inline-block md:hidden font-medium">{{ $t('评价：') }}</span>
                             {{ items.evaluate == 1 ? $t('做得好的') : $t('可提升的') }}
                         </div>
                     </div>
                 </div>
                 <div class="replay-details">
-                    <h3 class="md:mb-12 mb-6 text-text-li md:text-20 text-18 font-medium flex justify-between items-center ">{{ $t('价值与收获') }}
+                    <h3 class="md:mb-12 mb-6 text-text-2 md:text-20 text-18 font-medium flex justify-between items-center ">{{ $t('价值与收获') }}
                     </h3>
-                    <p class="text-text-li text-14" v-html="item.review"></p>
-                    <h3 class="md:mt-24 mt-20 mb-12 text-text-li md:text-20 text-18 font-medium flex justify-between items-center ">{{
+                    <p class="text-text-2 text-14" v-html="item.review"></p>
+                    <h3 class="md:mt-24 mt-20 mb-12 text-text-2 md:text-20 text-18 font-medium flex justify-between items-center ">{{
                         $t('问题与不足')
                     }}
                     </h3>
-                    <p class="text-text-li text-14" v-html="item.problem"></p>
+                    <p class="text-text-2 text-14" v-html="item.problem"></p>
                 </div>
             </template>
         </div>
     </div>
     <div class="flex mt-[24px] justify-center flex-col items-center" v-else>
         <img class="w-[120px]" :src="utils.apiUrl(notDataSvg)" />
-        <p class="text-[14px] text-text-tips mt-[16px]">{{ $t('暂无数据') }}</p>
+        <p class="text-[14px] text-text-2 mt-[16px]">{{ $t('暂无数据') }}</p>
         <n-button class="mt-16 px-16" type="primary" ghost @click="handleAddMultiple">
             <i class="okrfont mr-5">&#xe731;</i>
             {{ $t('添加复盘') }}
@@ -115,7 +115,7 @@ const columns = ref<DataTableColumn[]>([
                 "p",
                 {
                     style: {
-                        color: "var(--okr-text)",
+                        color: "var(--text-2)",
                         fontSize: "14px",
                     },
                     size: 24,
@@ -128,7 +128,7 @@ const columns = ref<DataTableColumn[]>([
             arr.push(
                 h('span', {
                     style: {
-                        color: "var(--okr-text)",
+                        color: "var(--text-2)",
                         fontSize: "14px",
                     },
                     class: 'line-clamp-2'
@@ -151,7 +151,7 @@ const columns = ref<DataTableColumn[]>([
                 "p",
                 {
                     style: {
-                        color: "var(--okr-text)",
+                        color: "var(--text-2)",
                         fontSize: "14px",
                     },
                     size: 24,
@@ -164,7 +164,7 @@ const columns = ref<DataTableColumn[]>([
                 "span",
                 {
                     style: {
-                        color: "var(--okr-text)",
+                        color: "var(--text-2)",
                         fontSize: "14px",
                     },
                 },
@@ -180,7 +180,7 @@ const columns = ref<DataTableColumn[]>([
                 "p",
                 {
                     style: {
-                        color: "var(--okr-text)",
+                        color: "var(--text-2)",
                         fontSize: "14px",
                     },
                     size: 24,
@@ -194,7 +194,7 @@ const columns = ref<DataTableColumn[]>([
                     "span",
                     {
                         style: {
-                            color: "#8BCF70",
+                            color: "var(--primary-text)",
                             fontSize: "12px",
                         },
                         strong: true,
@@ -211,7 +211,7 @@ const columns = ref<DataTableColumn[]>([
                     {
                         style: {
                             marginLeft: "10px",
-                            color: "var(--okr-text)",
+                            color: "var(--text-2)",
                             fontSize: "14px",
                         },
                         strong: true,
@@ -234,7 +234,7 @@ const columns = ref<DataTableColumn[]>([
                 "p",
                 {
                     style: {
-                        color: "var(--okr-text)",
+                        color: "var(--text-2)",
                         fontSize: "14px",
                     },
                     size: 24,
@@ -247,7 +247,7 @@ const columns = ref<DataTableColumn[]>([
                 "span",
                 {
                     style: {
-                        color: "var(--okr-text)",
+                        color: "var(--text-2)",
                         fontSize: "14px",
                     },
                 },
@@ -263,7 +263,7 @@ const columns = ref<DataTableColumn[]>([
                 "p",
                 {
                     style: {
-                        color: "var(--okr-text)",
+                        color: "var(--text-2)",
                         fontSize: "14px",
                     },
                     size: 24,
@@ -276,7 +276,7 @@ const columns = ref<DataTableColumn[]>([
                 "span",
                 {
                     style: {
-                        color: "var(--okr-text)",
+                        color: "var(--text-2)",
                         fontSize: "14px",
                     },
                 },

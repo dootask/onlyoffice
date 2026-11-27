@@ -130,8 +130,8 @@ nextTick(() => {
     :deep(.tox-tinymce) {
         box-shadow: none;
         box-sizing: border-box;
-        border-color: var(--okr-input-border);
-        border-radius: 4px;
+        border-color: transparent;
+        border-radius: 8px;
         overflow: hidden;
         .tox-statusbar {
             span.tox-statusbar__branding {
@@ -156,10 +156,10 @@ nextTick(() => {
         position: initial !important;
     }
     .tox-dialog-wrap__backdrop--opaque{
-        background-color: rgba(255,255,255,.75) !important;
+        background-color: var(--mask) !important;
     }
 }
 .okr-theme-dark .tox .tox-dialog-wrap__backdrop--opaque{
-    background-color: rgba(0,0,0,.5) !important;
+    background-color: var(--mask) !important;
 }
 </style>

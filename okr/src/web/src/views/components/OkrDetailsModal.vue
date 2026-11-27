@@ -8,7 +8,7 @@
        
         :trap-focus="false">
         <n-card
-            class="w-[90%] max-w-[1200px] max-md:fixed max-md:inset-0 max-md:w-full max-md:h-full max-md:rounded-none max-md:overflow-hidden"
+            class="w-[90%] max-w-[1200px] max-md:fixed max-md:inset-0 max-md:w-full max-md:h-full max-md:rounded-none max-md:overflow-hidden max-md:![--n-color:var(--canvas)]"
             :bordered="false"
             size="huge"
             role="dialog"
@@ -77,22 +77,22 @@ defineExpose({
 }
 
 .span-1 {
-    @apply bg-[#FF7070];
+    @apply bg-danger;
 }
 
 .span-2 {
-    @apply bg-[#FC984B];
+    @apply bg-warning;
 }
 
 .span-3 {
-    @apply bg-[#72A1F7];
+    @apply bg-info;
 }
 
 .li-nav {
-    @apply list-none cursor-pointer text-text-li opacity-50 text-14;
+    @apply list-none cursor-pointer text-text-2 opacity-50 text-14;
 }
 
 .li-nav.active {
-    @apply text-title-color text-16 opacity-100;
+    @apply text-foreground text-16 opacity-100;
 }
 </style>

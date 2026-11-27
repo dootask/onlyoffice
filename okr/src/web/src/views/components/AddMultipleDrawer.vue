@@ -1,66 +1,38 @@
-<template >
-    <n-drawer 
-        v-model:show="show" 
-        style="max-width: 948px;width: 90%;" 
-        :on-after-leave="closeDrawer"
-         @after-enter="showDrawer" 
-       
-        :trap-focus="false" 
-        :on-update-show="()=>{emit('close') }" 
-        class="okr">
-        <n-drawer-content :title="$t('复盘')" closable>
-            <div class="flex flex-col h-full">
-                <AddMultipleMain ref="AddMultipleMainRef" :data="props.data" :multipleId="props.multipleId" @close="()=>{ emit('close') }" @loadIng="(e)=>{ loadIng = e }"></AddMultipleMain>
-                <div class="button-box">
-                    <n-button  v-if="props.multipleId == 0 " :loading="loadIng" type="primary" @click="handleSubmit">
-                        {{ $t('提交') }}
-                    </n-button>
-                </div>
-            </div>
-        </n-drawer-content>
-    </n-drawer>
+<template>
+    <OkrDrawer
+        :show="show"
+        :title="$t('复盘')"
+        width="948px"
+        @update:show="(value) => !value && emit('close')"
+        @afterLeave="addMultipleMainRef.closeDrawer()">
+        <AddMultipleMain
+            ref="addMultipleMainRef"
+            :data="data"
+            :multipleId="multipleId"
+            @close="emit('close')"
+            @loadIng="(e) => (loadIng = e)" />
+        <template v-if="multipleId == 0" #footer>
+            <n-button class="max-md:!hidden" @click="emit('close')">
+                {{ $t('取消') }}
+            </n-button>
+            <n-button :loading="loadIng" type="primary" @click="addMultipleMainRef.handleSubmit()">
+                {{ $t('提交') }}
+            </n-button>
+        </template>
+    </OkrDrawer>
 </template>
 <script setup lang="ts">
-import AddMultipleMain from './AddMultipleMain.vue';
+import OkrDrawer from '@/components/OkrDrawer.vue'
+import AddMultipleMain from './AddMultipleMain.vue'
 
-
-const show = ref(false)
-
-const loadIng = ref(false)
-const AddMultipleMainRef = ref(null)
-
-const props = defineProps({
-    data: {
-        type: Object,
-        default: () => { },
-    },
-    multipleId: {
-        type: Number,
-        default: 0,
-    },
+defineProps({
+    show: { type: Boolean, default: false },
+    data: { type: Object, default: () => ({}) },
+    multipleId: { type: Number, default: 0 },
 })
-
 
 const emit = defineEmits(['close'])
 
-const closeDrawer = () => {
-    AddMultipleMainRef.value.closeDrawer()
-}
-
-const showDrawer = () => {
-}
-
-const handleSubmit = () => {
-    AddMultipleMainRef.value.handleSubmit()
-}
-
+const loadIng = ref(false)
+const addMultipleMainRef = ref(null)
 </script>
-<style lang="less" scoped>
-.button-box {
-    @apply flex gap-2 mt-24 flex-initial;
-}
-
-:deep(.n-scrollbar-content) {
-    @apply h-full;
-}
-</style>

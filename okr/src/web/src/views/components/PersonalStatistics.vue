@@ -1,17 +1,17 @@
 <template >
     <div class="personal-statistics">
         <div class="p-s-box p-s-one">
-            <div class="p-s-one-box mr-24 pr-24 border-solid border-0 border-r border-okr-divider">
+            <div class="p-s-one-box mr-24 pr-24 border-solid border-0 border-r border-separator">
                 <div class="p-s-one-title">
                     <h3>{{ $t('待完成数') }}</h3>
                     <div class="p-title">
                         <span>{{ analyzeDatas.okrCompletedAndUncompleted.uncompleted }}</span>
-                        <div class="p-s-one-icon bg-[rgba(114,161,247,0.2)] shrink-0  flex xl:hidden">
+                        <div class="p-s-one-icon bg-info-soft shrink-0  flex xl:hidden">
                             <i class="okrfont text-[#72A1F7]">&#xe6ff;</i>
                         </div>
                     </div>
                 </div>
-                <div class="p-s-one-icon bg-[rgba(114,161,247,0.2)] shrink-0  hidden xl:flex">
+                <div class="p-s-one-icon bg-info-soft shrink-0  hidden xl:flex">
                     <i class="okrfont text-[#72A1F7]">&#xe6ff;</i>
                 </div>
             </div>
@@ -20,13 +20,13 @@
                     <h3>{{ $t('已完成/已取消数') }}</h3>
                     <div class="p-title ">
                         <span>{{ analyzeDatas.okrCompletedAndUncompleted.completed }}</span>
-                        <div class=" p-s-one-icon p-s-one-icon-2 bg-[rgba(135,208,104,0.2)] shrink-0 flex xl:hidden">
-                            <i class="okrfont text-[#87D068]">&#xe707;</i>
+                        <div class=" p-s-one-icon p-s-one-icon-2 bg-primary-soft shrink-0 flex xl:hidden">
+                            <i class="okrfont text-primary-text">&#xe707;</i>
                         </div>
                     </div>
                 </div>
-                <div class=" p-s-one-icon p-s-one-icon-2 bg-[rgba(135,208,104,0.2)] shrink-0 hidden xl:flex">
-                    <i class="okrfont text-[#87D068]">&#xe707;</i>
+                <div class=" p-s-one-icon p-s-one-icon-2 bg-primary-soft shrink-0 hidden xl:flex">
+                    <i class="okrfont text-primary-text">&#xe707;</i>
                 </div>
             </div>
         </div>
@@ -38,7 +38,7 @@
                 </div>
                 <div class="relative w-[120px] h-[51px] md:w-[150px] md:h-[67px]">
                     <div class="h-full w-[120px] md:w-[150px]" id="okrCompletedAndUncompleted"></div>
-                    <h3 class=" absolute text-[20px] md:text-[24px] text-title-color text-center leading-5 left-0 right-0 bottom-0 font-semibold">
+                    <h3 class=" absolute text-[20px] md:text-[24px] text-foreground text-center leading-5 left-0 right-0 bottom-0 font-semibold">
                         {{ calculating(analyzeDatas.okrDegreeOfCompletionAndScore.completion_sum,
                             analyzeDatas.okrDegreeOfCompletionAndScore.total) }}<span class="text-[16px] md:text-[20px] font-normal">%</span></h3>
                 </div>
@@ -50,7 +50,7 @@
                 </div>
                 <div class="relative w-[120px] h-[51px] md:w-[150px] md:h-[67px]">
                     <div class="h-full w-[120px] md:w-[150px]" id="okrDegreeOfCompletionAndScore"></div>
-                    <h3 class=" absolute text-[20px] md:text-[24px] text-title-color text-center leading-5 left-0 right-0 bottom-0 font-semibold">
+                    <h3 class=" absolute text-[20px] md:text-[24px] text-foreground text-center leading-5 left-0 right-0 bottom-0 font-semibold">
                         {{ calculating(analyzeDatas.okrDegreeOfCompletionAndScore.score_sum,
                             analyzeDatas.okrDegreeOfCompletionAndScore.score_total, 1) }}</h3>
                 </div>
@@ -61,6 +61,16 @@
 <script lang="ts" setup>
 import * as echarts from 'echarts';
 import * as http from '../../api/modules/icreated';
+import { GlobalStore } from '@/store';
+import { getTokens } from '@/utils/tokens';
+
+// 图表画在 canvas 上，读不到 CSS 变量：直接取当前主题的 token，主题切换时重画
+const { themeName } = GlobalStore().appSetup()
+const chartColors = () => {
+    const t = getTokens(themeName.value === "dark")
+    return [t.brand, t.fill]
+}
+watch(themeName, () => nextTick(() => loadComplete()))
 
 // 总提数据
 const analyzeDatas = ref({
@@ -126,7 +136,7 @@ const loadComplete = () => {
                 },
                 silent: true,
                 startAngle: 180,
-                color: ['#8BCF70', 'rgba(188, 191, 202, 0.25)'],
+                color: chartColors(),
                 data: [
                     { value: completeness, name: 'Search Engine' },
                     { value: 100 - completeness, name: 'Direct' },
@@ -172,7 +182,7 @@ const loadComplete = () => {
                 },
                 silent: true,
                 startAngle: 180,
-                color: ['#8BCF70', 'rgba(188, 191, 202, 0.25)'],
+                color: chartColors(),
                 data: [
                     { value: averageScore, name: 'Search Engine' },
                     { value: 10 - averageScore, name: 'Direct' },
@@ -204,7 +214,7 @@ defineExpose({
     @apply flex-col 2xl:flex-row flex gap-3 xl:gap-4 ;
 
     .p-s-box {
-        @apply flex-1 bg-white rounded-lg p-16 md:px-24 md:py-30 flex;
+        @apply flex-1 bg-block rounded-2xl p-20 flex;
     }
 
     .p-s-one {
@@ -217,11 +227,11 @@ defineExpose({
                 @apply flex flex-col flex-1;
 
                 h3 {
-                    @apply text-12 text-text-tips font-normal mb-4 md:mb-0;
+                    @apply text-12 text-text-2 font-normal mb-4 md:mb-0;
                 }
 
                 .p-title {
-                    @apply text-28 md:text-30 text-title-color flex flex-1 justify-between items-center font-semibold;
+                    @apply text-28 md:text-30 text-foreground flex flex-1 justify-between items-center font-semibold;
                 }
             }
 
@@ -242,11 +252,11 @@ defineExpose({
             @apply flex flex-col ;
 
             h3 {
-                @apply text-title-color text-16 md:text-18;
+                @apply text-foreground text-16 md:text-18;
             }
 
             p {
-                @apply text-14 text-text-tips;
+                @apply text-14 text-text-2;
             }
         }
     }

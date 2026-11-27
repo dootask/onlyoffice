@@ -1,22 +1,44 @@
 <template>
     <div
-        class="md:min-h-[640px] flex flex-col h-full md:flex-row max-md:fixed max-md:inset-0 max-md:pb-16 max-md:overflow-auto"
+        class="md:min-h-[640px] flex flex-col h-full md:flex-row max-md:fixed max-md:inset-0 max-md:bg-canvas max-md:pb-16 max-md:overflow-auto"
         :class="single ? [] : ['md:max-h-[640px]', 'md:h-auto']">
 
 
         <img v-if="detailData.completed == '1'" class="absolute right-[64px] top-[100px] block md:hidden z-[10] pointer-events-none" src="@/assets/images/icon/complete.png" />
 
-        <div class="shrink-0 sticky top-0 bg-white z-[5]" style="height: var(--status-bar-height,0)"></div>
+        <!-- 手机顶栏：返回｜目标详情｜编辑、更多，与胶囊同一条中线，右边让出胶囊 -->
+        <div class="okr-detail-bar md:hidden">
+            <button v-if="!single" class="okr-detail-bar-btn" type="button" @click="closeModal">
+                <n-icon size="22" :component="ChevronBack" />
+            </button>
+            <span class="okr-detail-bar-title" :class="{ 'pl-8': single }">{{ $t('目标详情') }}</span>
+            <button v-if="canEdit" class="okr-detail-bar-btn" type="button" @click="handleEdit">
+                <i class="okrfont text-18">&#xe779;</i>
+            </button>
+            <n-popover placement="bottom-end" :show="showPopover" trigger="manual" @clickoutside="handleClosePopover(1)">
+                <template #trigger>
+                    <button class="okr-detail-bar-btn" type="button" @click="showPopover = !showPopover">
+                        <n-icon size="20" :component="EllipsisHorizontal" />
+                    </button>
+                </template>
+                <div class="flex flex-col">
+                    <p class="py-8" @click="handleFollowOkr"> {{ detailData.is_follow ? $t('取消关注') : $t('关注目标') }}</p>
+                    <p class="py-8" @click="handleCancel" v-if="detailData.completed == '0'"> {{ detailData.canceled == '0' ? $t('取消目标') : $t('重启目标') }}</p>
+                    <p class="py-8" @click="handleWarningShow(2)"> {{ detailData.status == '1' ? $t('还原归档') : $t('归档') }}</p>
+                    <p class="py-8" @click="handleWarningShow(1)"> {{ $t('删除') }}</p>
+                </div>
+            </n-popover>
+        </div>
 
-        <div class="md:flex-1 flex flex-col relative md:overflow-hidden bg-white px-16 pt-16 md:pt-0 md:px-0">
-            <div class="flex max-md:hidden min-h-[44px] items-center justify-between pb-[15px] border-solid border-0 border-b-[1px] border-okr-divider relative md:mr-24">
+        <div class="md:flex-1 flex flex-col relative md:overflow-hidden px-16 pt-8 md:pt-0 md:px-0">
+            <div class="flex max-md:hidden min-h-[44px] items-center justify-between pb-[15px] border-solid border-0 border-b-[1px] border-separator relative md:mr-24">
                 <div class="flex items-center gap-4">
                     <n-popover class="okr-more-button-popover hidden md:flex" placement="bottom" :show="showPopover" trigger="manual" @clickoutside="handleClosePopover(1)" raw :show-arrow="true">
                         <template #trigger>
                             <div @click="showPopover = !showPopover">
-                                <div v-if="detailData.completed == '0' && detailData.canceled == '0'" class="flex items-center justify-center w-[16px] h-[16px] overflow-hidden rounded-full border-[1px] border-solid cursor-pointer" :class="detailData.completed == '0' ? 'border-okr-text-3' : 'border-primary-color bg-primary-color'"></div>
-                                <div v-if="detailData.completed == '1' || detailData.canceled == '1'" class="flex items-center justify-center w-[16px] h-[16px] overflow-hidden rounded-full border-[1px] border-solid cursor-pointer" :class="detailData.completed == '0' && detailData.canceled == '0' ? 'border-okr-text-3' : 'border-primary-color bg-primary-color'">
-                                    <n-icon v-if="detailData.completed == '1' || detailData.canceled == '1'" :class="detailData.completed == '0' && detailData.canceled == '0' ? 'text-okr-text-3' : ' text-white'" size="14" :component="CheckmarkSharp" />
+                                <div v-if="detailData.completed == '0' && detailData.canceled == '0'" class="flex items-center justify-center w-[16px] h-[16px] overflow-hidden rounded-full border-[1px] border-solid cursor-pointer" :class="detailData.completed == '0' ? 'border-text-3' : 'border-brand bg-brand'"></div>
+                                <div v-if="detailData.completed == '1' || detailData.canceled == '1'" class="flex items-center justify-center w-[16px] h-[16px] overflow-hidden rounded-full border-[1px] border-solid cursor-pointer" :class="detailData.completed == '0' && detailData.canceled == '0' ? 'border-text-3' : 'border-brand bg-brand'">
+                                    <n-icon v-if="detailData.completed == '1' || detailData.canceled == '1'" :class="detailData.completed == '0' && detailData.canceled == '0' ? 'text-text-3' : ' text-white'" size="14" :component="CheckmarkSharp" />
                                 </div>
                             </div>
                         </template>
@@ -31,18 +53,18 @@
                     <n-tag v-if="detailData.canceled == '1'" type="success">{{ $t('已取消') }} </n-tag>
                     <n-tag v-if="detailData.completed == '1'" type="success">{{ $t('已完成') }}</n-tag>
                     <n-tag v-if="detailData.status == '1'">{{ $t('已归档') }}</n-tag>
-                    <p class="flex items-center text-text-li opacity-50 text-14">{{ detailData.type == "1" ? $t('承诺型') : $t('挑战性') }} / {{ detailData.ascription == "2" ? $t('个人') : $t('部门') }}</p>
+                    <p class="flex items-center text-text-2 opacity-50 text-14">{{ detailData.type == "1" ? $t('承诺型') : $t('挑战性') }} / {{ detailData.ascription == "2" ? $t('个人') : $t('部门') }}</p>
                 </div>
                 <div class="flex items-center gap-6">
-                    <i v-if="detailData.canceled == '0' && detailData.completed == '0' && userInfo.userid == detailData.userid" class="okrfont icon-title text-okr-text-3" @click="handleEdit">&#xe779;</i>
+                    <i v-if="canEdit" class="okrfont icon-title text-text-3" @click="handleEdit">&#xe779;</i>
 
                     <div v-if="detailData.score > -1" class="flex items-center cursor-pointer">
                         <img class="mr-8" :src="utils.apiUrl(fenSvg)" />
-                        <p class=" text-title-color text-12">{{ detailData.score }}{{ $t('分') }}</p>
+                        <p class=" text-foreground text-12">{{ detailData.score }}{{ $t('分') }}</p>
                     </div>
                     <n-popover class="okr-more-button-popover" placement="bottom" :show="showMorePopover" trigger="manual" @clickoutside="handleClosePopover(2)" raw :show-arrow="true">
                         <template #trigger>
-                            <i @click="showMorePopover = !showMorePopover" class="ivu-icon ivu-icon-ios-more cursor-pointer text-okr-text-3 text-[25px]"></i>
+                            <i @click="showMorePopover = !showMorePopover" class="ivu-icon ivu-icon-ios-more cursor-pointer text-text-3 text-[25px]"></i>
                         </template>
                         <div class="flex flex-col">
                             <p v-if="detailData.completed == '0'" @click="handleCancel">{{ detailData.canceled == '0' ? $t('取消目标') : $t('重启目标') }}</p>
@@ -58,38 +80,26 @@
 
             <n-scrollbar ref="scrollbarRef" class="left-scrollbar">
                 <div class="md:mr-24">
-                    <h3 id="detailTop" class="relative text-text-li mt-[24px] max-md:mt-[8px] max-md:mr-[104px] break-all text-18 md:text-24 leading-[1.4] font-medium md:min-h-[40px]">
-                        {{ detailData.title }}
-                        <n-popover placement="bottom-end" :show="showPopover" @clickoutside="showPopover = false">
-                            <template #trigger>
-                                <i @click="showPopover = !showPopover" class="okrfont text-18 ml-8 z-[2] md:hidden">&#xe779;</i>
-                            </template>
-                            <div class="flex flex-col">
-                                <p class="py-8" @click="handleEdit" v-if="detailData.canceled == '0' && detailData.completed == '0' && userInfo.userid == detailData.userid"> {{ $t('编辑') }}</p>
-                                <p class="py-8" @click="handleFollowOkr"> {{ detailData.is_follow ? $t('取消关注') : $t('关注目标') }}</p>
-                                <p class="py-8" @click="handleCancel" v-if="detailData.completed == '0'"> {{ detailData.canceled == '0' ? $t('取消目标') : $t('重启目标') }}</p>
-                                <p class="py-8" @click="handleWarningShow(2)" > {{  detailData.status == '1' ? $t('还原归档') : $t('归档') }}</p>
-                                <p class="py-8" @click="handleWarningShow(1)" > {{ $t('删除') }}</p>
-                            </div>
-                        </n-popover>
+                    <h3 id="detailTop" class="relative text-foreground mt-[24px] max-md:mt-[8px] max-md:mr-[104px] break-all text-18 md:text-24 leading-[1.4] font-medium md:min-h-[40px]">
+                        <span v-if="detailData.priority" class="okr-detail-priority" :class="pStatus(detailData.priority)">{{ detailData.priority }}</span>{{ detailData.title }}
                     </h3>
                     <div class="mt-16 md:mt-24 flex flex-col gap-4">
                         <div class="flex items-center">
                             <p class="flex items-center w-[115px]">
-                                <i v-if="detailData.ascription == '2'" class="okrfont icon-item text-okr-text-4">&#xe6e4;</i>
-                                <i v-else class="okrfont icon-item text-okr-text-4">&#xe682;</i>
-                                <span class="text-okr-text-4 text-[14px]"> {{ detailData.ascription == "2" ? $t('负责人') : $t('部门') }}</span>
+                                <i v-if="detailData.ascription == '2'" class="okrfont icon-item text-text-4">&#xe6e4;</i>
+                                <i v-else class="okrfont icon-item text-text-4">&#xe682;</i>
+                                <span class="text-text-4 text-[14px]"> {{ detailData.ascription == "2" ? $t('负责人') : $t('部门') }}</span>
                             </p>
-                            <p class="flex-1 text-text-li text-14">{{ detailData.alias && detailData.alias.join(',') }}</p>
+                            <p class="flex-1 text-text-2 text-14">{{ detailData.alias && detailData.alias.join(',') }}</p>
                         </div>
 
 
                         <div class="flex md:items-center">
                             <p class="flex md:items-center w-[115px]">
-                                <i class="okrfont icon-item text-okr-text-4 -mt-2">&#xe6e8;</i>
-                                <span class="text-okr-text-4 text-[14px]">{{ $t('起止时间') }}</span>
+                                <i class="okrfont icon-item text-text-4 -mt-2">&#xe6e8;</i>
+                                <span class="text-text-4 text-[14px]">{{ $t('起止时间') }}</span>
                             </p>
-                            <div class="flex-1 text-text-li text-14 flex  md:items-center flex-col md:flex-row">
+                            <div class="flex-1 text-text-2 text-14 flex  md:items-center flex-col md:flex-row">
                                 <div v-if="detailData.start_at">{{ utils.GoDate(detailData.start_at || 0) }} ~ {{utils.GoDate(detailData.end_at || 0) }}</div>
                                 <div v-if="detailData.completed == '0' && detailData.canceled == '0' && detailData.end_at">
                                     <n-tag class="md:ml-6 mt-4 md:mt-0" v-if="within24Hours(detailData.end_at)" type="info"><i class="okrfont text-14 mr-4">&#xe71d;</i>{{ expiresFormat(detailData.end_at) }}</n-tag>
@@ -98,10 +108,10 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center">
+                        <div class="flex items-center max-md:hidden">
                             <p class="flex items-center w-[115px]">
-                                <i class="okrfont icon-item text-okr-text-4">&#xe6ec;</i>
-                                <span class="text-okr-text-4 text-[14px]">{{ $t('优先级') }}</span>
+                                <i class="okrfont icon-item text-text-4">&#xe6ec;</i>
+                                <span class="text-text-4 text-[14px]">{{ $t('优先级') }}</span>
                             </p>
                             <span class="span h-[16px]" :class="pStatus(detailData.priority)">{{ detailData.priority}}</span>
                         </div>
@@ -109,21 +119,21 @@
                         <div class="flex md:hidden items-center" v-if="detailData.score > -1">
                             <p class="flex items-center w-[115px]">
                                 <img class="mr-6" :src="utils.apiUrl(fenSvg)" />
-                                <span class="text-okr-text-4 text-[14px] opacity-50">{{ $t('评分') }}</span>
+                                <span class="text-text-4 text-[14px] opacity-50">{{ $t('评分') }}</span>
                             </p>
-                            <p class="flex-1 text-text-li text-14">
+                            <p class="flex-1 text-text-2 text-14">
                                 {{ detailData.score }}{{ $t('分') }}
                             </p>
                         </div>
                     </div>
 
-                    <h4 class="hidden md:block text-text-li text-16 font-medium mt-36">KR</h4>
+                    <h4 class="hidden md:block text-text-2 text-16 font-medium mt-36">KR</h4>
 
                     <div class="hidden md:flex flex-col mt-20 gap-4 min-h-[60px]">
                         <div class="flex flex-col" v-for="(item, index) in detailData.key_results">
                             <div class="flex items-start">
-                                <span class=" text-primary-color text-12 leading-[20px] mr-8 shrink-0">KR{{ index + 1}}</span>
-                                <h4 class=" text-text-li text-14 font-normal leading-[20px]">{{ item.title }}</h4>
+                                <span class=" text-primary-text text-12 leading-[20px] mr-8 shrink-0">KR{{ index + 1}}</span>
+                                <h4 class=" text-text-2 text-14 font-normal leading-[20px]">{{ item.title }}</h4>
                             </div>
                             <div class="flex items-center justify-between mt-4">
                                 <div class="flex items-center mr-24">
@@ -138,46 +148,46 @@
                                                 @change="(ids) => onParticipantChange(item, index, ids)" />
                                         </div>
                                     </div>
-                                    <div v-if="item.participant.split(',').length > 4" class="w-[20px] h-[20px] rounded-full bg-primary-color flex items-center justify-center text-white text-12 ">
+                                    <div v-if="item.participant.split(',').length > 4" class="w-[20px] h-[20px] rounded-full bg-brand flex items-center justify-center text-white text-12 ">
                                         <span class="scale-[0.8333] origin-center whitespace-nowrap">+{{item.participant.split(',').length - 4 }}</span>
                                     </div>
 
                                     <template v-if="!isOverdue(item) || detailData.completed == '1' || detailData.canceled == '1' || detailData.completed == '0' || detailData.canceled == '0'">
-                                        <i class="okrfont mr-4 text-12 ml-24 text-okr-text-3">&#xe6e8;</i>
-                                        <p class="flex-1 text-text-li text-12 min-w-[140px] opacity-50 shrink-0 leading-[18px]">
+                                        <i class="okrfont mr-4 text-12 ml-24 text-text-3">&#xe6e8;</i>
+                                        <p class="flex-1 text-text-2 text-12 min-w-[140px] opacity-50 shrink-0 leading-[18px]">
                                             {{utils.GoDate(item.start_at || 0) }} ~{{ utils.GoDate(item.end_at || 0) }}
                                         </p>
                                     </template>
 
                                     <template v-if="expiresFormat(item.end_at) && detailData.completed == '0' && detailData.canceled == '0'">
-                                        <i class="okrfont mr-4 text-12 ml-24" :class="isOverdue(item) ? 'text-[#ED4014]' : ''">&#xe6e8;</i>
-                                        <p class="whitespace-nowrap" :class="isOverdue(item) ? 'text-[#ED4014] text-12' : ''">{{expiresFormat(item.end_at) }}</p>
+                                        <i class="okrfont mr-4 text-12 ml-24" :class="isOverdue(item) ? 'text-danger-text' : ''">&#xe6e8;</i>
+                                        <p class="whitespace-nowrap" :class="isOverdue(item) ? 'text-danger-text text-12' : ''">{{expiresFormat(item.end_at) }}</p>
                                     </template>
                                 </div>
                                 <div class="flex items-center  shrink-0 min-w-[200px]">
                                     <div class="flex items-center cursor-pointer min-w-[55px] justify-start flex-1" @click="handleSchedule(item.id, item.progress, item.progress_status, item.score)">
                                         <n-progress class="-mt-10 mr-[6px]" style="width: 15px; " type="circle" :show-indicator="false" :offset-degree="180" :stroke-width="15" :color="colorStatus(item.progress_status)" status="success" :percentage="item.progress" />
-                                        <p class="text-text-li opacity-50 text-12">{{ item.progress }}%</p>
+                                        <p class="text-text-2 opacity-50 text-12">{{ item.progress }}%</p>
                                     </div>
                                     <div v-if="item.confidence == '0'" class="flex items-center cursor-pointer min-w-[55px] justify-start flex-1" @click="handleConfidence(item.id, item.confidence, item.score)">
-                                        <i class="okrfont mr-6 text-16 text-okr-text-3">&#xe67c;</i>
-                                        <p class="text-text-li opacity-50 text-12">{{ $t('信心') }}</p>
+                                        <i class="okrfont mr-6 text-16 text-text-3">&#xe67c;</i>
+                                        <p class="text-text-2 opacity-50 text-12">{{ $t('信心') }}</p>
                                     </div>
                                     <div v-else class="flex items-center cursor-pointer min-w-[55px] justify-start flex-1" @click="handleConfidence(item.id, item.confidence, item.score)">
                                         <i class="okrfont mr-6 text-16 text-[#FFA25A]">&#xe674;</i>
-                                        <p class="text-text-li opacity-50 text-12">{{ item.confidence }}</p>
+                                        <p class="text-text-2 opacity-50 text-12">{{ item.confidence }}</p>
                                     </div>
 
                                     <n-tooltip trigger="hover" v-if="item.kr_score == '0'" :disabled="item.score == -1">
                                         <template #trigger>
                                             <div class="flex items-center cursor-pointer min-w-[55px] justify-start flex-1" @click="handleMark(item.id, item.score, item.superior_score, item.progress, item.can_owner_update_score, item.can_superior_update_score)">
-                                                <i class="okrfont mr-6 text-16 text-okr-text-3">&#xe67d;</i>
-                                                <p class="text-text-li opacity-50 text-12">{{ $t('评分') }}</p>
+                                                <i class="okrfont mr-6 text-16 text-text-3">&#xe67d;</i>
+                                                <p class="text-text-2 opacity-50 text-12">{{ $t('评分') }}</p>
                                             </div>
                                         </template>
                                         <div>
                                             <div class="flex items-center ">
-                                                <p class=" text-12 text-[#fff]">{{ $t('负责人自评分数：') }}<span class=" text-primary-color">{{ item.score }}</span></p>
+                                                <p class=" text-12 text-white">{{ $t('负责人自评分数：') }}<span class=" text-primary-text">{{ item.score }}</span></p>
                                             </div>
                                         </div>
                                     </n-tooltip>
@@ -185,14 +195,14 @@
                                         <template #trigger>
                                             <div class="flex items-center cursor-pointer min-w-[55px] justify-start flex-1" @click="handleMark(item.id, item.score, item.superior_score, item.progress, item.can_owner_update_score, item.can_superior_update_score)">
                                                 <img class="mr-6 -mt-2" :src="utils.apiUrl(fenSvg)" />
-                                                <p class="text-text-li opacity-50 text-12">{{ item.kr_score }}{{ $t('分') }}
+                                                <p class="text-text-2 opacity-50 text-12">{{ item.kr_score }}{{ $t('分') }}
                                                 </p>
                                             </div>
                                         </template>
                                         <div>
                                             <div class="flex items-center gap-[36px]">
-                                                <p class=" text-12 text-[#fff]">{{ $t('负责人自评分数：') }}<span class=" text-primary-color">{{ item.score }}</span></p>
-                                                <p class=" text-12 text-[#fff]">{{ $t('上级评分分数：') }}<span class=" text-primary-color">{{ item.superior_score }}</span></p>
+                                                <p class=" text-12 text-white">{{ $t('负责人自评分数：') }}<span class=" text-primary-text">{{ item.score }}</span></p>
+                                                <p class=" text-12 text-white">{{ $t('上级评分分数：') }}<span class=" text-primary-text">{{ item.superior_score }}</span></p>
                                             </div>
                                         </div>
                                     </n-tooltip>
@@ -201,11 +211,11 @@
                         </div>
                     </div>
 
-                    <div class="hidden md:block border-solid border-0 border-b-[1px] border-okr-divider my-36"></div>
+                    <div class="hidden md:block border-solid border-0 border-b-[1px] border-separator my-36"></div>
 
-                    <h4 class="hidden md:block text-text-li text-16 font-medium mb-12">
+                    <h4 class="hidden md:block text-text-2 text-16 font-medium mb-12">
                         {{ $t('对齐目标') }}
-                        <i v-if="detailData.canceled == '0' && detailData.completed == '0' && userInfo.userid == detailData.userid" class="okrfont text-16 cursor-pointer text-okr-text-3" @click="() => { selectAlignmentShow = true }">&#xe779;</i>
+                        <i v-if="detailData.canceled == '0' && detailData.completed == '0' && userInfo.userid == detailData.userid" class="okrfont text-16 cursor-pointer text-text-3" @click="() => { selectAlignmentShow = true }">&#xe779;</i>
                     </h4>
 
                     <div class="pb-[28px] w-full overflow-hidden hidden md:block">
@@ -224,24 +234,18 @@
             </n-scrollbar>
         </div>
 
-        <div class="md:min-w-[35.8%] relative flex flex-col flex-1 md:flex-initial border-solid border-0 md:border-l-[1px] border-okr-divider ">
-            <div class="flex items-center justify-between border-solid border-0 border-b-[1px] border-okr-divider pb-[11px] md:pb-[15px] md:ml-24 min-h-[44px] bg-white" :class="navActive == 0 ? 'pt-[26px] md:pt-0' : 'pt-[32px] md:pt-0'">
-                <ul class="flex w-full items-center gap-8 justify-between md:justify-start px-16 md:px-0">
-                    <li class="block md:hidden li-nav" :class="navActive == 3 ? 'active' : ''" @click="handleNav(3)">KR</li>
-                    <li class="block md:hidden li-nav" :class="navActive == 4 ? 'active' : ''" @click="handleNav(4)">{{$t('对齐') }}</li>
-                    <li class="li-nav" :class="navActive == 0 ? 'active' : ''" @click="handleNav(0)">{{ $t('评论') }}</li>
-                    <li class="li-nav" :class="navActive == 1 ? 'active' : ''" @click="handleNav(1)">{{ $t('动态') }}</li>
-                    <li class="li-nav" :class="navActive == 2 ? 'active' : ''" @click="handleNav(2)">{{ $t('复盘') }}</li>
-                </ul>
-                <i v-if="!single" class="okrfont text-16 cursor-pointer text-okr-text-3 hidden md:block n-close" @click="closeModal">&#xe6e5;</i>
+        <div class="md:min-w-[35.8%] relative flex flex-col flex-1 md:flex-initial border-solid border-0 md:border-l-[1px] border-separator ">
+            <div class="flex items-center justify-between gap-12 pt-20 pb-4 px-16 md:pt-0 md:pb-0 md:px-0 md:ml-24 min-h-[44px]">
+                <OkrSegment :block="narrow" :value="navActive" :options="navOptions" @update:value="handleNav" />
+                <i v-if="!single" class="okrfont text-16 cursor-pointer text-text-3 hidden md:block n-close" @click="closeModal">&#xe6e5;</i>
             </div>
             <div class="flex-auto relative">
                 <div class="md:absolute md:top-[24px] md:bottom-0 md:left-0 md:right-0">
                     <div class="text-center  mt-16 md:mt-0 px-16 md:px-0" v-if="navActive == 3">
                         <div class="flex md:hidden flex-col gap-3 min-h-[60px]">
-                            <div class="flex flex-col bg-white px-16 pt-24 rounded-lg" v-for="(item, index) in detailData.key_results">
+                            <div class="flex flex-col bg-block px-16 pt-24 rounded-2xl" v-for="(item, index) in detailData.key_results">
                                 <div class="flex items-center">
-                                    <h4 class=" text-text-li text-14 font-normal text-left break-all">{{ item.title }}</h4>
+                                    <h4 class=" text-text-2 text-14 font-normal text-left break-all">{{ item.title }}</h4>
                                 </div>
                                 <div class="flex flex-col justify-between mt-12">
                                     <div class="flex items-center justify-between">
@@ -257,41 +261,41 @@
                                                         @change="(ids) => onParticipantChange(item, index, ids)" />
                                                 </div>
                                             </div>
-                                            <div v-if="item.participant.split(',').length > 4" class="w-[20px] h-[20px] rounded-full bg-primary-color flex items-center justify-center text-white text-12 " :class="item.participant.split(',').length == 4 ? 'ml-6' : ''">
+                                            <div v-if="item.participant.split(',').length > 4" class="w-[20px] h-[20px] rounded-full bg-brand flex items-center justify-center text-white text-12 " :class="item.participant.split(',').length == 4 ? 'ml-6' : ''">
                                                 <span class="scale-[0.8333] origin-center whitespace-nowrap">+{{item.participant.split(',').length - 4 }}</span>
                                             </div>
                                         </div>
                                         <div class="flex items-center" v-if="!expiresFormat(item.end_at) || detailData.completed == '1' || detailData.canceled == '1'">
-                                            <i class="okrfont text-12 mr-4 text-okr-text-3">&#xe6e8;</i>
-                                            <p class="flex-1 text-text-tips text-12  shrink-0">{{ utils.GoDate(item.end_at|| 0) }}
+                                            <i class="okrfont text-12 mr-4 text-text-3">&#xe6e8;</i>
+                                            <p class="flex-1 text-text-2 text-12  shrink-0">{{ utils.GoDate(item.end_at|| 0) }}
                                             </p>
                                         </div>
                                         <div class="flex items-center" v-if="expiresFormat(item.end_at) && detailData.completed == '0' && detailData.canceled == '0'">
-                                            <i class="okrfont text-12 mr-4 text-[#ED4014]">&#xe6e8;</i>
-                                            <p class="flex-1 text-[#ED4014] text-12  shrink-0">{{ expiresFormat(item.end_at) }}
+                                            <i class="okrfont text-12 mr-4 text-danger-text">&#xe6e8;</i>
+                                            <p class="flex-1 text-danger-text text-12  shrink-0">{{ expiresFormat(item.end_at) }}
                                             </p>
                                         </div>
                                     </div>
-                                    <div class="flex mt-16 py-8 shrink-0 border-solid border-0 border-t-[1px] border-okr-divider">
-                                        <div class="flex items-center justify-center cursor-pointer flex-1 border-solid border-0 border-r-[1px] border-okr-divider" @click="handleSchedule(item.id, item.progress, item.progress_status, item.score)">
+                                    <div class="flex mt-16 py-8 shrink-0 border-solid border-0 border-t-[1px] border-separator">
+                                        <div class="flex items-center justify-center cursor-pointer flex-1 border-solid border-0 border-r-[1px] border-separator" @click="handleSchedule(item.id, item.progress, item.progress_status, item.score)">
                                             <n-progress class="-mt-7 mr-[6px]" style="width: 16px; " type="circle" :show-indicator="false" :offset-degree="180" :stroke-width="15" :color="colorStatus(item.progress_status)" status="success" :percentage="item.progress" />
-                                            <p class="text-text-li opacity-50 text-12">{{ item.progress }}%</p>
+                                            <p class="text-text-2 opacity-50 text-12">{{ item.progress }}%</p>
                                         </div>
-                                        <div v-if="item.confidence == '0'" class="flex flex-1 items-center justify-center cursor-pointer border-solid border-0 border-r-[1px] border-okr-divider" @click="handleConfidence(item.id, item.confidence, item.score)">
-                                            <i class="okrfont mr-6 text-16 text-okr-text-3">&#xe67c;</i>
-                                            <p class="text-text-li opacity-50 text-12">{{ $t('信心') }}</p>
+                                        <div v-if="item.confidence == '0'" class="flex flex-1 items-center justify-center cursor-pointer border-solid border-0 border-r-[1px] border-separator" @click="handleConfidence(item.id, item.confidence, item.score)">
+                                            <i class="okrfont mr-6 text-16 text-text-3">&#xe67c;</i>
+                                            <p class="text-text-2 opacity-50 text-12">{{ $t('信心') }}</p>
                                         </div>
-                                        <div v-else class="flex flex-1 items-center justify-center cursor-pointer border-solid border-0 border-r-[1px] border-okr-divider" @click="handleConfidence(item.id, item.confidence, item.score)">
+                                        <div v-else class="flex flex-1 items-center justify-center cursor-pointer border-solid border-0 border-r-[1px] border-separator" @click="handleConfidence(item.id, item.confidence, item.score)">
                                             <i class="okrfont mr-6 text-16 text-[#FFA25A]">&#xe674;</i>
-                                            <p class="text-text-li opacity-50 text-12">{{ item.confidence }}</p>
+                                            <p class="text-text-2 opacity-50 text-12">{{ item.confidence }}</p>
                                         </div>
                                         <div v-if="item.kr_score == '0'" class="flex flex-1 items-center justify-center cursor-pointer" @click="handleMark(item.id, item.score, item.superior_score, item.progress, item.can_owner_update_score, item.can_superior_update_score)">
-                                            <i class="okrfont mr-6 text-16 text-okr-text-3">&#xe67d;</i>
-                                            <p class="text-text-li opacity-50 text-12">{{ $t('评分') }}</p>
+                                            <i class="okrfont mr-6 text-16 text-text-3">&#xe67d;</i>
+                                            <p class="text-text-2 opacity-50 text-12">{{ $t('评分') }}</p>
                                         </div>
                                         <div v-else class="flex flex-1 items-center justify-center cursor-pointer" @click="handleMark(item.id, item.score, item.superior_score, item.progress, item.can_owner_update_score, item.can_superior_update_score)">
                                             <img class="mr-6 -mt-2" :src="utils.apiUrl(fenSvg)" />
-                                            <p class="text-text-li opacity-50 text-12">{{ item.kr_score }}{{ $t('分') }}</p>
+                                            <p class="text-text-2 opacity-50 text-12">{{ item.kr_score }}{{ $t('分') }}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -303,9 +307,9 @@
                         </AlignTarget>
                     </div>
                     <div class="text-center flex-1 flex flex-col items-center justify-center gap-6 mt-16 md:mt-0" v-show="navActive == 0">
-                        <span v-if="!inDooTask" class="text-text-tips text-14">{{ $t('子应用无法加载') }}</span>
+                        <span v-if="!inDooTask" class="text-text-2 text-14">{{ $t('子应用无法加载') }}</span>
                         <template v-else>
-                            <span class="text-text-tips text-14">{{ $t('讨论在主程序会话中进行') }}</span>
+                            <span class="text-text-2 text-14">{{ $t('讨论在主程序会话中进行') }}</span>
                             <n-button type="primary" ghost :disabled="!detailData.dialog_id" @click="openComment">
                                 {{ $t('打开讨论') }}
                             </n-button>
@@ -315,30 +319,30 @@
                         <div class="flex text-start mb-[24px] md:pl-24 pr-[10px] " v-for="item in logList" v-if="logList.length">
                             <userAvatar :userUrl="(item.user_avatar || '').replace(':///', globalStore.baseUrl + '/')" :disable="item.user_disable_at"></userAvatar>
                             <div class="flex flex-col gap-3">
-                                <p class="text-14 leading-[16px]"><span :class="item.user_disable_at != '' ? ' opacity-80 line-through text-text-li' : 'text-primary-color'">{{item.user_nickname }}</span>
-                                <span class="text-12 text-text-li opacity-60 ml-8">{{utils.GoDateHMS(item.created_at)}}</span></p>
-                                <h4 class="text-14 leading-[18px] text-title-color font-normal"> <span class=" font-normal">{{ item.content }}</span></h4>
+                                <p class="text-14 leading-[16px]"><span :class="item.user_disable_at != '' ? ' opacity-80 line-through text-text-2' : 'text-primary-text'">{{item.user_nickname }}</span>
+                                <span class="text-12 text-text-2 opacity-60 ml-8">{{utils.GoDateHMS(item.created_at)}}</span></p>
+                                <h4 class="text-14 leading-[18px] text-foreground font-normal"> <span class=" font-normal">{{ item.content }}</span></h4>
                             </div>
                         </div>
-                        <p v-else-if="!loadIngR" class="text-12 mt-20 text-center text-okr-text-3">{{ $t('暂无动态') }}</p>
-                        <p @click="nextLogList" v-if="logListLastPage > logListPage" class="text-12 mt-20 mb-20 text-center block md:hidden text-okr-text-3">{{ $t('点击加载更多') }}</p>
+                        <p v-else-if="!loadIngR" class="text-12 mt-20 text-center text-text-3">{{ $t('暂无动态') }}</p>
+                        <p @click="nextLogList" v-if="logListLastPage > logListPage" class="text-12 mt-20 mb-20 text-center block md:hidden text-text-3">{{ $t('点击加载更多') }}</p>
                     </n-scrollbar>
                     <n-scrollbar class="mt-16 md:mt-0 px-16 md:px-0" v-if="navActive == 2">
                         <div class="md:pl-24 pr-[10px]">
-                            <p class="cursor-pointer mb-20" v-if="userInfo.userid == detailData.userid && detailData.status == '0'" :class="detailData.score < 0 ? 'text-text-tips opacity-50' : 'text-primary-color'" @click="handleAddMultiple"> <i class="okrfont mr-4 text-16 ">&#xe6f2;</i><span class="text-14">{{ $t('添加复盘') }}</span></p>
+                            <p class="cursor-pointer mb-20" v-if="userInfo.userid == detailData.userid && detailData.status == '0'" :class="detailData.score < 0 ? 'text-text-2 opacity-50' : 'text-primary-text'" @click="handleAddMultiple"> <i class="okrfont mr-4 text-16 ">&#xe6f2;</i><span class="text-14">{{ $t('添加复盘') }}</span></p>
                             <div class="flex flex-col gap-3" v-if="replayList.length">
                                 <div class="flex items-center justify-between cursor-pointer" v-for="item in replayList" @click="handleCheckMultiple(item.id)">
-                                    <h4 class="text-14 text-text-li font-normal">{{ $t('复盘') }} ( {{utils.GoDate(item.created_at) }})</h4>
-                                    <p class="text-12 text-text-li opacity-60">{{ utils.GoDateHMS(item.created_at) }}</p>
+                                    <h4 class="text-14 text-text-2 font-normal">{{ $t('复盘') }} ( {{utils.GoDate(item.created_at) }})</h4>
+                                    <p class="text-12 text-text-2 opacity-60">{{ utils.GoDateHMS(item.created_at) }}</p>
                                 </div>
                             </div>
-                            <p v-if="replayList.length == 0 && !loadIngR && !(userInfo.userid == detailData.userid && detailData.status == '0')" class="text-14 mt-20 mb-20 text-center text-okr-text-3">{{ $t('暂无数据') }}</p>
-                            <p @click="nextReplayList" v-if="replayListLastPage > replayListPage && !loadIngR" class="text-12 mt-20 mb-20 text-center text-okr-text-3">{{ $t('点击加载更多') }}</p>
+                            <p v-if="replayList.length == 0 && !loadIngR && !(userInfo.userid == detailData.userid && detailData.status == '0')" class="text-14 mt-20 mb-20 text-center text-text-3">{{ $t('暂无数据') }}</p>
+                            <p @click="nextReplayList" v-if="replayListLastPage > replayListPage && !loadIngR" class="text-12 mt-20 mb-20 text-center text-text-3">{{ $t('点击加载更多') }}</p>
                         </div>
                     </n-scrollbar>
                 </div>
             </div>
-            <div v-if="loadIngR" class="absolute top-[71px] bottom-[24px] left-0 right-0 z-10 bg-white-80 flex-1 flex justify-center items-center">
+            <div v-if="loadIngR" class="absolute top-[71px] bottom-[24px] left-0 right-0 z-10 bg-[color-mix(in_srgb,var(--overlay)_80%,transparent)] max-md:bg-[color-mix(in_srgb,var(--canvas)_80%,transparent)] flex-1 flex justify-center items-center">
                 <n-spin size="small" />
             </div>
         </div>
@@ -402,7 +406,9 @@
 </template>
 
 <script setup lang="ts">
-import { CheckmarkSharp } from '@vicons/ionicons5'
+import { CheckmarkSharp, ChevronBack, EllipsisHorizontal } from '@vicons/ionicons5'
+import OkrSegment from '@/components/OkrSegment.vue'
+import { useNarrow } from '@/utils/narrow'
 import { getOkrDetail, okrFollow, getLogList, getReplayList, okrCancel, alignUpdate, participantUpdate, okrArchive, okrDelete, okrArchiveRestore } from '@/api/modules/okrList'
 import AlignTarget from "@/views/components/AlignTarget.vue";
 import utils from '@/utils/utils';
@@ -427,8 +433,17 @@ import UserSelectField from "./UserSelectField.vue"
 const inDooTask = useHostedFlag()
 
 const userInfo = UserStore().info
+const canEdit = computed(() => detailData.value.canceled == '0' && detailData.value.completed == '0' && userInfo.userid == detailData.value.userid)
 const globalStore = GlobalStore()
 const navActive = ref(0)
+const narrow = useNarrow()
+// 窄屏没有左栏，KR 和对齐也放进页签
+const navOptions = computed(() => [
+    ...(narrow.value ? [{ label: 'KR', value: 3 }, { label: $t('对齐'), value: 4 }] : []),
+    { label: $t('评论'), value: 0 },
+    { label: $t('动态'), value: 1 },
+    { label: $t('复盘'), value: 2 },
+])
 const loadIng = ref(false)
 const loadIngR = ref(false)
 const showPopover = ref(false)
@@ -437,7 +452,7 @@ const detailData = ref<any>({})
 const message = useMessage()
 const showModal = ref(false)
 const tipsContent = ref('')
-const tipsColor = ref('text-[rgb(237,64,20)]')
+const tipsColor = ref('text-danger-text')
 const tipsIcon = ref(1)
 const tipsClose = ref(0)
 const scrollbarRef = ref(null)
@@ -539,7 +554,7 @@ const getDetail = (type) => {
     })
         .catch(({ msg }) => {
             tipsContent.value = msg
-            tipsColor.value = 'text-[#f90]'
+            tipsColor.value = 'text-warning'
             tipsIcon.value = 2
             tipsClose.value = 1
             showModal.value = true
@@ -998,7 +1013,7 @@ const handleTipsClose = (e) => {
 const handleTipsreset = () => {
     tipsIcon.value = 1;
     tipsClose.value = 0;
-    tipsColor.value = 'text-[rgb(237,64,20)]'
+    tipsColor.value = 'text-danger-text'
 }
 
 //删除目标
@@ -1169,13 +1184,13 @@ const submitSelectAlignment = (e) => {
 const colorStatus = (color) => {
     let result = ''
     if (color == 1 || color == 0) {
-        result = '#8BCF70'
+        result = 'var(--brand)'
     }
     if (color == 2) {
-        result = '#FFA25A'
+        result = 'var(--warning)'
     }
     if (color == 3) {
-        result = '#FF7070'
+        result = 'var(--danger)'
     }
     return result
 }
@@ -1269,34 +1284,53 @@ defineExpose({
 }
 
 .span-1 {
-    @apply bg-[#FF7070];
+    @apply bg-danger;
 }
 
 .span-2 {
-    @apply bg-[#FC984B];
+    @apply bg-warning;
 }
 
 .span-3 {
-    @apply bg-[#72A1F7];
+    @apply bg-info;
 }
 
 
-.li-nav {
-    @apply list-none cursor-pointer text-text-li text-14 px-4 relative;
+.okr-detail-bar {
+    z-index: 5;
+    @apply sticky top-0 bg-canvas flex items-center shrink-0 gap-4 pl-8 pb-4;
+    padding-top: calc(var(--capsule-top, 28px) + var(--capsule-height, 0px) / 2 - 16px);
+    // 右边让出胶囊再留 12；没有胶囊时同左右边距 16
+    padding-right: calc(var(--capsule-right, 16px) + var(--capsule-width, -12px) + 12px);
+
+    @media (min-width: 768px) {
+        display: none;
+    }
 }
 
-.li-nav.active {
-    @apply text-primary-color md:text-text-li md:text-16 opacity-100 relative font-medium;
+// 手机上优先级放在标题前（宽屏在下面的属性行里）
+.okr-detail-priority {
+    @apply inline-flex items-center px-6 mr-8 rounded-full text-12 font-medium text-white;
+    height: 20px;
+    vertical-align: 3px;
+
+    @media (min-width: 768px) {
+        display: none;
+    }
 }
 
-.li-nav.active::before {
-    @apply w-full bg-primary-color absolute left-0 right-0 -bottom-12 block md:hidden;
-    height: 2px;
-    content: ' ';
+.okr-detail-bar-btn {
+    @apply inline-flex items-center justify-center shrink-0 rounded-lg border-0 bg-transparent text-foreground cursor-pointer;
+    width: 32px;
+    height: 32px;
+}
+
+.okr-detail-bar-title {
+    @apply flex-1 w-0 truncate text-16 font-semibold text-foreground;
 }
 
 :deep(.n-button--error-type) {
-    @apply bg-primary-color;
+    @apply bg-brand;
 }
 
 :deep(.left-scrollbar) {
@@ -1307,7 +1341,7 @@ defineExpose({
 
 :deep(.dialog-wrapper) {
     @media (min-width: 768px) {
-        @apply bg-white;
+        @apply bg-transparent;
 
         .dialog-scroller {
             @apply px-32 bg-transparent;
@@ -1318,7 +1352,7 @@ defineExpose({
 
             .chat-input-box {
                 .chat-input-wrapper {
-                @apply bg-okr-fill;
+                @apply bg-fill;
                 }
             }
         }

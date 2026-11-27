@@ -5,12 +5,12 @@
 
             </template>
             <template #header>
-                <h3 class="flex items-center text-16 font-medium text-title-color">
-                        <n-icon class="mr-12 text-[#f90]" size="28" :component="HelpCircle" />
+                <h3 class="flex items-center text-16 font-medium text-foreground">
+                        <n-icon class="mr-12 text-warning" size="28" :component="HelpCircle" />
                         {{ props.title }}
                     </h3>
             </template>
-            <p class=" text-text-li text-14 pl-[40px]">{{ props.content }}</p>
+            <p class=" text-text-2 text-14 pl-[40px]">{{ props.content }}</p>
             <template #footer>
                 <div class="flex justify-end gap-3">
                     <n-button quaternary size="small" @click="() => { emit('close') }">

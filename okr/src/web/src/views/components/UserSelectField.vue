@@ -9,17 +9,17 @@
             class="flex items-center shrink-0"
             :class="avatarName ? 'mr-12' : 'mr-2'">
             <n-avatar round :size="avatarSize" :src="u.userimg" />
-            <span v-if="avatarName" class="ml-8 text-14 text-text-li">{{ u.nickname }}</span>
+            <span v-if="avatarName" class="ml-8 text-14 text-text-2">{{ u.nickname }}</span>
         </div>
         <div
             v-if="showAdd"
-            class="flex items-center justify-center rounded-full border border-dashed border-okr-text-4 text-okr-text-4 shrink-0 leading-none"
+            class="flex items-center justify-center rounded-full border border-dashed border-text-4 text-text-4 shrink-0 leading-none"
             :style="{ width: avatarSize + 'px', height: avatarSize + 'px' }">
             <span :style="{ fontSize: Math.round(avatarSize * 0.6) + 'px' }">+</span>
         </div>
         <span
             v-else-if="!resolvedUsers.length && placeholder"
-            class="text-14 text-okr-text-4">{{ placeholder }}</span>
+            class="text-14 text-text-4">{{ placeholder }}</span>
     </div>
 </template>
 

@@ -3,11 +3,11 @@
         <div class="delete-box-search">
             <div class="flex flex-1 gap-[16px]">
                 <div class="delete-box-search-input">
-                    <p class="delete-box-search-title text-text-li shrink-0 font-medium">{{ $t('目标名称') }}</p>
+                    <p class="delete-box-search-title text-text-2 shrink-0 font-medium">{{ $t('目标名称') }}</p>
                     <n-input v-model:value="tableKeyWord" :placeholder="$t('目标名称')" clearable />
                 </div>
                 <div class="flex items-center overflow-hidden" >
-                    <p class="delete-box-search-title text-text-li mr-8 font-medium">{{ $t('负责人') }}</p>
+                    <p class="delete-box-search-title text-text-2 mr-8 font-medium">{{ $t('负责人') }}</p>
                     <n-select v-model:value="principalValue" :options="principalOptions" :on-blur="getPrincipalList" :on-search="getPrincipalList" :class="isAdmin ? '' :'max-w-[225px] ' " class="flex-1 overflow-hidden"
                         filterable :placeholder="$t('全部')" clearable>
                         <template #action>
@@ -57,7 +57,7 @@
                     striped
                     :loading="tableLoadIng > 0"
                     :row-key="(row) => row.id"
-                    style="--n-td-color-hover-modal:var(--white-color)"
+                    style="--n-td-color-hover-modal:var(--fill-hover)"
                     @update:checked-row-keys="handleCheck"
                 >
                 <template #empty>
@@ -101,10 +101,10 @@
     <n-modal v-model:show="assignShow" >
         <n-card class="w-[480px] max-w-[90%]" :bordered="false" size="huge" role="dialog" aria-modal="true">
             <template #header-extra>
-                <i class="okrfont cursor-pointer text-okr-text-3" @click="assignShow=false">&#xe6e5;</i>
+                <i class="okrfont cursor-pointer text-text-3" @click="assignShow=false">&#xe6e5;</i>
             </template>
             <template #header>
-                <h3 class="flex items-center text-16 font-medium text-title-color">
+                <h3 class="flex items-center text-16 font-medium text-foreground">
                     {{ $t('分配') }} OKR
                 </h3>
             </template>
@@ -223,7 +223,7 @@ const tableColumns = ref<DataTableColumn[]>([
                         height:'auto',
                         padding:'5px',
                     },
-                    class:' text-primary-color cursor-pointer',
+                    class:' text-primary-text cursor-pointer',
                     onClick: _ => {
                         okrDetailsId.value = rowData.id
                         okrDetailsShow.value = true
@@ -236,7 +236,7 @@ const tableColumns = ref<DataTableColumn[]>([
                         height:'auto',
                         padding:'5px',
                     },
-                    class:' text-primary-color cursor-pointer',
+                    class:' text-primary-text cursor-pointer',
                     onClick:  _ => handleAssign(rowData)
                 },
                 { default: () => $t('分配') }
@@ -245,7 +245,7 @@ const tableColumns = ref<DataTableColumn[]>([
                     style:{
                         height:'auto',
                         padding:'5px',
-                        color:'#FF0000'
+                        color:'var(--danger)'
                     },
                     class:'cursor-pointer',
                     onClick: _ => {

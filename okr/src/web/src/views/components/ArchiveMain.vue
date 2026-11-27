@@ -2,7 +2,7 @@
     <div class="archive-box">
         <div class="archive-box-search">
             <div class="archive-search-input">
-                <p class=" text-text-li shrink-0 font-medium">{{ $t('目标名称') }}</p><n-input v-model:value="objective" :loading="loadIng"
+                <p class=" text-text-2 shrink-0 font-medium">{{ $t('目标名称') }}</p><n-input v-model:value="objective" :loading="loadIng"
                     :placeholder="$t('目标名称')" clearable />
             </div>
             <n-button :loading="loadIng" type="primary" size="small" @click="onSearch">
@@ -15,7 +15,7 @@
         <div class="mt-16 flex flex-col flex-1 overflow-hidden">
             <div class="mb-16 flex-1 overflow-auto">
                 <n-data-table :columns="columns" :data="tableData" :hover="false" striped :loading="loadIng"
-                    style="--n-td-color-hover-modal:var(--white-color)">
+                    style="--n-td-color-hover-modal:var(--fill-hover)">
                 <template #empty>
                     <p>{{ $t('没有相关数据') }}</p>
                 </template>
@@ -133,7 +133,7 @@ const columns = ref<DataTableColumn[]>([
             let arr = []
             arr.push(
                 h('span', {
-                    class: "text-primary-color cursor-pointer",
+                    class: "text-primary-text cursor-pointer",
                     onClick: () => {
                         okrDetailsId.value = Number(rowData.id)
                         okrDetailsShow.value = true
@@ -142,7 +142,7 @@ const columns = ref<DataTableColumn[]>([
             )
             arr.push(
                 h('span', {
-                    class: "text-primary-color cursor-pointer",
+                    class: "text-primary-text cursor-pointer",
                     onClick: () => {
                         OTitle.value = $t('还原')
                         OContent.value = $t('确定要还原') + `【${rowData.title}】？`
@@ -154,7 +154,7 @@ const columns = ref<DataTableColumn[]>([
             )
             arr.push(
                 h('span', {
-                    class: "text-[#ED4014] cursor-pointer",
+                    class: "text-danger-text cursor-pointer",
                     onClick: () => {
                         OTitle.value = $t('删除')
                         OContent.value = $t('确定要删除') + `【${rowData.title}】？`

@@ -59,20 +59,11 @@
 @keyframes path-color {
     0%,
     to {
-        stroke: #d62d20;
+        stroke: var(--brand);
     }
-
-    40% {
-        stroke: #0057e7;
-    }
-
-    66% {
-        stroke: #008744;
-    }
-
     80%,
     90% {
-        stroke: #ffa700;
+        stroke: var(--brand);
     }
 }
 </style>

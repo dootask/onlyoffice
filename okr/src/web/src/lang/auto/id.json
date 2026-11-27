@@ -417,5 +417,6 @@
     "被对齐": "Sejajar",
     "对齐的OKR进度将会同步至当前OKR": "Kemajuan OKR yang sejajar akan disinkronkan ke OKR saat ini",
     "进度自动更新": "Pembaruan Otomatis Progres",
-    "注：进度一旦修改，将不再自动同步进度": "Catatan: Setelah kemajuan diubah, itu tidak akan disinkronkan secara otomatis lagi"
+    "注：进度一旦修改，将不再自动同步进度": "Catatan: Setelah kemajuan diubah, itu tidak akan disinkronkan secara otomatis lagi",
+    "目标详情": "Detail Sasaran"
 }

@@ -417,5 +417,6 @@
     "被对齐": "Ausrichten",
     "对齐的OKR进度将会同步至当前OKR": "Ausgerichteter OKR-Fortschritt wird mit dem aktuellen OKR synchronisiert",
     "进度自动更新": "Fortschritt Automatische Aktualisierung",
-    "注：进度一旦修改，将不再自动同步进度": "Hinweis: Wenn der Fortschritt einmal geändert wurde, wird er nicht mehr automatisch synchronisiert"
+    "注：进度一旦修改，将不再自动同步进度": "Hinweis: Wenn der Fortschritt einmal geändert wurde, wird er nicht mehr automatisch synchronisiert",
+    "目标详情": "Zieldetails"
 }

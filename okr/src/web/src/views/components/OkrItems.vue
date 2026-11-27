@@ -4,11 +4,11 @@
 
             <div class="okr-item-progress hidden md:block"
                 :class="item.completed == '1' || item.canceled == '1' ? 'opacity-60' : ''">
-                <n-progress :color="item.canceled == '1' ? '#A7ABB5' : '#87D068'" indicator-text-color="#87D068"
+                <n-progress :color="item.canceled == '1' ? 'var(--text-4)' : 'var(--brand)'"
                     type="circle" :percentage="item.progress" :offset-degree="180" :stroke-width="8">
-                    <p v-if="item.canceled == '0'" class="text-primary-color text-14">{{ item.progress }}<span
+                    <p v-if="item.canceled == '0'" class="text-primary-text text-14">{{ item.progress }}<span
                             class="text-12">%</span></p>
-                    <p v-else class="text-okr-text-3 text-12 scale-[0.8333] origin-center break-keep">{{ $t('已取消') }}</p>
+                    <p v-else class="text-text-3 text-12 scale-[0.8333] origin-center break-keep">{{ $t('已取消') }}</p>
                 </n-progress>
             </div>
 
@@ -25,13 +25,13 @@
                         <i class="okrfont okr-title-star text-[16px]"
                             v-if="item.is_follow && item.completed == '0' && item.canceled == '0'"
                             @click.stop="handleFollowOkr(item.id)">&#xe683;</i>
-                        <i class="okrfont md:pr-16 text-okr-text-3 text-[16px]"
+                        <i class="okrfont md:pr-16 text-text-3 text-[16px]"
                             v-if="!item.is_follow && item.completed == '0' && item.canceled == '0'"
                             @click.stop="handleFollowOkr(item.id)">&#xe679;</i>
                         <i class="okrfont okr-title-icon text-[16px]">&#xe671;</i>
                         <p>{{ item.kr_finish_count }}/{{ item.kr_count }}</p>
                         <div v-if="item.completed == '1'"
-                            class="flex md:hidden items-center justify-center w-[16px] h-[16px] overflow-hidden rounded-full border-[1px] border-solid cursor-pointer border-primary-color bg-primary-color">
+                            class="flex md:hidden items-center justify-center w-[16px] h-[16px] overflow-hidden rounded-full border-[1px] border-solid cursor-pointer border-brand bg-brand">
                             <n-icon class="text-white" size="14" :component="CheckmarkSharp" />
                         </div>
                     </div>
@@ -39,16 +39,16 @@
                 <div class="okr-time">
                     <i class="okrfont text-[12px]">&#xe6e4;</i>
                     <p>{{ (item.alias || []).join(',') }}</p>
-                    <div class="w-1 bg-okr-divider mx-12 h-[12px]"></div>
+                    <div class="w-1 bg-separator mx-12 h-[12px]"></div>
                     <template v-if="item.canceled == '0' && item.completed == '0'">
-                        <i class="okrfont text-[12px]" :class="isOverdue(item.end_at) ? 'text-[#ED4014]' : ''"> &#xe6e8;</i>
-                        <p :class="isOverdue(item.end_at) ? 'text-[#ED4014]' : ''">{{ expiresFormat(item.end_at) }}</p>
+                        <i class="okrfont text-[12px]" :class="isOverdue(item.end_at) ? 'text-danger-text' : ''"> &#xe6e8;</i>
+                        <p :class="isOverdue(item.end_at) ? 'text-danger-text' : ''">{{ expiresFormat(item.end_at) }}</p>
                     </template>
                     <template v-if="item.canceled == '1' || item.completed == '1'">
                         <i class="okrfont text-[12px]"> &#xe6e8;</i>
                         <p>{{ utils.GoDate(item.start_at) + "~" + utils.GoDate(item.end_at) }}</p>
                     </template>
-                    <div v-if="item.score > -1" class="w-1 bg-okr-divider mx-12 h-[12px]"></div>
+                    <div v-if="item.score > -1" class="w-1 bg-separator mx-12 h-[12px]"></div>
                     <div v-if="item.score > -1" class="flex items-center cursor-pointer">
                         <img class="mr-4" :src="utils.apiUrl(fenSvg)" />
                         <p class="text-12">{{ item.score }}{{ $t('分') }}
@@ -68,7 +68,7 @@
                         <i class="okrfont text-14 mr-6">&#xe671;</i>
                         <p class="text-12 mr-16">{{ item.kr_finish_count }}/{{ item.kr_count }}</p>
                         <n-progress class="-mt-7 mr-[6px]" style="width: 14px; " type="circle" :show-indicator="false"
-                            :offset-degree="180" :stroke-width="15" color="var(--primary-color)" status="success"
+                            :offset-degree="180" :stroke-width="15" color="var(--brand)" status="success"
                             :percentage="item.progress" />
                         {{ item.progress }}%
                     </div>
@@ -78,9 +78,9 @@
                 <div class="kr-list">
                     <template v-for="(childItem, index) in item.key_results">
                         <div class="kr-list-item" v-if="index < 3">
-                            <span class="bg-[rgba(135,208,104,0.2);] scale-[0.8333]">KR{{ index + 1 }}</span>
+                            <span class="bg-primary-soft scale-[0.8333]">KR{{ index + 1 }}</span>
                             <p class="max-w-[70%]">{{ childItem.title }}</p>
-                            <div class="kr-list-schedule w-[60px] text-text-li">
+                            <div class="kr-list-schedule w-[60px] text-text-2">
                                 <n-progress class="-mt-7 mr-[6px]" style="width: 15px; " type="circle"
                                     :show-indicator="false" :offset-degree="180" :stroke-width="15"
                                     :color="colorStatus(childItem.progress_status)" status="success"
@@ -90,7 +90,7 @@
                         </div>
                     </template>
                     <div v-if="item.key_results && item.key_results.length > 3"
-                        class=" text-12 text-primary-color ml-[2px]">KR(+{{ item.key_results.length - 3 }})</div>
+                        class=" text-12 text-primary-text ml-[2px]">KR(+{{ item.key_results.length - 3 }})</div>
                 </div>
                 <div class="align-target" v-if="item.align_count > 0">
                     <div class=" cursor-pointer" @click.stop="handleTarget(1, item)">{{ $t('对齐目标') }}({{ item.align_count
@@ -236,13 +236,13 @@ const expiresFormat = (date) => {
 const colorStatus = (color) => {
     let result = ''
     if (color == 1 || color == 0) {
-        result = '#8BCF70'
+        result = 'var(--brand)'
     }
     if (color == 2) {
-        result = '#FFA25A'
+        result = 'var(--warning)'
     }
     if (color == 3) {
-        result = '#FF7070'
+        result = 'var(--danger)'
     }
     return result
 }
@@ -268,7 +268,7 @@ onUnmounted(() => {
     @apply flex flex-col gap-3 md:gap-4;
 
     .okr-item-box {
-        @apply p-16 md:px-24 md:py-32 bg-white rounded-lg flex gap-4 cursor-pointer;
+        @apply p-20 bg-block rounded-2xl flex gap-4 cursor-pointer;
 
         .okr-list {
             @apply flex flex-col flex-1 overflow-hidden;
@@ -284,19 +284,19 @@ onUnmounted(() => {
                     }
 
                     .span-1 {
-                        @apply bg-[#FF7070];
+                        @apply bg-danger;
                     }
 
                     .span-2 {
-                        @apply bg-[#FC984B];
+                        @apply bg-warning;
                     }
 
                     .span-3 {
-                        @apply bg-[#72A1F7];
+                        @apply bg-info;
                     }
 
                     h3 {
-                        @apply text-text-li text-14 font-normal md:font-medium line-clamp-3 md:line-clamp-1 overflow-hidden;
+                        @apply text-text-2 text-14 font-normal md:font-medium line-clamp-3 md:line-clamp-1 overflow-hidden;
                     }
                 }
 
@@ -304,21 +304,21 @@ onUnmounted(() => {
                     @apply flex items-center ml-24;
 
                     .okr-title-star {
-                        @apply text-[#FFD023] md:pr-16;
+                        @apply text-warning md:pr-16;
                     }
 
                     .okr-title-icon {
-                        @apply text-text-tips mr-4 hidden md:block;
+                        @apply text-text-2 mr-4 hidden md:block;
                     }
 
                     p {
-                        @apply text-text-tips hidden md:block;
+                        @apply text-text-2 hidden md:block;
                     }
                 }
             }
 
             .okr-time {
-                @apply hidden md:flex items-center text-12 mt-4 text-text-tips;
+                @apply hidden md:flex items-center text-12 mt-4 text-text-2;
 
                 i {
                     @apply mr-4;
@@ -326,7 +326,7 @@ onUnmounted(() => {
             }
 
             .okr-time-web {
-                @apply flex md:hidden items-center mt-12 text-text-tips justify-between;
+                @apply flex md:hidden items-center mt-12 text-text-2 justify-between;
             }
 
             .kr-list {
@@ -336,11 +336,11 @@ onUnmounted(() => {
                     @apply flex items-center;
 
                     span {
-                        @apply text-primary-color text-10 origin-center py-2 px-6 rounded-full flex items-center leading-3;
+                        @apply text-primary-text text-10 origin-center py-2 px-6 rounded-full flex items-center leading-3;
                     }
 
                     p {
-                        @apply text-text-li text-14 ml-4 truncate;
+                        @apply text-text-2 text-14 ml-4 truncate;
                     }
 
                     .kr-list-schedule {
@@ -350,7 +350,7 @@ onUnmounted(() => {
             }
 
             .align-target {
-                @apply items-start mt-12 text-text-tips text-12 hidden md:flex;
+                @apply items-start mt-12 text-text-2 text-12 hidden md:flex;
             }
         }
     }

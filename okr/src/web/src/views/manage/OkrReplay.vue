@@ -4,7 +4,7 @@
         <div class="flex flex-wrap flex-col 2xl:flex-row 2xl:items-center flex-[0_0_auto]">
             <div class="hidden md:flex items-center mb-16  min-w-full">
                 <div class="flex-1 flex items-center overflow-hidden" v-if="(userInfo == 'admin' || okrAdminOwner)">
-                    <div class="mb-2 mr-8 text-text-li whitespace-nowrap font-medium">
+                    <div class="mb-2 mr-8 text-text-2 whitespace-nowrap font-medium">
                         {{ $t('部门') }}
                     </div>
                     <n-select v-model:value="departmentsvalue" :options="departments" clearable
@@ -13,7 +13,7 @@
 
                 <div class=" flex items-center overflow-hidden"
                     :class="(userInfo == 'admin' || okrAdminOwner) ? 'flex-1' : ''">
-                    <div class="text-text-li mr-8 whitespace-nowrap font-medium">
+                    <div class="text-text-2 mr-8 whitespace-nowrap font-medium">
                         {{ $t('负责人') }}
                     </div>
                     <n-select v-model:value="principalvalue" :options="principal" :on-search="getUser"
@@ -32,7 +32,7 @@
                 </div>
 
                 <div class="flex items-center" :class="(userInfo == 'admin' || okrAdminOwner) ? 'flex-1' : ''">
-                    <div class="mr-8 ml-16 whitespace-nowrap text-text-li font-medium">{{ $t('时间') }}</div>
+                    <div class="mr-8 ml-16 whitespace-nowrap text-text-2 font-medium">{{ $t('时间') }}</div>
                     <n-date-picker :class="(userInfo == 'admin' || okrAdminOwner) ? '' : 'max-w-[225px] '"
                         v-model:value="daterange" value-format="yyyy-MM-dd" type="daterange" clearable
                         size="medium" :shortcuts="shortcuts" />
@@ -49,10 +49,10 @@
             <div class="flex items-center mb-12 justify-between md:justify-start">
                 <n-checkbox v-model:checked="completednotrated" class="rounded whitespace-nowrap mb-2 "
                     @click="handleClick()">
-                    <span class="text-text-li">{{ $t('已评分未复盘') }}</span>
+                    <span class="text-text-2">{{ $t('已评分未复盘') }}</span>
                 </n-checkbox>
                 <div @click="active = true" class="flex items-center md:hidden text-14"
-                    :class="searchActive ? 'text-primary-color' : 'text-text-tips'">
+                    :class="searchActive ? 'text-primary-text' : 'text-text-2'">
                     <i class="okrfont text-18 mr-4">&#xe700;</i>
                     {{ $t('筛选') }}
                 </div>
@@ -72,9 +72,9 @@
                             <span class="replay-item-okr-level py-[0.5px]" :class="pStatus(item.okr_priority)">{{
                                 item.okr_priority
                             }}</span>
-                            <span class="text-[14px] m-[5px] text-title-color font-medium"><b class="font-medium">{{
+                            <span class="text-[14px] m-[5px] text-foreground font-medium"><b class="font-medium">{{
                                 (item.okr_alias || []).join(",") }}</b></span>
-                            <span class=" text-text-li text-12">{{ $t("的目标复盘") }}</span>
+                            <span class=" text-text-2 text-12">{{ $t("的目标复盘") }}</span>
                         </div>
                         <div class="cursor-pointer hidden md:block" @click="() => (item.isActive = !item.isActive)">
                             <span class="mr-[10px]">{{ item.isActive == true ? $t("收起") : $t("展开") }}</span>
@@ -82,11 +82,11 @@
                         </div>
                     </div>
                     <div class="flex">
-                        <div class="replay-item-okr cursor-pointer px-[16px] py-[9.5px] bg-okr-fill"
+                        <div class="replay-item-okr cursor-pointer px-[16px] py-[9.5px] bg-fill"
                             @click.stop="openOkrDetail(item.okr_id)">
                             <div class="replay-item-okr-icon w-[25px] h-[16px] shrink-0">{{ item.objective_num || ('0' +
                                 item.okr_id) }}</div>
-                            <div class="text-okr-text text-14 line-clamp-1">{{ item.okr_title }}</div>
+                            <div class="text-text-2 text-14 line-clamp-1">{{ item.okr_title }}</div>
                         </div>
                     </div>
                     <div class="replay-item-body" v-if="item.isActive">
@@ -103,19 +103,19 @@
            >
             <n-drawer-content class="screen-d">
                 <template #header>
-                    <div class="flex w-full items-center justify-between text-text-li text-16 md:text-18">
+                    <div class="flex w-full items-center justify-between text-text-2 text-16 md:text-18">
                         {{ $t('筛选') }}
-                        <i class="okrfont text-okr-text-3" @click="active = false">&#xe6e5;</i>
+                        <i class="okrfont text-text-3" @click="active = false">&#xe6e5;</i>
                     </div>
                 </template>
                 <div class="flex flex-col h-full">
-                    <div v-if="(userInfo == 'admin' || okrAdminOwner)" class="whitespace-nowrap text-text-li mb-4">
+                    <div v-if="(userInfo == 'admin' || okrAdminOwner)" class="whitespace-nowrap text-text-2 mb-4">
                         {{ $t('部门') }}
                     </div>
                     <n-select v-if="(userInfo == 'admin' || okrAdminOwner)" v-model:value="departmentsvalue"
                         :options="departments" clearable class="mr-24" :placeholder="$t('全部')" />
 
-                    <div class=" whitespace-nowrap text-text-li mb-4"
+                    <div class=" whitespace-nowrap text-text-2 mb-4"
                         :class="(userInfo == 'admin' || okrAdminOwner) ? 'mt-16' : ''">
                         {{ $t('负责人') }}
                     </div>
@@ -132,7 +132,7 @@
                         </template>
                     </n-select>
 
-                    <div class="mt-16 whitespace-nowrap mb-4 text-text-li">
+                    <div class="mt-16 whitespace-nowrap mb-4 text-text-2">
                         {{ $t('时间') }}
                     </div>
                     <n-date-picker class="h-[36px]" v-model:value="daterange" value-format="yyyy-MM-dd"
@@ -140,7 +140,7 @@
 
 
                     <div
-                        class="flex justify-between gap-4 mt-auto border-solid pt-12 border-0  border-t-[1px] border-okr-divider">
+                        class="flex justify-between gap-4 mt-auto border-solid pt-12 border-0  border-t-[1px] border-separator">
                         <n-button :loading="isloading" strong secondary type="tertiary" class="flex-1" @click="handleReset">
                             {{ $t('重置') }}
                         </n-button>
@@ -448,10 +448,10 @@ defineExpose({
     @apply flex flex-col gap-3 md:gap-4;
 
     &-item {
-        @apply bg-white rounded-lg h-auto p-16 md:p-24;
+        @apply bg-block rounded-2xl h-auto p-20;
 
         &-head {
-            @apply flex items-center justify-between text-[#87d068];
+            @apply flex items-center justify-between text-primary-text;
 
             &-icon {
                 display: inline-block;
@@ -464,12 +464,11 @@ defineExpose({
             @apply mt-10 h-auto flex rounded-lg items-center;
 
             &-icon {
-                @apply text-center text-10 leading-4 rounded-lg bg-[#87D068] text-[#87d068] mr-10;
-                background: rgba(135, 208, 104, 0.2);
+                @apply text-center text-10 leading-4 rounded-lg bg-primary-soft text-primary-text mr-10;
             }
 
             &-level {
-                @apply bg-[#FF7070] text-12 font-medium text-white px-6 rounded-full;
+                @apply bg-danger text-12 font-medium text-white px-6 rounded-full;
             }
         }
 
@@ -486,15 +485,15 @@ defineExpose({
 }
 
 .span-1 {
-    @apply bg-[#FF7070];
+    @apply bg-danger;
 }
 
 .span-2 {
-    @apply bg-[#FC984B];
+    @apply bg-warning;
 }
 
 .span-3 {
-    @apply bg-[#72A1F7];
+    @apply bg-info;
 }
 
 :deep(.n-drawer-header__main) {

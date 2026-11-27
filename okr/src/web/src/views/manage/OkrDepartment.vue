@@ -3,7 +3,7 @@
         <div class="flex justify-between flex-row flex-wrap gap-x-12 gap-y-3 mb-16 mt-24">
             <div class="flex-1 flex items-center min-w-[600px] max-w-[800px]">
                 <div class="flex-1 flex items-center overflow-hidden" v-if="(userInfo == 'admin' || okrAdminOwner)">
-                    <div  class="mb-2 mr-8 text-text-li whitespace-nowrap font-medium">
+                    <div  class="mb-2 mr-8 text-text-2 whitespace-nowrap font-medium">
                         {{ $t('部门') }}
                     </div>
                     <n-select  v-model:value="departmentsvalue" :options="departments" clearable
@@ -11,7 +11,7 @@
                 </div>
 
                 <div class=" flex items-center overflow-hidden" :class="(userInfo == 'admin' || okrAdminOwner) ? 'flex-1' :'' ">
-                    <div class="text-text-li mr-8 whitespace-nowrap font-medium">
+                    <div class="text-text-2 mr-8 whitespace-nowrap font-medium">
                         {{ $t('负责人') }}
                     </div>
                     <n-select v-model:value="principalvalue" :options="principal" :on-search="getUser" :class="(userInfo == 'admin' || okrAdminOwner) ? '' :'max-w-[225px] ' " class="flex-1 overflow-hidden"
@@ -29,7 +29,7 @@
                 </div>
 
                 <div class="flex items-center" :class="(userInfo == 'admin' || okrAdminOwner) ? 'flex-1' :'' ">
-                    <div class="mr-8 ml-16 whitespace-nowrap text-text-li font-medium">{{ $t('时间') }}</div>
+                    <div class="mr-8 ml-16 whitespace-nowrap text-text-2 font-medium">{{ $t('时间') }}</div>
                     <n-date-picker :class="(userInfo == 'admin' || okrAdminOwner) ? '' :'max-w-[225px] ' " v-model:value="daterange" value-format="yyyy-MM-dd"
                         type="daterange" clearable size="medium" :shortcuts="shortcuts" />
                 </div>
@@ -43,24 +43,24 @@
                 </n-button>
             </div>
             <div class="flex items-center">
-                <div class="hidden md:block mr-12 whitespace-nowrap text-text-li font-medium">
+                <div class="hidden md:block mr-12 whitespace-nowrap text-text-2 font-medium">
                     {{ $t('类型') }}
                 </div>
-                <div class="hidden md:flex">
+                <div class="hidden md:flex gap-[2px] p-2 rounded-lg bg-fill">
                     <div @click="handleClick2(null)"
-                        :class="types == null ? 'bg-[rgba(139,207,112,0.05)] border-[#8BCF70] text-primary-color' : 'bg-white border-okr-divider'"
-                        class="rounded px-12 py-4 border-solid border-[1px] cursor-pointer">
+                        :class="types == null ? 'bg-segment shadow-segment text-foreground' : 'text-text-2'"
+                        class="rounded-md px-12 py-2 cursor-pointer">
                         {{ $t('全部') }}
                     </div>
-                    <div class="flex ml-4">
+                    <div class="flex gap-[2px]">
                         <div @click="handleClick2(1)"
-                            :class="types == '1' ? 'bg-[rgba(139,207,112,0.05)] border-[#8BCF70] text-primary-color z-[2]' : 'bg-white border-okr-divider'"
-                            class="rounded-l px-12 py-4 border-solid border-[1px] border-okr-divider bg-white cursor-pointer">
+                            :class="types == '1' ? 'bg-segment shadow-segment text-foreground' : 'text-text-2'"
+                            class="rounded-md px-12 py-2 cursor-pointer">
                             {{ $t('承诺型') }}
                         </div>
                         <div @click="handleClick2(2)"
-                            :class="types == '2' ? 'bg-[rgba(139,207,112,0.05)] border-[#8BCF70] text-primary-color' : 'bg-white border-okr-divider'"
-                            class="-ml-1 rounded-r px-12 py-4 border-solid border-[1px] border-okr-divider bg-white cursor-pointer">
+                            :class="types == '2' ? 'bg-segment shadow-segment text-foreground' : 'text-text-2'"
+                            class="rounded-md px-12 py-2 cursor-pointer">
                             {{ $t('挑战型') }}
                         </div>
                     </div>
@@ -68,10 +68,10 @@
 
                 <n-checkbox v-model:checked="completednotrated" class="md:ml-16 rounded whitespace-nowrap mb-2 "
                     @click="handleClick()">
-                    <span class="text-text-li">{{ $t('已完成未评分') }}</span>
+                    <span class="text-text-2">{{ $t('已完成未评分') }}</span>
                 </n-checkbox>
                 <div @click="active = true" class="flex items-center md:hidden text-14"
-                    :class="searchActive ? 'text-primary-color' : 'text-text-tips'">
+                    :class="searchActive ? 'text-primary-text' : 'text-text-2'">
                     <i class="okrfont text-18 mr-4">&#xe700;</i>
                     {{ $t('筛选') }}
                 </div>
@@ -103,19 +103,19 @@
            >
             <n-drawer-content class="screen-d">
                 <template #header>
-                    <div class="flex w-full items-center justify-between text-text-li text-16 md:text-18">
+                    <div class="flex w-full items-center justify-between text-text-2 text-16 md:text-18">
                         {{ $t('筛选') }}
-                        <i class="okrfont text-okr-text-3" @click="active = false">&#xe6e5;</i>
+                        <i class="okrfont text-text-3" @click="active = false">&#xe6e5;</i>
                     </div>
                 </template>
                 <div class="flex flex-col h-full">
-                    <div v-if="(userInfo == 'admin' || okrAdminOwner)" class="whitespace-nowrap text-text-li mb-4">
+                    <div v-if="(userInfo == 'admin' || okrAdminOwner)" class="whitespace-nowrap text-text-2 mb-4">
                         {{ $t('部门') }}
                     </div>
                     <n-select v-if="(userInfo == 'admin' || okrAdminOwner)" v-model:value="departmentsvalue" :options="departments" clearable
                         class="mr-24" :placeholder="$t('全部')" />
 
-                    <div class=" whitespace-nowrap text-text-li mb-4" :class="(userInfo == 'admin' || okrAdminOwner) ? 'mt-16' : ''">
+                    <div class=" whitespace-nowrap text-text-2 mb-4" :class="(userInfo == 'admin' || okrAdminOwner) ? 'mt-16' : ''">
                         {{ $t('负责人') }}
                     </div>
                     <n-select v-model:value="principalvalue" :options="principal" :on-search="getUser" class=""
@@ -131,14 +131,14 @@
                         </template>
                     </n-select>
 
-                    <div class="mt-16 whitespace-nowrap mb-4 text-text-li">
+                    <div class="mt-16 whitespace-nowrap mb-4 text-text-2">
                         {{ $t('类型') }}
                     </div>
                     <n-select v-model:value="types" :options="typeList" class="" clearable
                         :placeholder="$t('全部')" />
 
 
-                    <div class="mt-16 whitespace-nowrap mb-4 text-text-li">
+                    <div class="mt-16 whitespace-nowrap mb-4 text-text-2">
                         {{ $t('时间') }}
                     </div>
                     <n-date-picker class="h-[36px]" v-model:value="daterange" value-format="yyyy-MM-dd"
@@ -146,7 +146,7 @@
 
 
                     <div
-                        class="flex justify-between gap-4 mt-auto border-solid pt-12 border-0  border-t-[1px] border-okr-divider">
+                        class="flex justify-between gap-4 mt-auto border-solid pt-12 border-0  border-t-[1px] border-separator">
                         <n-button :loading="isloading" strong secondary type="tertiary" class="flex-1" @click="handleReset">
                             {{ $t('重置') }}
                         </n-button>

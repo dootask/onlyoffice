@@ -880,7 +880,7 @@ const utils = {
      * @returns {boolean} - 有弹窗、抽屉时返回 true
      */
     closeTopLayer(): boolean {
-        const closeClass = [".n-close", ".n-drawer-header__close .n-base-icon", ".n-card-header__extra .n-icon"]
+        const closeClass = [".okr-drawer-close", ".n-close", ".n-drawer-header__close .n-base-icon", ".n-card-header__extra .n-icon"]
         const containers = [...document.querySelectorAll(".n-modal-container, .n-drawer-container")].reverse()
         for (let i = 0; i < containers.length; i++) {
             const container = containers[i]

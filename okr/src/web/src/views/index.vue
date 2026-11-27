@@ -1,52 +1,51 @@
 <template >
     <div class="page-okr" ref="pageOkrRef">
-        <div class="okr-title">
-            <div class="okr-left flex items-center">
-                <h2 :class="searchShow ? 'title-active' : ''">OKR {{ $t(pageTitle) }}</h2>
-                <div :class="searchShow ? 'title-active' : ''" class="okr-app-refresh" v-if="!loadIng" @click="reLoadList"><i class="okrfont">&#xe6ae;</i></div>
+        <div class="okr-head">
+            <div class="okr-left">
+                <h2>OKR {{ $t(pageTitle) }}</h2>
+                <div class="okr-app-refresh" v-if="!loadIng" @click="reLoadList"><i class="okrfont">&#xe6ae;</i></div>
             </div>
-            <div class="okr-right z-[2]">
-                <n-button v-if="!isAnalysisTab" class="search-button" @mouseover="() => { searchShow = true }" @mouseout="() => { searchShow = false }"
-                    :class="searchShow || searchObject ? 'search-active' : ''" circle>
-                    <span class="search-button-span border-[rgba(142,142,143,0.5)] h-[16px] leading-4" v-show="searchShow || searchObject">{{ inputName }}</span>
-                    <n-input
-                        ref="searchInputRef"
-                        v-show="searchShow || searchObject"
-                        v-model:value="searchObject"
-                        class="border-none"
-                        clearable
-                        :placeholder="$t('请输入目标 (O)')"/>
-                    <i class="okrfont">&#xe6f8;</i>
-                </n-button>
-                <n-button v-if="!isAnalysisTab" class="add-button" type="tertiary" @click="handleAdd" circle>
+            <n-input
+                v-if="!isAnalysisTab"
+                v-model:value="searchObject"
+                class="okr-search"
+                clearable
+                :placeholder="$t('请输入目标 (O)')">
+                <template #prefix><i class="okrfont text-text-3">&#xe6f8;</i></template>
+            </n-input>
+            <div class="okr-right">
+                <n-button v-if="!isAnalysisTab" class="add-button" @click="handleAdd" circle>
                     <n-spin size="small" :show="btnLoading>0">
                         <i class="okrfont">&#xe6f2;</i>
                     </n-spin>
                 </n-button>
-                <n-button class="more-button" type="tertiary" @click="moreButtonPopoverShow = true" circle>
-                    <n-popover
-                        class="okr-more-button-popover"
-                        :show="moreButtonPopoverShow"
-                        @clickoutside="moreButtonPopoverShow = false"
-                        placement="bottom"
-                        trigger="click"
-                        raw
-                       
-                        :show-arrow="true">
-                        <template #trigger>
+                <n-popover
+                    class="okr-more-button-popover"
+                    :show="moreButtonPopoverShow"
+                    @clickoutside="moreButtonPopoverShow = false"
+                    placement="bottom"
+                    trigger="manual"
+                    raw
+                    :show-arrow="true">
+                    <template #trigger>
+                        <n-button class="more-button" @click="moreButtonPopoverShow = !moreButtonPopoverShow" circle>
                             <i class="okrfont">&#xe6e9;</i>
-                        </template>
-                        <div class="flex flex-col">
-                            <p @click="[handleArchiveShow(), moreButtonPopoverShow=false]"> {{ $t('已归档') }} OKR</p>
-                            <p v-if="isAdmin || isDepartmentOwner" @click="[handleDeleteShow(), moreButtonPopoverShow=false]"> {{ $t('离职/删除人员') }} OKR</p>
-                            <p v-if="isAdmin" @click="[handleSettingShow(), moreButtonPopoverShow=false]"> {{ $t('设置') }}</p>
-                        </div>
-                    </n-popover>
-                </n-button>
+                        </n-button>
+                    </template>
+                    <div class="flex flex-col">
+                        <p @click="[handleArchiveShow(), moreButtonPopoverShow=false]"> {{ $t('已归档') }} OKR</p>
+                        <p v-if="isAdmin || isDepartmentOwner" @click="[handleDeleteShow(), moreButtonPopoverShow=false]"> {{ $t('离职/删除人员') }} OKR</p>
+                        <p v-if="isAdmin" @click="[handleSettingShow(), moreButtonPopoverShow=false]"> {{ $t('设置') }}</p>
+                    </div>
+                </n-popover>
             </div>
         </div>
+        <!-- 页签用分段切换（放不下时左右滑）；下面的 n-tabs 只负责切换内容，隐藏它自己的页签栏 -->
+        <div class="okr-seg-scroll">
+            <OkrSegment size="large" :value="tabsName" :options="tabList" @update:value="changeTabs" />
+        </div>
         <div class="okr-tabs">
-            <n-tabs type="line" :value="tabsName" animated :on-update:value="changeTabs">
+            <n-tabs type="line" :value="tabsName" animated>
                 <n-tab-pane :tab="$t('我创建的')" name="created">
                     <div class="okr-scrollbar">
                         <Icreated ref="ICreatedRef" :searchObject="searchObject" :btnLoading="btnLoading > 0" @edit="handleEdit" @add="handleAdd"/>
@@ -99,6 +98,7 @@
 
 <script lang="ts" setup>
 import { ref } from 'vue'
+import OkrSegment from '@/components/OkrSegment.vue'
 import AddOkrsDrawer from './components/AddOkrsDrawer.vue'
 import ArchiveDrawer from './components/ArchiveDrawer.vue'
 import DeleteDrawer from './components/DeleteDrawer.vue'
@@ -121,7 +121,6 @@ const router = useRouter()
 const pageTitle = ref("管理")
 const loadIng = ref(false)
 const route = useRoute()
-const searchInputRef = ref(null)
 const pageOkrRef = ref(null)
 const ICreatedRef = ref(null)
 const OkrParticipantRef = ref(null)
@@ -140,7 +139,6 @@ const settingShow = ref(false)
 const moreButtonPopoverShow = ref(false)
 const edit = ref(false)
 const searchObject = ref('')
-const searchShow = ref(false)
 const tabsName = ref('created')
 
 const showModal = ref(false)
@@ -157,17 +155,6 @@ watch(route,(newValue)=>{
     })
 },{immediate:true})
 
-watch(searchShow,(newValue)=>{
-    nextTick(()=>{
-        if (newValue) {
-            setTimeout(()=>{
-                searchInputRef.value?.focus()
-            },100)
-        }
-    })
-},{immediate:true})
-
-
 if (route.query.active == undefined) {
     router.replace({
         path: route.path,
@@ -177,27 +164,17 @@ if (route.query.active == undefined) {
     tabsName.value = route.query.active + ''
 }
 
-const inputName = computed(()=>{
-    if(tabsName.value == 'created'){
-        return $t('我创建的')
-    }
-    if(tabsName.value == 'engage'){
-        return $t('我参与的')
-    }
-    if(tabsName.value == 'dept'){
-        return $t('部门') + ' OKR'
-    }
-    if(tabsName.value == 'attention'){
-        return $t('我关注的')
-    }
-    if(tabsName.value == 'review'){
-        return 'OKR ' + $t('复盘')
-    }
-})
+const tabList = computed(() => [
+    { value: 'created', label: $t('我创建的') },
+    { value: 'engage', label: $t('我参与的') },
+    { value: 'dept', label: $t('部门') + ' OKR' },
+    { value: 'attention', label: $t('我关注的') },
+    { value: 'review', label: 'OKR ' + $t('复盘') },
+    ...(isAdmin ? [{ value: 'analysis', label: 'OKR ' + $t('结果分析') }] : []),
+])
 
 const changeTabs = (e) => {
     searchObject.value = ''
-    searchShow.value = false
     tabsName.value = e
     router.replace({
         path: route.path,
@@ -311,9 +288,12 @@ const handleSettingShow = () => {
 
 <style lang="less" scoped>
 .page-okr {
-    @apply absolute top-0 bottom-0 left-0 right-0 flex flex-col bg-page-bg p-16;
-    // 标题栏（40 高）和胶囊上下居中；没有胶囊时上边距 16
-    padding-top: calc(var(--capsule-top, 36px) + var(--capsule-height, 0px) / 2 - var(--status-bar-height, 0px) - 20px);
+    @apply absolute top-0 bottom-0 left-0 right-0 flex flex-col pb-16;
+    // 左右边距和胶囊离右边的距离一致；没有胶囊时 16
+    padding-left: var(--capsule-right, 16px);
+    padding-right: var(--capsule-right, 16px);
+    // 标题行（32 高）和胶囊同一条中线；没有胶囊时上边距 16
+    padding-top: calc(var(--capsule-top, 32px) + var(--capsule-height, 0px) / 2 - var(--status-bar-height, 0px) - 16px);
 
     &:before {
         content: "";
@@ -325,91 +305,86 @@ const handleSettingShow = () => {
         height: var(--navigation-bar-height, 0);
     }
 
-    .okr-title {
-        @apply h-40 flex justify-between items-center relative mb-14;
-        // 右边让开胶囊，留 12 的间距（减去页面的 16 边距）
-        margin-right: ~"max(0px, calc(var(--capsule-right, 0px) + var(--capsule-width, 0px) - 4px))"; // 原样输出，不让 Less 算 max()
-
-        .icon-return {
-            @apply block md:hidden mr-16 text-20 z-[2];
-        }
+    // 宽屏：标题｜搜索框（宽 160）｜＋｜更多；窄屏：搜索框换到标题下一行，上下间距相等
+    .okr-head {
+        @apply flex flex-wrap items-center;
+        column-gap: 8px;
 
         .okr-left {
-            flex: 1;
-            width: 0;
+            @apply flex items-center flex-1 w-0;
+            height: 32px;
 
             h2 {
-                @apply text-title-color text-28 font-semibold;
-
-                overflow: hidden;
-                white-space: nowrap;
-                text-overflow: ellipsis;
+                @apply text-foreground text-18 font-semibold truncate;
+                line-height: 32px;
             }
+        }
 
-            .title-active {
-                @apply hidden md:block;
+        .okr-search {
+            width: 160px;
+            --n-border-radius: 16px !important;
+
+            @media (max-width: 767px) {
+                @apply order-last w-full;
+                margin-top: 12px;
+                margin-bottom: 12px;
+                --n-height: 40px !important;
+                --n-border-radius: 10px !important;
+                --n-font-size: 16px !important;
             }
         }
 
         .okr-right {
-            @apply flex items-center gap-4 max-md:gap-2;
+            @apply flex items-center;
+            gap: 8px;
+            // 右边让开胶囊，留 12 的间距（页面右边距已等于胶囊离右边的距离）；没有胶囊时不让
+            margin-right: calc(var(--capsule-width, -12px) + 12px);
 
             .add-button,
-            .more-button,
-            .search-button {
-                @apply bg-okr-fill w-36 h-36 rounded-full flex items-center justify-center cursor-pointer;
+            .more-button {
+                width: 32px;
+                height: 32px;
 
                 i {
-                    @apply text-20 text-emoji-users-color;
-                }
-                text-align: left;
-            }
-
-            .search-button {
-                @apply flex items-center;
-
-                i,
-                span {
-                    @apply flex-initial;
-                }
-
-                .search-button-span {
-                    @apply text-14  text-emoji-users-color pr-8 border-solid border-0 border-r;
-                }
-
-                :deep(.n-input) {
-                    @apply flex-1 bg-transparent border-0;
-
-                    .n-input__border,
-                    .n-input__state-border,
-                    .n-input__border:focus,
-                    .n-input__state-border:focus {
-                        @apply border-0 shadow-none;
-                    }
-                }
-            }
-
-            .search-active {
-                @apply w-auto flex-1 md:w-320 px-14;
-
-                i {
-                    @apply pl-8;
+                    @apply text-16 text-text-2;
                 }
             }
         }
     }
 
+    .okr-seg-scroll {
+        @apply overflow-x-auto shrink-0 mt-16;
+        scrollbar-width: none;
+        // 横向滑动时左右贴到页面边缘
+        margin-left: calc(var(--capsule-right, 16px) * -1);
+        margin-right: calc(var(--capsule-right, 16px) * -1);
+        padding-left: var(--capsule-right, 16px);
+        padding-right: var(--capsule-right, 16px);
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+
+        @media (max-width: 767px) {
+            @apply mt-0;
+        }
+    }
+
     .okr-tabs {
-        @apply flex-1 relative;
+        @apply flex-1 relative mt-16;
 
         :deep(.n-tabs) {
             @apply absolute left-0 right-0 top-0 bottom-0;
+
+            .n-tabs-nav {
+                display: none;
+            }
 
             .n-tabs-pane-wrapper {
                 @apply flex-1 relative;
 
                 .n-tab-pane {
-                    @apply max-h-full absolute left-0 right-0 top-0 bottom-0;
+                    @apply max-h-full absolute left-0 right-0 top-0 bottom-0 p-0;
 
                     .okr-scrollbar {
                         @apply absolute left-0 right-0 top-0 bottom-0;

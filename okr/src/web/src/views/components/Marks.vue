@@ -3,17 +3,17 @@
         <n-card class="w-[480px] max-w-[90%]" :title="$t('评分')" :bordered="false" size="huge" role="dialog"
             aria-modal="true">
             <template #header>
-                <h3 class="text-16 md:text-18 text-title-color ">{{ $t('评分') }}</h3>
+                <h3 class="text-16 md:text-18 text-foreground ">{{ $t('评分') }}</h3>
             </template>
             <template #header-extra>
-                <n-icon class="cursor-pointer text-okr-text-3" size="24" :component="Close" @click="handleClose" />
+                <n-icon class="cursor-pointer text-text-3" size="24" :component="Close" @click="handleClose" />
             </template>
             <div>
                 <div class="flex items-center">
-                    <p v-if="Mark > -1 && !changeShow" class="flex-1 mb-12 text-title-color text-14">{{ $t('负责人自评分数：')
-                    }}<span class=" text-primary-color">{{ Mark }}</span></p>
-                    <p v-if="superiorScore > -1 && !changeShow" class="flex-1 mb-12 text-title-color text-14">{{
-                        $t('上级评分分数：') }}<span class=" text-primary-color">{{ superiorScore }}</span></p>
+                    <p v-if="Mark > -1 && !changeShow" class="flex-1 mb-12 text-foreground text-14">{{ $t('负责人自评分数：')
+                    }}<span class=" text-primary-text">{{ Mark }}</span></p>
+                    <p v-if="superiorScore > -1 && !changeShow" class="flex-1 mb-12 text-foreground text-14">{{
+                        $t('上级评分分数：') }}<span class=" text-primary-text">{{ superiorScore }}</span></p>
                 </div>
 
                 <n-form v-if="props.inputShow" ref="formRef" :rules="rules" :model="formValue" size="medium"

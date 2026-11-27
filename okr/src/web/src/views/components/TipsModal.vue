@@ -5,10 +5,10 @@
 
             </template>
             <template #header>
-                <h3 class="flex items-center text-16 font-medium text-title-color"> <n-icon
+                <h3 class="flex items-center text-16 font-medium text-foreground"> <n-icon
                         class="mr-12 " :class="props.color" size="28" :component="icon==1 ? CloseCircleSharp : AlertCircleSharp" />{{ $t('温馨提示') }}</h3>
             </template>
-            <p class=" text-text-li text-14 pl-[40px]">{{ props.content }}</p>
+            <p class=" text-text-2 text-14 pl-[40px]">{{ props.content }}</p>
             <template #footer>
                 <div class="flex justify-end">
                     <n-button type="primary" size="small" @click="handleClose">
@@ -33,7 +33,7 @@ const props = defineProps({
     },
     color:{
         type: String,
-        default: 'text-[rgb(237,64,20)]',
+        default: 'text-danger-text',
     },
     icon :{
         type: Number,
