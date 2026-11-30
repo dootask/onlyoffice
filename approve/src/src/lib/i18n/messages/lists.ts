@@ -61,6 +61,7 @@ export const lists = {
   'tpl.col.status': { zh: '状态', en: 'Status' },
   'tpl.col.version': { zh: '版本', en: 'Version' },
   'tpl.col.updatedAt': { zh: '更新时间', en: 'Updated At' },
+  'tpl.updatedAtShort': { zh: '更新于 {time}', en: 'Updated {time}' },
 
   'tpl.action.enable': { zh: '启用', en: 'Enable' },
   'tpl.action.disable': { zh: '停用', en: 'Disable' },

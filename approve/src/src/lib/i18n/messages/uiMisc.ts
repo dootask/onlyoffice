@@ -19,6 +19,9 @@ export const uiMisc = {
   },
   'ui.draft.clear': { zh: '清空', en: 'Clear' },
 
+  // 窄屏列表卡片右侧的「⋯」按钮。
+  'ui.moreActions': { zh: '更多操作', en: 'More actions' },
+
   // 流程实例状态标签。
   'ui.status.draft': { zh: '草稿', en: 'Draft' },
   'ui.status.running': { zh: '审批中', en: 'In Progress' },

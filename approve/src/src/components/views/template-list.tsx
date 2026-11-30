@@ -12,6 +12,7 @@ import { Input } from '#/components/ui/input'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -31,6 +32,14 @@ import {
   TableSkeleton,
   formatTime,
 } from '#/components/ui/misc'
+import {
+  CardList,
+  CardListSkeleton,
+  CardMenu,
+  CardMetaRow,
+  CardTitleRow,
+  ListCard,
+} from '#/components/ui/list-card'
 import { AdminTabs } from '#/components/admin-tabs'
 
 interface DefRow {
@@ -47,14 +56,14 @@ interface DefRow {
 const STATUS_ALL = '__all__'
 
 /**
- * 固定列宽：骨架和真表格一样宽，数据回来列不变；模板列占剩下的。
- * 表格最小宽度 = 固定列（544，窄屏藏掉两列后 304）+ 模板列至少 160，再窄就横向滚动
+ * 宽屏表格固定列宽：骨架和真表格一样宽，数据回来列不变；模板列占剩下的。
+ * 表格最小宽度 = 固定列 544 + 模板列至少 160；窄屏（< 768）换成卡片
  */
-const TABLE_CLASS = 'table-fixed min-w-[704px] max-sm:min-w-[464px]'
+const TABLE_CLASS = 'table-fixed min-w-[704px]'
 const COL_CLASS = {
   status: 'w-24',
-  version: 'w-20 max-sm:hidden',
-  updatedAt: 'w-40 max-sm:hidden',
+  version: 'w-20',
+  updatedAt: 'w-40',
   actions: 'w-52 text-right',
 }
 
@@ -102,6 +111,9 @@ export function TemplateList() {
     else if (dtStatus !== 'loading') setLoading(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dtStatus, page, pageSize, debKeyword, statusFilter])
+
+  const edit = (id: number) =>
+    navigate({ to: '/admin/defs/$id', params: { id: String(id) } })
 
   const toggle = async (d: DefRow) => {
     const next = d.status === 'enabled' ? 'disabled' : 'enabled'
@@ -230,111 +242,143 @@ export function TemplateList() {
       {error ? <ErrorBar message={error} /> : null}
 
       {loading ? (
-        <TableSkeleton
-          className={TABLE_CLASS}
-          columns={[
-            { label: t('tpl.col.template'), bone: 'w-32' },
-            {
-              label: t('tpl.col.status'),
-              className: COL_CLASS.status,
-              bone: 'h-[22px] w-12 rounded-full',
-            },
-            {
-              label: t('tpl.col.version'),
-              className: COL_CLASS.version,
-              bone: 'h-3 w-6',
-            },
-            {
-              label: t('tpl.col.updatedAt'),
-              className: COL_CLASS.updatedAt,
-              bone: 'h-3 w-28',
-            },
-            { className: COL_CLASS.actions, bone: 'ml-auto h-7 w-36' },
-          ]}
-        />
+        <>
+          <div className="max-md:hidden">
+            <TableSkeleton
+              className={TABLE_CLASS}
+              columns={[
+                { label: t('tpl.col.template'), bone: 'w-32' },
+                {
+                  label: t('tpl.col.status'),
+                  className: COL_CLASS.status,
+                  bone: 'h-[22px] w-12 rounded-full',
+                },
+                {
+                  label: t('tpl.col.version'),
+                  className: COL_CLASS.version,
+                  bone: 'h-3 w-6',
+                },
+                {
+                  label: t('tpl.col.updatedAt'),
+                  className: COL_CLASS.updatedAt,
+                  bone: 'h-3 w-28',
+                },
+                { className: COL_CLASS.actions, bone: 'ml-auto h-7 w-36' },
+              ]}
+            />
+          </div>
+          <CardListSkeleton />
+        </>
       ) : rows.length === 0 ? (
         <EmptyState title={t('tpl.empty')} hint={t('tpl.emptyHint')} />
       ) : (
         <>
-          <Table className={TABLE_CLASS}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('tpl.col.template')}</TableHead>
-                <TableHead className={COL_CLASS.status}>
-                  {t('tpl.col.status')}
-                </TableHead>
-                <TableHead className={COL_CLASS.version}>
-                  {t('tpl.col.version')}
-                </TableHead>
-                <TableHead className={COL_CLASS.updatedAt}>
-                  {t('tpl.col.updatedAt')}
-                </TableHead>
-                <TableHead className={COL_CLASS.actions} />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((d) => (
-                <TableRow key={d.id}>
-                  <TableCell>
-                    <span className="flex items-center gap-2 font-medium">
-                      <span className="text-lg leading-none">
-                        {d.icon || '📄'}
-                      </span>
-                      <span className="truncate">{d.name}</span>
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={d.status === 'enabled' ? 'default' : 'secondary'}
-                    >
-                      {d.status === 'enabled'
-                        ? t('tpl.statusEnabled')
-                        : t('tpl.statusDisabled')}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground max-sm:hidden">
-                    v{d.version}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground max-sm:hidden">
-                    {formatTime(d.updated_at)}
-                  </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">
-                    <div className="inline-flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          navigate({
-                            to: '/admin/defs/$id',
-                            params: { id: String(d.id) },
-                          })
-                        }
-                      >
-                        {t('common.edit')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => toggle(d)}
-                      >
-                        {d.status === 'enabled'
-                          ? t('tpl.action.disable')
-                          : t('tpl.action.enable')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => del(d)}
-                      >
-                        {t('common.delete')}
-                      </Button>
-                    </div>
-                  </TableCell>
+          <div className="max-md:hidden">
+            <Table className={TABLE_CLASS}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('tpl.col.template')}</TableHead>
+                  <TableHead className={COL_CLASS.status}>
+                    {t('tpl.col.status')}
+                  </TableHead>
+                  <TableHead className={COL_CLASS.version}>
+                    {t('tpl.col.version')}
+                  </TableHead>
+                  <TableHead className={COL_CLASS.updatedAt}>
+                    {t('tpl.col.updatedAt')}
+                  </TableHead>
+                  <TableHead className={COL_CLASS.actions} />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {rows.map((d) => (
+                  <TableRow key={d.id}>
+                    <TableCell>
+                      <span className="flex items-center gap-2 font-medium">
+                        <span className="text-lg leading-none">
+                          {d.icon || '📄'}
+                        </span>
+                        <span className="truncate">{d.name}</span>
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <TplStatus status={d.status} />
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      v{d.version}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {formatTime(d.updated_at)}
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <div className="inline-flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => edit(d.id)}
+                        >
+                          {t('common.edit')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => toggle(d)}
+                        >
+                          {d.status === 'enabled'
+                            ? t('tpl.action.disable')
+                            : t('tpl.action.enable')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => del(d)}
+                        >
+                          {t('common.delete')}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <CardList>
+            {rows.map((d) => (
+              <ListCard key={d.id} onOpen={() => edit(d.id)}>
+                <CardTitleRow>
+                  <span className="w-6 shrink-0 text-center text-lg leading-none">
+                    {d.icon || '📄'}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                    {d.name}
+                  </span>
+                  <TplStatus status={d.status} />
+                  <CardMenu>
+                    <DropdownMenuItem onSelect={() => toggle(d)}>
+                      {d.status === 'enabled'
+                        ? t('tpl.action.disable')
+                        : t('tpl.action.enable')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={() => del(d)}
+                    >
+                      {t('common.delete')}
+                    </DropdownMenuItem>
+                  </CardMenu>
+                </CardTitleRow>
+                <CardMetaRow className="pl-8">
+                  <span className="truncate">
+                    v{d.version} ·{' '}
+                    {t('tpl.updatedAtShort', {
+                      time: formatTime(d.updated_at),
+                    })}
+                  </span>
+                </CardMetaRow>
+              </ListCard>
+            ))}
+          </CardList>
           <ListPager
             total={total}
             page={page}
@@ -345,5 +389,14 @@ export function TemplateList() {
         </>
       )}
     </div>
+  )
+}
+
+function TplStatus({ status }: { status: string }) {
+  const t = useT()
+  return (
+    <Badge variant={status === 'enabled' ? 'default' : 'secondary'}>
+      {status === 'enabled' ? t('tpl.statusEnabled') : t('tpl.statusDisabled')}
+    </Badge>
   )
 }

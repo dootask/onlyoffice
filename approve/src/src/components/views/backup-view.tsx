@@ -17,6 +17,15 @@ import {
   TableSkeleton,
   formatTime,
 } from '#/components/ui/misc'
+import {
+  CardList,
+  CardListSkeleton,
+  CardMenu,
+  CardMetaRow,
+  CardTitleRow,
+  ListCard,
+} from '#/components/ui/list-card'
+import { DropdownMenuItem } from '#/components/ui/dropdown-menu'
 import { AdminTabs } from '#/components/admin-tabs'
 import { useT } from '#/lib/i18n/context'
 
@@ -33,8 +42,8 @@ function formatBytes(n: number): string {
 }
 
 /**
- * 固定列宽：骨架和真表格一样宽，数据回来列不变；文件名列占剩下的。
- * 表格最小宽度 = 固定列 464 + 文件名列至少 176，再窄就横向滚动
+ * 宽屏表格固定列宽：骨架和真表格一样宽，数据回来列不变；文件名列占剩下的。
+ * 表格最小宽度 = 固定列 464 + 文件名列至少 176；窄屏（< 768）换成卡片
  */
 const TABLE_CLASS = 'table-fixed min-w-[640px]'
 const COL_CLASS = {
@@ -213,88 +222,134 @@ export function BackupView() {
       ) : null}
 
       {loading ? (
-        <TableSkeleton
-          rows={4}
-          className={TABLE_CLASS}
-          columns={[
-            { label: t('backup.col.name'), bone: 'w-56' },
-            {
-              label: t('backup.col.createdAt'),
-              className: COL_CLASS.createdAt,
-              bone: 'h-3 w-28',
-            },
-            {
-              label: t('backup.col.size'),
-              className: COL_CLASS.size,
-              bone: 'h-3 w-14',
-            },
-            { className: COL_CLASS.actions, bone: 'ml-auto h-7 w-36' },
-          ]}
-        />
+        <>
+          <div className="max-md:hidden">
+            <TableSkeleton
+              rows={4}
+              className={TABLE_CLASS}
+              columns={[
+                { label: t('backup.col.name'), bone: 'w-56' },
+                {
+                  label: t('backup.col.createdAt'),
+                  className: COL_CLASS.createdAt,
+                  bone: 'h-3 w-28',
+                },
+                {
+                  label: t('backup.col.size'),
+                  className: COL_CLASS.size,
+                  bone: 'h-3 w-14',
+                },
+                { className: COL_CLASS.actions, bone: 'ml-auto h-7 w-36' },
+              ]}
+            />
+          </div>
+          <CardListSkeleton rows={4} />
+        </>
       ) : items.length === 0 ? (
         <EmptyState
           title={t('backup.empty.title')}
           hint={t('backup.empty.hint')}
         />
       ) : (
-        <Table className={TABLE_CLASS}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('backup.col.name')}</TableHead>
-              <TableHead className={COL_CLASS.createdAt}>
-                {t('backup.col.createdAt')}
-              </TableHead>
-              <TableHead className={COL_CLASS.size}>
-                {t('backup.col.size')}
-              </TableHead>
-              <TableHead className={COL_CLASS.actions} />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        <>
+          <div className="max-md:hidden">
+            <Table className={TABLE_CLASS}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('backup.col.name')}</TableHead>
+                  <TableHead className={COL_CLASS.createdAt}>
+                    {t('backup.col.createdAt')}
+                  </TableHead>
+                  <TableHead className={COL_CLASS.size}>
+                    {t('backup.col.size')}
+                  </TableHead>
+                  <TableHead className={COL_CLASS.actions} />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((b) => (
+                  <TableRow key={b.name}>
+                    <TableCell className="truncate font-mono font-medium">
+                      {b.name}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {formatTime(b.createdAt)}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {formatBytes(b.size)}
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <div className="inline-flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => doDownload(b.name)}
+                          disabled={busy}
+                        >
+                          {t('backup.download')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => doRestore(b.name)}
+                          disabled={busy}
+                        >
+                          {t('backup.restore')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => doDelete(b.name)}
+                          disabled={busy}
+                        >
+                          {t('common.delete')}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <CardList>
             {items.map((b) => (
-              <TableRow key={b.name}>
-                <TableCell className="truncate font-mono font-medium">
-                  {b.name}
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {formatTime(b.createdAt)}
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {formatBytes(b.size)}
-                </TableCell>
-                <TableCell className="text-right whitespace-nowrap">
-                  <div className="inline-flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => doDownload(b.name)}
+              <ListCard key={b.name}>
+                <CardTitleRow>
+                  <span className="min-w-0 flex-1 truncate font-mono text-sm font-medium">
+                    {b.name}
+                  </span>
+                  <CardMenu>
+                    <DropdownMenuItem
                       disabled={busy}
+                      onSelect={() => doDownload(b.name)}
                     >
                       {t('backup.download')}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => doRestore(b.name)}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       disabled={busy}
+                      onSelect={() => doRestore(b.name)}
                     >
                       {t('backup.restore')}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => doDelete(b.name)}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
                       disabled={busy}
+                      onSelect={() => doDelete(b.name)}
                     >
                       {t('common.delete')}
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
+                    </DropdownMenuItem>
+                  </CardMenu>
+                </CardTitleRow>
+                <CardMetaRow>
+                  <span className="truncate">
+                    {formatBytes(b.size)} · {formatTime(b.createdAt)}
+                  </span>
+                </CardMetaRow>
+              </ListCard>
             ))}
-          </TableBody>
-        </Table>
+          </CardList>
+        </>
       )}
     </div>
   )

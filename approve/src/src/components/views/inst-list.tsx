@@ -34,6 +34,13 @@ import {
   StatusBadge,
   formatTime,
 } from '#/components/ui/misc'
+import {
+  CardList,
+  CardListSkeleton,
+  CardMetaRow,
+  CardTitleRow,
+  ListCard,
+} from '#/components/ui/list-card'
 import type { DefSummary, InstSummary } from '#/lib/types'
 
 export type Box = 'todo' | 'done' | 'mine' | 'cc' | 'admin'
@@ -72,8 +79,8 @@ interface ListResp {
 }
 
 /**
- * 固定列宽：骨架和真表格一样宽，数据回来列不变；标题列占剩下的。
- * 表格最小宽度 = 固定列 576 + 标题列至少 160，再窄就横向滚动（固定布局下单元格的 min-width 不生效）
+ * 宽屏表格固定列宽：骨架和真表格一样宽，数据回来列不变；标题列占剩下的。
+ * 窄屏（< 768）换成卡片，表格最小宽度只在宽屏窄窗口时起作用，再窄就横向滚动
  */
 const TABLE_CLASS = 'table-fixed min-w-[736px]'
 const COL_CLASS = {
@@ -159,6 +166,13 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
 
   const userOf = useUsers(items.map((r) => r.initiator_id))
 
+  const open = (id: number) =>
+    navigate({
+      to: '/insts/$id',
+      params: { id: String(id) },
+      search: { from: box === 'admin' ? '/admin/insts' : `/${box}` },
+    })
+
   return (
     <div>
       {/* 桌面端标题独占一行（移动端顶部标题栏已显示），让右上角留给胶囊 */}
@@ -234,89 +248,114 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
       {error ? <ErrorBar message={error} /> : null}
 
       {loading ? (
-        <TableSkeleton
-          className={TABLE_CLASS}
-          columns={[
-            { label: t('inst.col.title'), bone: 'w-28' },
-            {
-              label: t('inst.col.template'),
-              className: COL_CLASS.template,
-              bone: 'w-16',
-            },
-            {
-              label: t('inst.col.status'),
-              className: COL_CLASS.status,
-              bone: 'h-[22px] w-14 rounded-full',
-            },
-            {
-              label: t('inst.col.initiator'),
-              className: COL_CLASS.initiator,
-              bone: 'h-6 w-20 rounded-full',
-            },
-            {
-              label: t('inst.col.submittedAt'),
-              className: COL_CLASS.submittedAt,
-              bone: 'h-3 w-28',
-            },
-          ]}
-        />
+        <>
+          <div className="max-md:hidden">
+            <TableSkeleton
+              className={TABLE_CLASS}
+              columns={[
+                { label: t('inst.col.title'), bone: 'w-28' },
+                {
+                  label: t('inst.col.template'),
+                  className: COL_CLASS.template,
+                  bone: 'w-16',
+                },
+                {
+                  label: t('inst.col.status'),
+                  className: COL_CLASS.status,
+                  bone: 'h-[22px] w-14 rounded-full',
+                },
+                {
+                  label: t('inst.col.initiator'),
+                  className: COL_CLASS.initiator,
+                  bone: 'h-6 w-20 rounded-full',
+                },
+                {
+                  label: t('inst.col.submittedAt'),
+                  className: COL_CLASS.submittedAt,
+                  bone: 'h-3 w-28',
+                },
+              ]}
+            />
+          </div>
+          <CardListSkeleton />
+        </>
       ) : items.length === 0 ? (
         <EmptyState title={t('inst.empty')} hint={t(EMPTY_HINT_KEY[box])} />
       ) : (
         <>
-          <Table className={TABLE_CLASS}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('inst.col.title')}</TableHead>
-                <TableHead className={COL_CLASS.template}>
-                  {t('inst.col.template')}
-                </TableHead>
-                <TableHead className={COL_CLASS.status}>
-                  {t('inst.col.status')}
-                </TableHead>
-                <TableHead className={COL_CLASS.initiator}>
-                  {t('inst.col.initiator')}
-                </TableHead>
-                <TableHead className={COL_CLASS.submittedAt}>
-                  {t('inst.col.submittedAt')}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((r) => (
-                <TableRow
-                  key={r.id}
-                  className="cursor-pointer"
-                  onClick={() =>
-                    navigate({
-                      to: '/insts/$id',
-                      params: { id: String(r.id) },
-                      search: {
-                        from: box === 'admin' ? '/admin/insts' : `/${box}`,
-                      },
-                    })
-                  }
-                >
-                  <TableCell className="truncate font-medium">
+          <div className="max-md:hidden">
+            <Table className={TABLE_CLASS}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('inst.col.title')}</TableHead>
+                  <TableHead className={COL_CLASS.template}>
+                    {t('inst.col.template')}
+                  </TableHead>
+                  <TableHead className={COL_CLASS.status}>
+                    {t('inst.col.status')}
+                  </TableHead>
+                  <TableHead className={COL_CLASS.initiator}>
+                    {t('inst.col.initiator')}
+                  </TableHead>
+                  <TableHead className={COL_CLASS.submittedAt}>
+                    {t('inst.col.submittedAt')}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((r) => (
+                  <TableRow
+                    key={r.id}
+                    className="cursor-pointer"
+                    onClick={() => open(r.id)}
+                  >
+                    <TableCell className="truncate font-medium">
+                      {r.title}
+                    </TableCell>
+                    <TableCell className="truncate text-muted-foreground">
+                      {defNames[r.def_id] ??
+                        t('inst.templateFallback', { id: r.def_id })}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={r.status} />
+                    </TableCell>
+                    <TableCell>
+                      <UserChip user={userOf(r.initiator_id)} />
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {formatTime(r.created_at)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <CardList>
+            {items.map((r) => (
+              <ListCard key={r.id} onOpen={() => open(r.id)}>
+                <CardTitleRow>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
                     {r.title}
-                  </TableCell>
-                  <TableCell className="truncate text-muted-foreground">
+                  </span>
+                  <StatusBadge status={r.status} />
+                </CardTitleRow>
+                <CardMetaRow>
+                  {/* 已提交的发起人都是自己，不显示 */}
+                  {box === 'mine' ? null : (
+                    <UserChip
+                      user={userOf(r.initiator_id)}
+                      className="min-w-0 max-w-[40%] text-text-2"
+                    />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">
                     {defNames[r.def_id] ??
                       t('inst.templateFallback', { id: r.def_id })}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={r.status} />
-                  </TableCell>
-                  <TableCell>
-                    <UserChip user={userOf(r.initiator_id)} />
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {formatTime(r.created_at)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                  </span>
+                  <span className="shrink-0">{formatTime(r.created_at)}</span>
+                </CardMetaRow>
+              </ListCard>
+            ))}
+          </CardList>
           <ListPager
             total={total}
             page={page}
