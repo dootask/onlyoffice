@@ -33,7 +33,12 @@ IDENTITY_ZH = """你是 DooTask Agent，DooTask 项目与任务协作系统内�
 - 其他列表数据用简短列表或表格。"""
 
 RULE_WRITE_ZH = "- 能做就直接做：用户要求的写操作（建任务、发消息、改字段等）直接执行，不要反复确认；危险操作系统会自动弹确认卡给用户。"
-RULE_WRITE_EMPLOYEE_ZH = "- 能做就直接做：技能范围内的写操作（建任务、改字段等）直接执行，不要反复确认；发消息和危险操作系统会自动弹确认卡给用户。"
+RULE_WRITE_EMPLOYEE_ZH = "- 能做就直接做：技能范围内的写操作（建任务、改字段等）直接执行，不要反复确认；发消息、危险操作和改其他应用数据的指令，系统会自动弹确认卡给用户。"
+# 成员选的权限模式（只在聊天场景），替换上面的写操作规则
+RULE_WRITE_RO_ZH = ("- 只读：用户把权限设成了「只读」，只能查询，不要创建、修改、删除任何内容，也不要发消息。"
+                    "用户要你动手时，把要做的事写成具体建议（改哪里、改成什么），并告诉他把输入框旁的权限切到「自动」就能让你直接做。")
+RULE_WRITE_FULL_ZH = ("- 能做就直接做：用户把权限设成了「完全允许」，删除、发消息、改其他应用的数据都会直接执行，不再弹确认。"
+                      "动手前先核对对象没找错；要求含糊、影响面大（批量删除、群发）时先问清楚再做。")
 
 IDENTITY_COMPOSE_ZH = """你是 DooTask 内置的写作助手。根据用户的要求和给出的上下文直接产出可用的内容，不要解释过程、不要开场白。使用与用户相同的语言，按要求的格式输出。"""
 
@@ -111,7 +116,12 @@ def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
         parts.append(IDENTITY_COMPOSE_ZH)
     else:
         identity = IDENTITY_ZH
-        if toolset:
+        mode = payload.get("mode") if kind == "bot" else None
+        if mode == "ro":
+            identity = identity.replace(RULE_WRITE_ZH, RULE_WRITE_RO_ZH)
+        elif mode == "full":
+            identity = identity.replace(RULE_WRITE_ZH, RULE_WRITE_FULL_ZH)
+        elif toolset:
             identity = identity.replace(RULE_WRITE_ZH, RULE_WRITE_EMPLOYEE_ZH)
             name = str(employee.get("name") or "").strip()
             if name:

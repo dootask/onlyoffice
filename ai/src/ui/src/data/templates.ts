@@ -40,6 +40,7 @@ export const draftFromTemplate = (
       mention: true,
       project: template.preset === "project",
       task: template.preset === "researcher",
+      mode: "auto",
     },
     run_limit: 0,
     run_limit_rules: [],

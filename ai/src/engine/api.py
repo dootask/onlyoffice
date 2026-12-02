@@ -15,6 +15,7 @@ from . import events as ev
 from . import proactive, task_work
 from . import store as st
 from . import threads
+from .doo import MODES
 from .runner import agent_key, execute, notify, result_of
 
 logger = logging.getLogger("ai")
@@ -60,6 +61,9 @@ def normalize_payload(body: Dict[str, Any]) -> Dict[str, Any]:
     if kind not in ("chat", "compose", "bot", "proactive", "task"):
         raise ValueError("kind 不合法")
     body["kind"] = kind
+    # 权限模式只对成员在私聊 / 浮窗 / 群里发起的运行有意义，其余按 auto
+    mode = body.get("mode") if kind == "bot" else None
+    body["mode"] = mode if mode in MODES else "auto"
     inp = body.get("input") or {}
     if kind == "proactive":
         if not isinstance(body.get("proactive"), dict):

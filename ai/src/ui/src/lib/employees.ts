@@ -35,13 +35,19 @@ export interface Employee {
   skills: string[]
   model: { default: ModelRef; range: "all" | ModelRef[] }
   current_model: EnabledModel | null
-  /** project：能被项目负责人放进项目（项目设置里选）；task：能被指派任务（任务详情里交给它） */
-  scope: { users: EmployeeUsers; mention: boolean; project: boolean; task: boolean }
+  /**
+   * project：能被项目负责人放进项目（项目设置里选）；task：能被指派任务（任务详情里交给它）；
+   * mode：成员在私聊里最高能选的权限模式
+   */
+  scope: { users: EmployeeUsers; mention: boolean; project: boolean; task: boolean; mode: EmployeeMode }
   run_limit: number
   run_limit_rules: RunLimitRule[]
   instructions: string
   status: 0 | 1
 }
+
+/** 权限模式：只读、自动（删除、代发消息、改其他应用数据前确认）、完全允许 */
+export type EmployeeMode = "ro" | "auto" | "full"
 
 /** 新建和修改时提交的字段 */
 export type EmployeeDraft = Pick<

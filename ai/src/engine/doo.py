@@ -4,7 +4,9 @@
 - 一律剥掉模型自带的 --yes/-y/--json，再追加 --json：危险操作是否放行只由确认流程决定
 - 执行前先校验 argv（check_args）：命令路径必须是前两个词，否则按技能裁剪和确认都会被绕开；
   不许改服务器 / 令牌、变着写 --yes，也不许读本容器里的文件（里面有插件密钥）
-- 带技能（toolset）时只放行技能里的命令，发消息一类的命令执行前一律请用户确认
+- 带技能（toolset）时只放行技能里的命令，发消息一类的命令执行前请用户确认
+- 权限模式（mode，成员在员工私聊里选）：ro 只放行查询；auto 发消息、危险操作、改其他应用数据前确认；
+  full 全部直接执行。app call 按应用声明的接口方法区分查询（GET/HEAD）和修改，查不到方法按修改算
 - doo 返回 needs_confirm 时调用 interrupt() 挂起 Run，等用户在客户端确认；
   resume 后本工具会整体重跑：第一次调用 doo（不带 --yes）仍返回 needs_confirm 且无副作用，
   随后 interrupt() 直接拿到决定——批准则带 --yes 重发，拒绝则告诉模型用户已拒绝
@@ -49,6 +51,12 @@ SEND_COMMANDS = {
     ("task", "notify"), ("report", "share"),
 }
 _BOOL_FLAGS = {"--silence", "--quiet", "-q"}
+MODES = ("ro", "auto", "full")
+# app call 认得的参数：带值的会吃掉下一个词；不认识的参数分不清指令是哪个，按修改算
+_APP_VALUE_FLAGS = {"--arg", "--data", "--fields", "--limit", "--jq"}
+_APP_LIST_FLAGS = {"--describe", "--list"}
+_APP_BOOL_FLAGS = _APP_LIST_FLAGS | {"--refresh", "--dry-run", "--quiet", "-q"}
+_APP_READ_METHODS = {"GET", "HEAD"}
 # 发送类命令只认这些参数：不认识的参数不知道吃不吃下一个词，确认卡就可能和实际发出的不一致
 _SEND_FLAGS = {"--dialog", "--dialogs", "--user", "--users", "--text", "--message", "--type", "--reply", "--nickname"}
 # doo 按 Go 的规则解析整数（010 是 8、0x10 是 16），所以只收十进制且不带前导 0 的写法
@@ -182,6 +190,29 @@ def is_help(args: List[str]) -> bool:
     return len(args) in (2, 3) and args[-1] in _HELP_FLAGS and not any(a.startswith("-") for a in args[:-1])
 
 
+def app_call_target(args: List[str]) -> Optional[Tuple[str, str]]:
+    """app call 的 (应用ID, 指令)：只是列指令、看参数时指令为空；有不认识的参数时返回 None。"""
+    words: List[str] = []
+    listing = False
+    items = iter(args[2:])
+    for arg in items:
+        if not arg.startswith("-"):
+            words.append(arg)
+            continue
+        name, _, value = arg.partition("=")
+        if name in _APP_VALUE_FLAGS:
+            if "=" not in arg:
+                next(items, None)
+        elif name in _APP_BOOL_FLAGS:
+            if name in _APP_LIST_FLAGS and value.lower() in ("", "true", "t", "1"):
+                listing = True
+        else:
+            return None
+    if not words:
+        return None
+    return words[0], "" if listing or len(words) < 2 else words[1]
+
+
 def check_send(args: List[str]) -> Optional[str]:
     """发送类命令要能原样展示在确认卡上，展示不准的写法一律拒绝。"""
     items = iter(args[2:])
@@ -296,6 +327,7 @@ _DESCRIPTION = """通过 DooTask 命令行 `doo` 执行操作（以当前用户�
 
 危险操作（删除、解散、撤回等）直接调用即可，系统会自动弹出确认交给用户决定，不要自己追加 --yes，也不要先口头询问。
 用户拒绝后不要换方式重试同一操作。"""
+_CONFIRM_LINE = "危险操作（删除、解散、撤回等）直接调用即可，系统会自动弹出确认交给用户决定，不要自己追加 --yes，也不要先口头询问。"
 
 # 命令速查：约 300 字的索引，细节靠 --help
 DOO_INDEX = """命令速查：
@@ -315,9 +347,11 @@ DOO_INDEX = """命令速查：
 
 
 READ_ONLY_NOTE = "这次运行只能用查询类命令，创建、修改、删除、发送类命令都会被拒绝。"
+RO_MODE_NOTE = "用户选了「只读」：只能用查询类命令（app call 只能调用查询类指令），创建、修改、删除、发送类命令都会被拒绝。"
+FULL_MODE_NOTE = "用户选了「完全允许」：删除、发消息等操作不再弹确认，调用后直接执行。"
 
 
-def describe_tool(toolset: Optional[Toolset] = None, *, read_only: bool = False, subtask_of: int = 0) -> str:
+def describe_tool(toolset: Optional[Toolset] = None, *, read_only: bool = False, subtask_of: int = 0, mode: str = "auto") -> str:
     if toolset is None:
         index = DOO_INDEX
     else:
@@ -331,7 +365,12 @@ def describe_tool(toolset: Optional[Toolset] = None, *, read_only: bool = False,
         index += "\n\n" + READ_ONLY_NOTE
         if subtask_of:
             index += f"例外：可以用 task subtask {subtask_of} <名称> 给这个任务建子任务。"
-    return _DESCRIPTION.replace("{index}", index)
+    elif mode == "ro":
+        index += "\n\n" + RO_MODE_NOTE
+    description = _DESCRIPTION.replace("{index}", index)
+    if mode == "full" and not read_only:
+        description = description.replace(_CONFIRM_LINE, FULL_MODE_NOTE)
+    return description
 
 
 class DooToolInput(BaseModel):
@@ -364,6 +403,7 @@ class DooTool(BaseTool):
     toolset: Optional[Toolset] = Field(default=None, exclude=True)
     read_only: bool = Field(default=False, exclude=True)
     subtask_of: int = Field(default=0, exclude=True)  # 只读运行里允许建子任务的任务（kind=task）
+    mode: str = Field(default="auto", exclude=True)  # 权限模式，见模块说明；ro 时 read_only 同时为真
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -406,6 +446,24 @@ class DooTool(BaseTool):
             raw = raw[:STDOUT_LIMIT] + "\n…[输出已截断，请用 --fields / --limit / --jq 缩小范围]"
         return code, env, raw
 
+    async def _app_call(self, args: List[str]) -> Tuple[str, str]:
+        """app call 的 (风险, 确认摘要)：列指令、看参数和 GET/HEAD 指令是查询，其余是修改。"""
+        target = app_call_target(args)
+        if target and not target[1]:
+            return "read", ""
+        if not target:
+            return "write", f"调用应用指令：{' '.join(args[2:])}"
+        appid, command = target
+        _, env, _ = await self._call(["app", "call", appid, command, "--describe", "--json"])
+        data = env.get("data") if env.get("ok") else None
+        method = str(data.get("method") or "").upper() if isinstance(data, dict) else ""
+        if method in _APP_READ_METHODS:
+            return "read", ""
+        where = f"（{method} {data.get('path') or ''}）" if method else ""
+        rest = args[args.index(command, 3) + 1:] if command in args[3:] else []
+        detail = "：" + " ".join(rest) if rest else ""
+        return "write", f"调用应用「{appid}」的指令 {command}{where}{detail}"[:500]
+
     def _confirm(self, artifact: Dict[str, Any], request: Dict[str, Any]) -> Tuple[bool, str]:
         """挂起等用户决定：(是否批准, 没批准时告诉模型的话)。"""
         from langgraph.types import interrupt
@@ -433,14 +491,19 @@ class DooTool(BaseTool):
         argv = args + ["--json"]
         meta = await load_meta()
         path, title, risk = describe(argv, meta)
+        app_summary = ""
+        if path == "app call" and not is_help(args):
+            risk, app_summary = await self._app_call(args)
         artifact: Dict[str, Any] = {"command": path, "title": title, "risk": risk}
         if self.read_only and risk != "read" and not is_help(args) and not allows_write(args, self.subtask_of):
             if not meta:
                 return _text(META_UNAVAILABLE_NOTE), None
             return _text(f"不能使用：{path}。{READ_ONLY_NOTE}需要用户动手的事写成建议。"), None
 
-        if self.toolset is not None and tuple(args[:2]) in SEND_COMMANDS and not is_help(args):
-            # 员工发消息一律先确认；已确认的带 --yes 执行，不会再问第二次
+        if self.mode == "full" and not self.read_only:
+            argv = args + ["--yes", "--json"]  # 完全允许：不弹确认，危险操作也直接执行
+        elif self.toolset is not None and tuple(args[:2]) in SEND_COMMANDS and not is_help(args):
+            # 员工发消息先确认；已确认的带 --yes 执行，不会再问第二次
             summary, targets = send_request(args, title)
             approved, reason = self._confirm(artifact, {
                 "id": tool_call_id, "summary": summary, "command": path, "risk": "write", "targets": targets,
@@ -448,6 +511,12 @@ class DooTool(BaseTool):
             if not approved:
                 return _text(reason), artifact
             argv = args + ["--yes", "--json"]
+        elif app_summary:
+            approved, reason = self._confirm(artifact, {
+                "id": tool_call_id, "summary": app_summary, "command": path, "risk": "write", "targets": [],
+            })
+            if not approved:
+                return _text(reason), artifact
 
         code, env, raw = await self._call(argv)
 

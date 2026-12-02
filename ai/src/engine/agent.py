@@ -58,19 +58,22 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
     user = payload.get("user") or {}
     kind = payload.get("kind") or "chat"
     toolset = toolset_of(payload)
-    read_only = kind in ("proactive", "task")
+    mode = payload.get("mode") or "auto"
+    background = kind in ("proactive", "task")
+    read_only = background or mode == "ro"
     subtask_of = int((payload.get("task") or {}).get("task_id") or 0) if kind == "task" else 0
     tools: List[Any] = [DooTool(
-        description=describe_tool(toolset, read_only=read_only, subtask_of=subtask_of),
+        description=describe_tool(toolset, read_only=background, subtask_of=subtask_of, mode=mode),
         toolset=toolset,
         read_only=read_only,
         subtask_of=subtask_of,
+        mode=mode,
         token=user.get("token") or "",
         session_fd=int(payload.get("fd") or 0),  # 浮窗里提问才带，主程序已核对是本人的连接
         server=MAIN_SERVER_URL,
     )]
-    if not read_only and (toolset is None or toolset.cards):
-        tools.append(ShowCardTool())
+    if not background and (toolset is None or toolset.cards):
+        tools.append(ShowCardTool())  # 只读模式也给：卡片上的操作要用户自己点
     if kind == "task":
         tools.append(SubmitTaskTool())
     if kind == "bot" and (payload.get("employee") or {}).get("preset") == ASSISTANT_PRESET:
@@ -91,7 +94,7 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
             "source": "bot" if kind == "bot" else "assistant",
         }))
     if read_only:
-        return tools  # 外部 MCP 分不清读写，主动运行和任务运行不给
+        return tools  # 外部 MCP 分不清读写，主动运行、任务运行和只读模式不给
     # 管理员自接的外部 MCP 服务器
     try:
         from helper.mcp import load_mcp_tools_for_model

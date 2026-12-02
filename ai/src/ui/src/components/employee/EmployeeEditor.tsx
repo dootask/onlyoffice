@@ -8,6 +8,7 @@ import { ModelPicker } from "./ModelPicker"
 import { ScopePicker } from "./ScopePicker"
 import { SkillPicker } from "./SkillPicker"
 import { Drawer } from "@/components/layout/Drawer"
+import { Segmented } from "@/components/layout/Segmented"
 import { Row, Rows, Section } from "@/components/layout/Section"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -168,6 +169,13 @@ export const EmployeeEditor = ({ initial, models, skills, mcps, onClose, onSaved
                 aria-label={t("employee.task")}
                 checked={draft.scope.task}
                 onCheckedChange={(task) => set({ scope: { ...draft.scope, task } })}
+              />
+            </Row>
+            <Row title={t("employee.mode")} hint={t(`employee.modeHint.${draft.scope.mode}`)} stack>
+              <Segmented
+                value={draft.scope.mode}
+                options={(["ro", "auto", "full"] as const).map((mode) => ({ value: mode, label: t(`employee.modes.${mode}`) }))}
+                onChange={(mode) => set({ scope: { ...draft.scope, mode } })}
               />
             </Row>
             <Row title={t("employee.runLimit")}>
