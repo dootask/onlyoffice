@@ -1,10 +1,10 @@
-# doo CLI 构建阶段：经 GitHub API 取 dootask-tools 最新 release tag，浅 clone 该 tag 交叉编译 doo 二进制
+# doo CLI 构建阶段：经 github.com releases/latest 重定向解析 dootask/tools 最新 release tag（避免匿名 api.github.com 403 限流），浅 clone 交叉编译 doo 二进制
 FROM golang:1.25-bookworm AS doo-builder
 ARG TARGETARCH=amd64
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl && \
     rm -rf /var/lib/apt/lists/*
-RUN DOO_TAG="$(curl -fsSL https://api.github.com/repos/dootask/tools/releases/latest | grep -oP '"tag_name":\s*"\K[^"]+')" && \
-    [ -n "${DOO_TAG}" ] || { echo "无法解析 doo 最新 release tag"; exit 1; } && \
+RUN DOO_TAG="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/dootask/tools/releases/latest | sed 's#.*/##')" && \
+    [ -n "${DOO_TAG}" ] && [ "${DOO_TAG}" != "latest" ] || { echo "无法解析 doo 最新 release tag"; exit 1; } && \
     echo "doo tag: ${DOO_TAG}" && \
     git clone --depth 1 --branch "${DOO_TAG}" https://github.com/dootask/tools.git /src && \
     cd /src/server/go/cmd/doo && \
