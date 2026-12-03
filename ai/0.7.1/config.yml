@@ -1,0 +1,87 @@
+fields:
+  - name: EMBEDDING_MODEL
+    label:
+      en: Embedding model
+      zh: Embedding 模型
+    description:
+      en: "Embedding model for help-docs retrieval. Changing it triggers an automatic index rebuild on next start."
+      zh: "帮助知识库检索使用的 embedding 模型。更换模型后下次启动会自动重建索引。"
+    type: select
+    required: true
+    options:
+      - label:
+          en: "Qwen Embedding (Recommended)"
+          zh: "通义千问 Embedding（推荐）"
+        value: "qwen3-embedding:0.6b"
+      - label:
+          en: "BGE Multilingual Embedding"
+          zh: "BGE 多语言 Embedding"
+        value: bge-m3
+    default: "qwen3-embedding:0.6b"
+
+# 0.7.0 起：应用窗口新配置（key / chrome / permissions）+ @dootask/tools 2.x，设置页接口只认管理员应用令牌
+permissions:
+  - system/setting/aibot # 读写模型来源（主程序自己限管理员）
+  - employee/lists # 管理员看全部员工和可选模型
+  - employee/available # 成员看自己能用的员工
+  - employee/create # 新建员工（主程序自己限管理员）
+  - employee/update # 修改、停用员工（主程序自己限管理员）
+  - users/department/list # 设置「谁能用」时选部门
+  - employee/background # 后台功能用的模型（主程序自己限管理员）
+  - employee/background/save
+  - employee/usage # AI 用量（主程序自己限管理员）
+  - proactive/settings # 我的主动消息设置
+  - proactive/toggle
+  - proactive/custom/save
+  - proactive/custom/delete
+  - proactive/runs # 我的运行记录
+  - proactive/setting # 主动消息总开关、每日上限（主程序自己限管理员）
+  - proactive/setting/save
+  - memory/lists # 我的记忆和关注（只认本人）
+  - memory/delete
+  - memory/clear
+  - memory/focus
+
+# 无用户在线时在后台以应用自身身份调用的接口（经 api/apps/service_token 换取 dts_ 令牌）
+service_permissions:
+  - system/setting/aibot # 定时自动同步 Doo AI 模型列表
+
+menu_items:
+  - key: home
+    location: application
+    label:
+      en: AI Center
+      zh: AI 中心
+    url: "ai/?theme={system_theme}&lang={system_lang}"
+    chrome: immersive
+require_version:
+  version: ">= 1.11.0"
+  reason:
+    en: "Requires the new app window and app token support"
+    zh: "需要主程序的新版应用窗口和应用令牌"
+hooks:
+  upgrade: |
+    exit 0
+  # 订阅应用生命周期广播（任一应用装/更/卸）→ 触发知识库 reconcile，使 AI 助手可检索的
+  # 应用文档始终与"装了哪些应用"一致。
+  # - 鉴权走主程序全局 ${APP_KEY}（内置变量，install 时展开），与 /embeddings 同一把密钥；不再单独维护令牌表单。
+  # - 把广播附带的 ${INSTALLED_APPS}（已安装应用清单 JSON）原样带进 body：AI 据此到只读挂载的
+  #   apps 目录里自取各应用 knowledge_base。必须用裸 ${INSTALLED_APPS}（运行时由 hook env 注入、
+  #   bash 展开）；切勿写成 ${INSTALLED_APPS:-[]}——compose 规范插值会在 config 解析期把它吃成 []。
+  # - hook 在 AppStore 容器内（bash）执行，经 docker 网络访问 ai:5001。
+  # - ai 服务可能还没起来（典型是 ai 自身安装、容器尚在启动）：重试几次等它就绪，
+  #   成功即退出；全部失败也以 0 收尾，不拖垮 install——漏掉的 delta 由服务启动期
+  #   _init_kb 的全量 reconcile 自愈。循环用固定列表迭代、不引入 shell 变量，避免
+  #   被 config 解析期的 compose 插值误伤。
+  app_install:
+    cmd: |
+      for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+        curl -sf -m 15 -X POST http://ai:5001/kb/reindex \
+          -H "Authorization: Bearer ${APP_KEY}" \
+          -H "Content-Type: application/json" \
+          -d "{\"mode\":\"reconcile\",\"apps\":${INSTALLED_APPS}}" && exit 0
+        sleep 10
+      done
+  # 装/更/卸三事件触发同一次 reconcile，用 @ 引用复用 app_install 的命令，避免重复
+  app_update: '@app_install'
+  app_uninstall: '@app_install'
