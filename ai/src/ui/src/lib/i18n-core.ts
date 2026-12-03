@@ -252,6 +252,7 @@ const zh = {
     needLogin: "请先开通或登录 Doo AI",
     needBaseUrl: "请先填写 Base URL",
     needKey: "请先填写 API Key",
+    dooaiAutoSyncHint: "Doo AI 的模型列表会自动与云端同步，新增或下架的模型会自动更新；你在这里设置的显示名称、思考档位、隐藏状态和排序会被保留。",
   },
   picker: {
     title: "选择模型",
@@ -703,6 +704,7 @@ const en: typeof zh = {
     needLogin: "Start a trial or sign in to Doo AI first",
     needBaseUrl: "Please fill in the Base URL first",
     needKey: "Please fill in the API Key first",
+    dooaiAutoSyncHint: "Doo AI's model list syncs automatically with the cloud as models are added or removed. Your display names, thinking levels, hidden states, and ordering here are preserved.",
   },
   picker: {
     title: "Select models",

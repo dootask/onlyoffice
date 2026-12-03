@@ -10,6 +10,8 @@
     --safe-area-bottom: 0px;
     --overlay-top: 0px;
     --drawer-x: var(--capsule-right, 16px);
+    --drawer-top: var(--capsule-top, calc(var(--safe-area-top) + 16px));
+    --drawer-inset: var(--capsule-inset, 24px);
     --canvas: #ffffff;
     --block: #f7f8fa;
     --segment: #ffffff;
@@ -76,6 +78,8 @@
   @media (min-width: 768px) {
     :root {
       --drawer-x: 24px;
+      --drawer-top: var(--drawer-capsule-top, var(--capsule-top, calc(var(--safe-area-top) + 16px)));
+      --drawer-inset: var(--drawer-capsule-inset, var(--capsule-inset, 24px));
     }
   }
   /* 不铺底色，透出 DooTask 的画布 */

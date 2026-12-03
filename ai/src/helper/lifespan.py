@@ -178,14 +178,17 @@ async def lifespan_context(app: FastAPI):
     """FastAPI 生命周期钩子，负责启动/停止 Redis 和周期任务。"""
     kb_task = None
     sweep_task = None
+    dooai_sync_task = None
     try:
         redis_manager = RedisManager()
         app.state.redis_manager = redis_manager
 
         # Agent 引擎：LangGraph 检查点（Redis）+ 等待确认超时扫描
         from engine.api import sweep_expired
+        from helper.dooai_sync import run_sync_loop
         app.state.checkpointer = await _init_checkpointer()
         sweep_task = asyncio.create_task(sweep_expired(app))
+        dooai_sync_task = asyncio.create_task(run_sync_loop(redis_manager))
 
         # ai-kb / RAG 初始化放后台执行：embedding probe 可能慢/重试（默认 30s×4 次），
         # 绝不能阻塞服务就绪，否则 /health 长时间不可用、容器迟迟不 healthy。
@@ -199,7 +202,7 @@ async def lifespan_context(app: FastAPI):
     try:
         yield
     finally:
-        for task in [kb_task, sweep_task]:
+        for task in [kb_task, sweep_task, dooai_sync_task]:
             if task is not None:
                 task.cancel()
                 try:

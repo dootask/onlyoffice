@@ -35,7 +35,7 @@ AI 助手在浮窗底部下拉框展示的「可选模型」，全部来自管�
 
 | key | 显示名 |
 |---|---|
-| `dooai` | Doo AI（DooTask 官方，统一提供模型与额度，登录即用，无需自备 API Key） |
+| `dooai` | Doo AI（DooTask 官方，统一提供模型与额度，登录即用，无需自备 API Key；模型列表会定时与云端自动同步，保留本地显示名、思考档位、隐藏状态与排序） |
 | `openai` | ChatGPT |
 | `claude` | Claude |
 | `deepseek` | DeepSeek |

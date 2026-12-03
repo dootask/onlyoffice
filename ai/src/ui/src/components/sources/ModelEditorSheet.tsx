@@ -1,5 +1,5 @@
-import { useRef, useState } from "react"
-import { Loader2 } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { Info, Loader2 } from "lucide-react"
 import { dialog, toast } from "@dootask/tools"
 
 import { FetchModelsDialog } from "./FetchModelsDialog"
@@ -8,6 +8,7 @@ import { Drawer } from "@/components/layout/Drawer"
 import { Button } from "@/components/ui/button"
 import type { MCPConfig } from "@/data/mcp-config"
 import { MODELS_MAX_LENGTH, sourceName, type SourceType } from "@/data/sources"
+import { pauseDooaiModelSync } from "@/hooks/use-dooai"
 import type { Sources } from "@/hooks/use-sources"
 import { useI18n } from "@/lib/i18n-context"
 import { mcpSupports } from "@/lib/mcp-storage"
@@ -35,6 +36,9 @@ export const ModelEditorSheet = ({ type, sources, mcps, onSaveMcps, onClose }: P
   const [fetched, setFetched] = useState<ModelOption[] | null>(null)
   const [busy, setBusy] = useState<"fetch" | "save" | null>(null)
   const tableRef = useRef<ModelListTableHandle>(null)
+  const isDooai = type === "dooai"
+
+  useEffect(() => (isDooai ? pauseDooaiModelSync() : undefined), [isDooai])
 
   // 输入框失焦才回传，读表格里最新的值
   const latest = () => tableRef.current?.getSerializedValue() ?? value
@@ -154,6 +158,12 @@ export const ModelEditorSheet = ({ type, sources, mcps, onSaveMcps, onClose }: P
         </>
       }
     >
+      {isDooai && (
+        <div className="mb-3 flex items-start gap-2 rounded-md bg-block px-3 py-2 text-xs text-text-2">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-3" />
+          <span>{t("models.dooaiAutoSyncHint")}</span>
+        </div>
+      )}
       <ModelListTable
         ref={tableRef}
         value={value}

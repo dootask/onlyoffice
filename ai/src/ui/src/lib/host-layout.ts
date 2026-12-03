@@ -41,7 +41,15 @@ const syncDrawerCapsule = () => {
   const want = drawers > 0 && wideQuery.matches ? { top, right: DRAWER_RIGHT } : null
   if (want?.top === moved?.top && want?.right === moved?.right) return
   moved = want
-  setCapsulePosition(want).catch(() => {})
+  setCapsulePosition(want)
+    .then((actual) => {
+      if (!want || moved !== want || !actual?.width) return
+      // 以宿主夹紧后的实际胶囊位置校准，确保抽屉标题始终和胶囊共中线
+      moved = { top: actual.top, right: actual.right }
+      style.setProperty("--drawer-capsule-top", `${actual.top}px`)
+      style.setProperty("--drawer-capsule-inset", `${actual.right + actual.width + GAP}px`)
+    })
+    .catch(() => {})
 }
 
 /** 页面顶栏的变量只跟默认位置，抽屉移走胶囊时不变，抽屉后面的页面不会跳 */

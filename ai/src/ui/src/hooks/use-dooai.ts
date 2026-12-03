@@ -6,10 +6,26 @@ import { useI18n } from "@/lib/i18n-context"
 import { dooaiModelUpdates, fetchModels, missingForFetch, type Settings } from "@/lib/source-settings"
 import { useFeedback } from "@/lib/use-feedback"
 
-// 上次看到的套餐和积分：应用关着时升级或买了积分，下次打开也能补上模型。不存令牌
+// 上次看到的套餐和积分：应用关着时升级或积分状态变化，下次打开立即同步模型。不存令牌
 const LAST_SEEN_KEY = "dooai:last-seen"
+// 上次自动同步模型列表的时间（毫秒），与后端 30 分钟冷却保持一致
+const LAST_SYNC_KEY = "dooai:last-model-sync"
+const MODEL_SYNC_INTERVAL = 30 * 60 * 1000
 const PROVISION_ATTEMPTS = 3
 const PROVISION_BACKOFF = 800
+
+// 模型编辑抽屉打开期间暂停后台自动同步，避免覆盖管理员正在编辑的列表
+let editingModelsCount = 0
+
+export const pauseDooaiModelSync = () => {
+  editingModelsCount++
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    editingModelsCount = Math.max(0, editingModelsCount - 1)
+  }
+}
 
 interface LastSeen {
   code: string
@@ -32,18 +48,35 @@ const writeLastSeen = (seen: LastSeen) => {
   }
 }
 
-/** 按令牌能用的模型算出要补进列表的改动；拉不到模型时不改列表 */
-const modelUpdates = async (settings: Settings): Promise<Settings> => {
-  if (missingForFetch("dooai", settings)) return {}
+const readLastSyncAt = (): number => {
   try {
-    return dooaiModelUpdates(settings, await fetchModels("dooai", settings))
-  } catch (error) {
-    console.error("Failed to sync Doo AI models", error)
-    return {}
+    const raw = Number(localStorage.getItem(LAST_SYNC_KEY) ?? "0")
+    return Number.isFinite(raw) ? raw : 0
+  } catch {
+    return 0
   }
 }
 
-export const useDooai = ({ saved, savePartial }: Sources) => {
+const writeLastSyncAt = (at = Date.now()) => {
+  try {
+    localStorage.setItem(LAST_SYNC_KEY, String(at))
+  } catch {
+    // 隐私模式下忽略
+  }
+}
+
+/** 按令牌能用的模型算出要同步进列表的改动；拉不到模型时不改列表 */
+const modelUpdates = async (settings: Settings): Promise<{ ok: boolean; updates: Settings }> => {
+  if (missingForFetch("dooai", settings)) return { ok: false, updates: {} }
+  try {
+    return { ok: true, updates: dooaiModelUpdates(settings, await fetchModels("dooai", settings)) }
+  } catch (error) {
+    console.error("Failed to sync Doo AI models", error)
+    return { ok: false, updates: {} }
+  }
+}
+
+export const useDooai = ({ saved, savePartial, dirty }: Sources) => {
   const { t } = useI18n()
   const { showError } = useFeedback()
   const [overview, setOverview] = useState<AccountOverview | null>(null)
@@ -51,47 +84,63 @@ export const useDooai = ({ saved, savePartial }: Sources) => {
   const [buying, setBuying] = useState(false)
 
   const token = saved?.dooai_key ?? ""
-  const latest = useRef({ saved, token })
-  latest.current = { saved, token }
+  const latest = useRef({ saved, token, dirty })
+  latest.current = { saved, token, dirty }
   const syncing = useRef(false)
   const provisionTried = useRef(false)
   const boughtRef = useRef(false)
 
-  const syncModels = useCallback(async () => {
-    const settings = latest.current.saved
-    if (!settings || syncing.current) return
-    syncing.current = true
-    try {
-      const updates = await modelUpdates(settings)
-      if (Object.keys(updates).length) await savePartial("dooai", updates)
-    } catch (error) {
-      console.error("Failed to save Doo AI models", error)
-    } finally {
-      syncing.current = false
-    }
-  }, [savePartial])
+  const syncModels = useCallback(
+    async ({ force = false }: { force?: boolean } = {}) => {
+      const settings = latest.current.saved
+      if (!settings || syncing.current) return
+      if (!force) {
+        if (editingModelsCount > 0 || latest.current.dirty("dooai")) return
+        if (Date.now() - readLastSyncAt() < MODEL_SYNC_INTERVAL) return
+      }
+      syncing.current = true
+      const currentToken = latest.current.token
+      try {
+        const { ok, updates } = await modelUpdates(settings)
+        if (!ok || currentToken !== latest.current.token) return
+        if (!force && (editingModelsCount > 0 || latest.current.dirty("dooai"))) return
+        writeLastSyncAt()
+        if (Object.keys(updates).length) await savePartial("dooai", updates)
+      } catch (error) {
+        console.error("Failed to save Doo AI models", error)
+      } finally {
+        syncing.current = false
+      }
+    },
+    [savePartial],
+  )
 
   /** 读一次账号和额度，返回失败原因，成功为 null */
-  const load = useCallback(async () => {
-    const current = latest.current.token
-    if (!current) return null
-    const result = await gateway<AccountOverview>("/overview", { token: current })
-    // 期间换了账号或退出，这次的结果作废
-    if (current !== latest.current.token) return null
-    if (!result.ok || !result.data) {
-      setFailure(result.message)
-      return result.message
-    }
-    setFailure(null)
-    setOverview(result.data)
-    const seen = readLastSeen()
-    const code = result.data.plan.code
-    const credit = result.data.credit.balance
-    writeLastSeen({ code, credit })
-    // 只增不删：积分用完不会移除模型
-    if (seen && (seen.code !== code || (seen.credit <= 0 && credit > 0))) void syncModels()
-    return null
-  }, [syncModels])
+  const load = useCallback(
+    async (syncMode: "auto" | "force" | "skip" = "auto") => {
+      const current = latest.current.token
+      if (!current) return null
+      const result = await gateway<AccountOverview>("/overview", { token: current })
+      // 期间换了账号或退出，这次的结果作废
+      if (current !== latest.current.token) return null
+      if (!result.ok || !result.data) {
+        setFailure(result.message)
+        return result.message
+      }
+      setFailure(null)
+      setOverview(result.data)
+      const seen = readLastSeen()
+      const code = result.data.plan.code
+      const credit = result.data.credit.balance
+      writeLastSeen({ code, credit })
+      if (syncMode !== "skip") {
+        const entitlementChanged = Boolean(seen && (seen.code !== code || (seen.credit <= 0) !== (credit <= 0)))
+        void syncModels({ force: syncMode === "force" || entitlementChanged })
+      }
+      return null
+    },
+    [syncModels],
+  )
 
   useEffect(() => {
     setOverview(null)
@@ -103,7 +152,7 @@ export const useDooai = ({ saved, savePartial }: Sources) => {
     const refreshAfterPurchase = () => {
       if (!boughtRef.current || document.visibilityState !== "visible") return
       boughtRef.current = false
-      void load()
+      void load("force")
     }
     window.addEventListener("focus", refreshAfterPurchase)
     document.addEventListener("visibilitychange", refreshAfterPurchase)
@@ -118,7 +167,8 @@ export const useDooai = ({ saved, savePartial }: Sources) => {
     async (nextToken: string, baseUrl: string) => {
       const values: Settings = { dooai_key: nextToken }
       if (baseUrl) values.dooai_base_url = baseUrl
-      const updates = await modelUpdates({ ...latest.current.saved, ...values })
+      const { ok, updates } = await modelUpdates({ ...latest.current.saved, ...values })
+      if (ok) writeLastSyncAt()
       await savePartial("dooai", { ...values, ...updates })
     },
     [savePartial],
@@ -144,9 +194,9 @@ export const useDooai = ({ saved, savePartial }: Sources) => {
   }, [saved, auth])
 
   const refresh = async () => {
-    const reason = await load()
+    const reason = await load("skip")
     if (reason !== null) showError(new Error(withReason(t("account.loadFailed"), reason)), t("account.loadFailed"))
-    await syncModels()
+    await syncModels({ force: true })
   }
 
   const buy = async () => {

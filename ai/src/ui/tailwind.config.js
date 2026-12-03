@@ -69,9 +69,9 @@ const config = {
         "capsule-height": "var(--capsule-height, 32px)",
         "capsule-side": "var(--capsule-right, 16px)",
         "capsule-inset": "var(--capsule-inset, 24px)",
-        // 宽屏抽屉打开时胶囊移到的位置、标题行右侧让出的宽度（DooTask 支持移胶囊时才写，否则同页面）
-        "drawer-capsule-top": "var(--drawer-capsule-top, var(--capsule-top, calc(var(--safe-area-top) + 16px)))",
-        "drawer-capsule-inset": "var(--drawer-capsule-inset, var(--capsule-inset, 24px))",
+        // 宽屏抽屉打开时胶囊移到的位置、标题行右侧让出的宽度（窄屏跟随页面胶囊，由 index.css 媒体查询切换）
+        "drawer-top": "var(--drawer-top)",
+        "drawer-inset": "var(--drawer-inset)",
         "safe-bottom": "calc(var(--safe-area-bottom) + 16px)",
         drawer: "var(--drawer-x)",
       },

@@ -42,6 +42,10 @@ permissions:
   - memory/clear
   - memory/focus
 
+# 无用户在线时在后台以应用自身身份调用的接口（经 api/apps/service_token 换取 dts_ 令牌）
+service_permissions:
+  - system/setting/aibot # 定时自动同步 Doo AI 模型列表
+
 menu_items:
   - key: home
     location: application
