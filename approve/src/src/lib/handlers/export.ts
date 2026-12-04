@@ -3,6 +3,8 @@ import { forbidden, getRequestToken, ok, requireUser } from '#/lib/auth'
 import { countForExport, listForExport } from '#/lib/repo/insts'
 import type { ExportFilter } from '#/lib/repo/insts'
 import { getDef } from '#/lib/repo/defs'
+import { listCategories } from '#/lib/repo/categories'
+import { resolveCategoryLabel } from '#/lib/categories'
 import { lastDecisionByInst } from '#/lib/repo/events'
 import { fetchDepartmentNames, resolveUsers } from '#/lib/dootask-server'
 import { createDownloadLink } from '#/lib/download-link'
@@ -248,6 +250,7 @@ export async function exportInstsHandler(request: Request): Promise<Response> {
     to: { row: 1, column: headers.length },
   }
 
+  const categories = listCategories()
   const defCache = new Map<number, ProcDefRow | undefined>()
   const getDefCached = (id: number) => {
     if (!defCache.has(id)) defCache.set(id, getDef(id))
@@ -270,7 +273,7 @@ export async function exportInstsHandler(request: Request): Promise<Response> {
       r.id,
       r.title,
       d?.name ?? '',
-      d?.category ?? '',
+      d ? resolveCategoryLabel(d.category, categories, t) : '',
       nick(r.initiator_id),
       r.dept_id ? (deptNames.get(r.dept_id) ?? '') : '',
       statusLabel(r.status, t),

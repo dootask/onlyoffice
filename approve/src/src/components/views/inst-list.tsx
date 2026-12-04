@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ListFilter, Search } from 'lucide-react'
+import { ListFilter, Search, Trash2 } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
+import { confirmAction } from '#/lib/dootask'
 import { cn } from '#/lib/utils'
 import { pillClass } from '#/components/ui/controls'
 import { useT } from '#/lib/i18n/context'
@@ -14,6 +15,7 @@ import { Input } from '#/components/ui/input'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -37,6 +39,7 @@ import {
 import {
   CardList,
   CardListSkeleton,
+  CardMenu,
   CardMetaRow,
   CardTitleRow,
   ListCard,
@@ -88,7 +91,11 @@ const COL_CLASS = {
   status: 'w-24',
   initiator: 'w-40',
   submittedAt: 'w-40',
+  actions: 'w-20 text-right',
 }
+
+const isDeletableStatus = (status: string) =>
+  status === 'voided' || status === 'withdrawn' || status === 'rejected'
 
 export function InstListView({ box, active }: { box: Box; active: boolean }) {
   const t = useT()
@@ -172,6 +179,22 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
       params: { id: String(id) },
       search: { from: box === 'admin' ? '/admin/insts' : `/${box}` },
     })
+
+  const removeInst = async (r: InstSummary) => {
+    if (
+      !(await confirmAction(
+        t('adminInst.deleteConfirm', { title: r.title }),
+        t('adminInst.delete'),
+      ))
+    )
+      return
+    try {
+      await api(`/admin/insts/${r.id}`, { method: 'DELETE' })
+      load()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('inst.loadFailed'))
+    }
+  }
 
   return (
     <div>
@@ -269,12 +292,15 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                   className: COL_CLASS.initiator,
                   bone: 'h-6 w-20 rounded-full',
                 },
-                {
-                  label: t('inst.col.submittedAt'),
-                  className: COL_CLASS.submittedAt,
-                  bone: 'h-3 w-28',
-                },
-              ]}
+                  {
+                    label: t('inst.col.submittedAt'),
+                    className: COL_CLASS.submittedAt,
+                    bone: 'h-3 w-28',
+                  },
+                  ...(box === 'admin'
+                    ? [{ className: COL_CLASS.actions, bone: 'ml-auto h-7 w-12' }]
+                    : []),
+                ]}
             />
           </div>
           <CardListSkeleton />
@@ -300,6 +326,9 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                   <TableHead className={COL_CLASS.submittedAt}>
                     {t('inst.col.submittedAt')}
                   </TableHead>
+                  {box === 'admin' ? (
+                    <TableHead className={COL_CLASS.actions} />
+                  ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -325,6 +354,24 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                     <TableCell className="text-xs text-muted-foreground">
                       {formatTime(r.created_at)}
                     </TableCell>
+                    {box === 'admin' ? (
+                      <TableCell
+                        className="text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {isDeletableStatus(r.status) ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => removeInst(r)}
+                          >
+                            <Trash2 className="size-3.5" />
+                            {t('common.delete')}
+                          </Button>
+                        ) : null}
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>
@@ -338,6 +385,16 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                     {r.title}
                   </span>
                   <StatusBadge status={r.status} />
+                  {box === 'admin' && isDeletableStatus(r.status) ? (
+                    <CardMenu>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onSelect={() => removeInst(r)}
+                      >
+                        {t('common.delete')}
+                      </DropdownMenuItem>
+                    </CardMenu>
+                  ) : null}
                 </CardTitleRow>
                 <CardMetaRow>
                   {/* 已提交的发起人都是自己，不显示 */}

@@ -4,7 +4,8 @@ import { api, ApiError } from '#/lib/api'
 import { confirmAction } from '#/lib/dootask'
 import { cn } from '#/lib/utils'
 import { useT } from '#/lib/i18n/context'
-import { CATEGORY_GROUPS, groupLabelKey, groupOf } from '#/lib/categories'
+import { categoryDisplayName, groupOf } from '#/lib/categories'
+import { useCategories } from '#/lib/use-categories'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import {
@@ -41,6 +42,7 @@ export function TemplateImportDialog({
   onImported: () => void
 }) {
   const t = useT()
+  const { categories } = useCategories()
   const [items, setItems] = useState<Array<PresetItem>>([])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
@@ -82,15 +84,17 @@ export function TemplateImportDialog({
       return next
     })
 
-  // 按分组归类（沿用发起页分组，CATEGORY_GROUPS 顺序），去掉空组。
-  const groups = useMemo(
-    () =>
-      CATEGORY_GROUPS.map((g) => ({
-        code: g.code,
-        items: items.filter((it) => groupOf(it.category) === g.code),
-      })).filter((g) => g.items.length > 0),
-    [items],
-  )
+  // 按分组归类（沿用动态分类顺序），去掉空组。
+  const groups = useMemo(() => {
+    const knownCodes = new Set(categories.map((c) => c.code))
+    return categories
+      .map((c) => ({
+        code: c.code,
+        label: categoryDisplayName(c, t),
+        items: items.filter((it) => groupOf(it.category, knownCodes) === c.code),
+      }))
+      .filter((g) => g.items.length > 0)
+  }, [items, categories, t])
 
   const doImport = async () => {
     const keys = [...selected]
@@ -144,7 +148,7 @@ export function TemplateImportDialog({
                   <div key={g.code} className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-muted-foreground">
-                        {t(groupLabelKey(g.code))}
+                        {g.label}
                       </span>
                       <button
                         type="button"

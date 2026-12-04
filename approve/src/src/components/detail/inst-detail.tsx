@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AlertCircle, Check, ImagePlus, Loader2, X } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
+import { AlertCircle, Check, ImagePlus, Loader2, Trash2, X } from 'lucide-react'
 import { cn } from '#/lib/utils'
 import { api, ApiError, uploadFile } from '#/lib/api'
 import {
@@ -129,6 +130,7 @@ export function InstDetailView({
   backTo?: string
 }) {
   const t = useT()
+  const navigate = useNavigate()
   const [data, setData] = useState<InstDetailData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -349,6 +351,27 @@ export function InstDetailView({
     }
   }
 
+  async function deleteApproval() {
+    if (
+      !(await confirmAction(
+        t('adminInst.deleteConfirm', { title: inst.title }),
+        t('adminInst.delete'),
+      ))
+    )
+      return
+    setBusy(true)
+    setActionError(null)
+    try {
+      await api(`/admin/insts/${instId}`, { method: 'DELETE' })
+      navigate({ to: (backTo || '/admin/insts') as '/admin/insts' })
+    } catch (e) {
+      setActionError(
+        e instanceof ApiError ? e.message : t('detail.error.action'),
+      )
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <SubPageBreadcrumb
@@ -418,7 +441,22 @@ export function InstDetailView({
         />
         <div className="mt-3 flex flex-wrap gap-2">
           {data.can_void ? (
-            <VoidApproval instId={instId} title={inst.title} onVoided={load} />
+            <VoidApproval
+              instId={instId}
+              title={inst.title}
+              status={inst.status}
+              onVoided={load}
+            />
+          ) : null}
+          {data.can_delete ? (
+            <Button
+              variant="destructive"
+              onClick={deleteApproval}
+              disabled={busy}
+            >
+              <Trash2 className="size-4" />
+              {t('adminInst.delete')}
+            </Button>
           ) : null}
           {can_act ? (
             <>
@@ -477,7 +515,11 @@ export function InstDetailView({
             {t('detail.act.commentOnly')}
           </Button>
         </div>
-        {!can_act && !canWithdraw && !canResubmit ? (
+        {!can_act &&
+        !canWithdraw &&
+        !canResubmit &&
+        !data.can_void &&
+        !data.can_delete ? (
           <p className="mt-2 text-xs text-muted-foreground">
             {t('detail.noAction')}
           </p>

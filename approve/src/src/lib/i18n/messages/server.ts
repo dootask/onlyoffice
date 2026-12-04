@@ -51,6 +51,34 @@ export const server = {
     zh: '模板名称不能为空',
     en: 'Template name cannot be empty',
   },
+  'server.err.categoryListRequired': {
+    zh: '至少保留一个模板分类',
+    en: 'At least one template category is required',
+  },
+  'server.err.categoryTooMany': {
+    zh: '分类数量不能超过 {max} 个',
+    en: 'Cannot exceed {max} categories',
+  },
+  'server.err.categoryInvalidCode': {
+    zh: '分类编码格式非法',
+    en: 'Invalid category code',
+  },
+  'server.err.categoryNameRequired': {
+    zh: '分类名称不能为空',
+    en: 'Category name cannot be empty',
+  },
+  'server.err.categoryNameTooLong': {
+    zh: '分类名称不能超过 {max} 个字符',
+    en: 'Category name cannot exceed {max} characters',
+  },
+  'server.err.categoryDuplicate': {
+    zh: '分类名称或编码重复',
+    en: 'Duplicate category name or code',
+  },
+  'server.err.categoryOtherRequired': {
+    zh: '默认兜底分类「其他」不可删除',
+    en: 'The fallback "Other" category cannot be removed',
+  },
 
   // —— 任务处置 ——
   'server.err.missingTaskId': { zh: '缺少任务 id', en: 'Missing task id' },
@@ -147,6 +175,11 @@ export const server = {
   },
   'server.notify.approved': { zh: '已通过', en: 'Approved' },
   'server.notify.rejected': { zh: '已拒绝', en: 'Rejected' },
+  'server.notify.voidedStatus': { zh: '已作废', en: 'Voided' },
+  'server.notify.voidReason': {
+    zh: '- 作废原因：{value}',
+    en: '- Void reason: {value}',
+  },
   'server.notify.toReview': {
     zh: '{applicant} 提交的「{defName}」待你审批',
     en: '"{defName}" from {applicant} awaits your approval',
@@ -155,6 +188,10 @@ export const server = {
     zh: '抄送你：{applicant} 提交的「{defName}」',
     en: 'CC to you: "{defName}" from {applicant}',
   },
+  'server.notify.ccApproved': {
+    zh: '抄送你：{applicant} 发起的「{defName}」已通过',
+    en: 'CC to you: "{defName}" from {applicant} has been approved',
+  },
   'server.notify.resultApproved': {
     zh: '你发起的「{defName}」已通过',
     en: 'Your "{defName}" has been approved',
@@ -162,6 +199,14 @@ export const server = {
   'server.notify.resultRejected': {
     zh: '你发起的「{defName}」被拒绝',
     en: 'Your "{defName}" was rejected',
+  },
+  'server.notify.resultVoided': {
+    zh: '你发起的「{defName}」已被管理员作废',
+    en: 'Your "{defName}" was voided by an administrator',
+  },
+  'server.notify.ccVoided': {
+    zh: '抄送你：{applicant} 发起的「{defName}」已被管理员作废',
+    en: 'CC to you: "{defName}" from {applicant} was voided by an administrator',
   },
 
   // —— 鉴权 ——

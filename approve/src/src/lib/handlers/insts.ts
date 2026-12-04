@@ -243,8 +243,13 @@ export async function getInstDetail(request: Request): Promise<Response> {
     can_act: canAct,
     can_void:
       auth.isAdmin &&
-      row.status === 'running' &&
-      (row.state === 0 || row.state === 1),
+      ((row.status === 'running' && (row.state === 0 || row.state === 1)) ||
+        (row.status === 'approved' && row.state === 2)),
+    can_delete:
+      auth.isAdmin &&
+      (row.status === 'voided' ||
+        row.status === 'withdrawn' ||
+        row.status === 'rejected'),
     is_initiator: row.initiator_id === auth.userId,
   })
 }

@@ -181,6 +181,11 @@ export const designer = {
   'designer.tpl.editTemplate': { zh: '编辑模板', en: 'Edit Template' },
   'designer.tpl.templateName': { zh: '模板名称', en: 'Template Name' },
   'designer.tpl.category': { zh: '分类', en: 'Category' },
+  'designer.tpl.sortOrder': { zh: '排序优先级', en: 'Display Order' },
+  'designer.tpl.sortOrderHint': {
+    zh: '数字越小越靠前，默认为 0',
+    en: 'Lower numbers appear first (default 0)',
+  },
   'designer.tpl.nameRequired': {
     zh: '请填写模板名称',
     en: 'Please enter a template name',

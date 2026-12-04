@@ -4,6 +4,13 @@ import { api, ApiError } from '#/lib/api'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#/components/ui/select'
 import { EmojiPicker } from '#/components/ui/emoji-picker'
 import { segmentClass, segmentListClass } from '#/components/ui/controls'
 import {
@@ -20,6 +27,8 @@ import { validateFormSchema } from '#/lib/form/validate'
 // 把服务端专用代码打进客户端 bundle，渲染设计器时报 "o is not a function"。
 import { validateFlowTree } from '#/lib/engine/flow'
 import { makeStart } from '#/lib/designer/utils'
+import { categoryDisplayName, groupOf } from '#/lib/categories'
+import { useCategories } from '#/lib/use-categories'
 import { useT } from '#/lib/i18n/context'
 import type { FormSchema } from '#/lib/form/types'
 import type { FlowNode } from '#/lib/engine/flow'
@@ -30,6 +39,7 @@ interface DefDetail {
   category: string
   icon: string | null
   status: string
+  sort_order?: number
   form_schema?: FormSchema
   flow_nodes?: FlowNode | null
 }
@@ -39,13 +49,15 @@ type Tab = 'basic' | 'form' | 'flow'
 export function TemplateEditor({ idParam }: { idParam: string }) {
   const t = useT()
   const navigate = useNavigate()
+  const { categories } = useCategories()
   const isNew = idParam === 'new'
   const id = isNew ? null : Number(idParam)
 
   const [tab, setTab] = useState<Tab>('basic')
   const [name, setName] = useState('')
   const [icon, setIcon] = useState('')
-  const [category, setCategory] = useState('custom')
+  const [category, setCategory] = useState('other')
+  const [sortOrder, setSortOrder] = useState('0')
   const [schema, setSchema] = useState<FormSchema>([])
   const [flow, setFlow] = useState<FlowNode>(() => makeStart(t))
   const [loading, setLoading] = useState(!isNew)
@@ -61,6 +73,7 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
         setName(d.name)
         setIcon(d.icon ?? '')
         setCategory(d.category)
+        setSortOrder(String(d.sort_order ?? 0))
         setSchema(d.form_schema ?? [])
         setFlow(d.flow_nodes ?? makeStart(t))
       })
@@ -92,10 +105,14 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
     }
     setError(null)
     setSaving(true)
+    const knownCodes = new Set(categories.map((c) => c.code))
+    const normalizedCategory = groupOf(category, knownCodes)
+    const parsedSort = Number.parseInt(sortOrder, 10)
     const body = {
       name: name.trim(),
       icon: icon.trim() || null,
-      category,
+      category: normalizedCategory,
+      sort_order: Number.isFinite(parsedSort) ? parsedSort : 0,
       form_schema: schema,
       flow_nodes: flow,
     }
@@ -200,10 +217,39 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
           </div>
           <div className="space-y-1.5">
             <Label>{t('designer.tpl.category')}</Label>
+            <Select
+              value={groupOf(
+                category,
+                new Set(categories.map((c) => c.code)),
+              )}
+              onValueChange={setCategory}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map((c) => (
+                  <SelectItem key={c.code} value={c.code}>
+                    {categoryDisplayName(c, t)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="tpl-sort-order">
+              {t('designer.tpl.sortOrder')}
+            </Label>
             <Input
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              id="tpl-sort-order"
+              type="number"
+              step={1}
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value)}
             />
+            <p className="text-xs text-muted-foreground">
+              {t('designer.tpl.sortOrderHint')}
+            </p>
           </div>
         </div>
       ) : null}

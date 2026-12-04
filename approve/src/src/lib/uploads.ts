@@ -9,7 +9,7 @@
  * ② content-type 由读文件头嗅探决定，避免伪造扩展名 + 杜绝 SVG 内联脚本。
  * 轻量信任模型：下载不强制鉴权（文件名随机不可枚举，<img> 也无法携带身份头）。
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { dataDir } from '#/lib/db'
@@ -51,6 +51,33 @@ export async function saveUpload(file: File): Promise<UploadResult> {
 export function resolveUploadPath(name: string): string | null {
   if (!STORED_NAME_RE.test(name)) return null
   return resolve(uploadDir(), name)
+}
+
+/** 从 URL 提取合法的本地存储绝对路径；非本插件 upload URL 返回 null。 */
+export function resolveUploadUrlPath(url: string): string | null {
+  if (!url.startsWith(URL_PREFIX)) return null
+  return resolveUploadPath(url.slice(URL_PREFIX.length))
+}
+
+const UPLOAD_URL_SCAN_RE = /\/apps\/approve\/api\/uploads\/[a-f0-9-]{32,36}/gi
+
+/** 从任意 JSON/文本中扫描本插件上传 URL（去重）。 */
+export function extractUploadUrls(text: string | null | undefined): Array<string> {
+  if (!text) return []
+  const matches = text.match(UPLOAD_URL_SCAN_RE)
+  return matches ? [...new Set(matches)] : []
+}
+
+/** 按上传 URL 安全删除本地文件（不存在时静默忽略，永不抛错）。 */
+export function removeUploadByUrl(url: string): boolean {
+  const path = resolveUploadUrlPath(url)
+  if (!path) return false
+  try {
+    rmSync(path, { force: true })
+    return true
+  } catch {
+    return false
+  }
 }
 
 /**

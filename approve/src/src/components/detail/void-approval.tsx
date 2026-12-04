@@ -19,10 +19,12 @@ import {
 export function VoidApproval({
   instId,
   title,
+  status,
   onVoided,
 }: {
   instId: number
   title: string
+  status?: string
   onVoided: () => Promise<void>
 }) {
   const t = useT()
@@ -83,7 +85,9 @@ export function VoidApproval({
           <DialogHeader>
             <DialogTitle>{t('adminInst.void')}</DialogTitle>
             <DialogDescription className="break-words">
-              {t('adminInst.confirm', { title })}
+              {status === 'approved'
+                ? t('adminInst.confirmApproved', { title })
+                : t('adminInst.confirm', { title })}
             </DialogDescription>
           </DialogHeader>
           {error ? <ErrorBar message={error} /> : null}

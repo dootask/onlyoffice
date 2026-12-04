@@ -199,6 +199,15 @@ export function migrate(db: Database.Database) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- 模板分类大栏（管理员可自定义命名、新增、排序、删除；other 为内置兜底分类）。
+    CREATE TABLE IF NOT EXISTS proc_category (
+      code       TEXT PRIMARY KEY,
+      name       TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_proc_def_status     ON proc_def(status, sort_order);
     CREATE INDEX IF NOT EXISTS idx_proc_inst_initiator ON proc_inst(initiator_id, status);
     CREATE INDEX IF NOT EXISTS idx_proc_inst_def       ON proc_inst(def_id);
@@ -278,6 +287,28 @@ export function migrate(db: Database.Database) {
   addColumnIfMissing(db, 'proc_event', 'attachments', 'TEXT')
   addColumnIfMissing(db, 'proc_attachment', 'url', 'TEXT')
   addColumnIfMissing(db, 'proc_attachment', 'mime', 'TEXT')
+
+  // 模板分类大栏初始化：首次建表为空时播种默认 5 组，并确保兜底分类 other 始终存在。
+  const catCount = (
+    db.prepare('SELECT COUNT(*) AS c FROM proc_category').get() as { c: number }
+  ).c
+  if (catCount === 0) {
+    const insert = db.prepare(
+      'INSERT OR IGNORE INTO proc_category (code, name, sort_order) VALUES (?, NULL, ?)',
+    )
+    const defaults: ReadonlyArray<[string, number]> = [
+      ['attendance', 10],
+      ['admin', 20],
+      ['finance', 30],
+      ['hr', 40],
+      ['other', 50],
+    ]
+    for (const [code, order] of defaults) insert.run(code, order)
+  } else {
+    db.prepare(
+      'INSERT OR IGNORE INTO proc_category (code, name, sort_order) VALUES (?, NULL, ?)',
+    ).run('other', 9999)
+  }
 }
 
 /** 若表缺少某列则追加（幂等，用于已存在的数据库升级）。 */

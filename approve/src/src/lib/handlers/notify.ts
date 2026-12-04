@@ -5,9 +5,10 @@
  * 沿用旧审批机器人，仅改消息内容/格式；不再用旧 approve-*.vue 模板卡片（底部按钮不可点）。
  *
  * 触发点（引擎动作完成后由 handler 调用，据 DB 当前状态算通知对象）：
- * - notifyOnStart：发起后 → 当前待办审批人 + 抄送人。
- * - notifyOnAdvance：推进到新节点后 → 新的待办审批人。
- * - notifyResult：通过/驳回 → 通知发起人结果（含状态/处理人）。撤回由发起人本人发起，不通知。
+ * - notifyOnStart：发起后 → 当前待办审批人 + 抄送人（若发起即全部通过，则通知抄送人已通过）。
+ * - notifyOnAdvance：推进到新节点后 → 新的待办审批人 + 中间环节新落库的抄送人。
+ * - notifyResult：通过/驳回 → 通知发起人结果（含状态/处理人）；通过时同时通知所有抄送人。撤回由发起人本人发起，不通知。
+ * - notifyVoided：管理员作废 → 通知发起人及已抄送人（含作废人/作废原因）。
  *
  * 摘要字段贴合请假/加班（起止时间/事由/类型），其它模板缺这些字段时自动略过对应行。
  * 发送失败只记日志，绝不抛错阻断审批主流程。
@@ -117,6 +118,22 @@ async function nameOf(userId: number, token: string | null): Promise<string> {
   return names[userId].nickname
 }
 
+function uniqueCcUserIds(
+  instId: number,
+  excludeUserId?: number,
+): Array<number> {
+  const seen = new Set<number>()
+  const out: Array<number> = []
+  for (const a of listActorsByInst(instId)) {
+    if (a.role !== 'cc') continue
+    if (excludeUserId !== undefined && a.userid === excludeUserId) continue
+    if (seen.has(a.userid)) continue
+    seen.add(a.userid)
+    out.push(a.userid)
+  }
+  return out
+}
+
 /** 发起后：通知当前待办审批人 + 抄送人。 */
 export async function notifyOnStart(
   instId: number,
@@ -128,14 +145,17 @@ export async function notifyOnStart(
   if (!inst) return
   const def = getDef(inst.def_id)
   const defName = def?.name ?? ''
-  const actors = listActorsByInst(instId)
   const task = getActiveTask(instId)
   const approvers = task ? listPendingByTask(task.id).map((a) => a.userid) : []
-  const ccs = actors.filter((a) => a.role === 'cc').map((a) => a.userid)
+  const ccs = uniqueCcUserIds(instId)
+  const autoApproved = inst.state === STATE_APPROVED
 
   const applicant = await nameOf(inst.initiator_id, token)
   const body = [
     t('server.notify.applicant', { name: applicant }),
+    ...(autoApproved
+      ? [t('server.notify.status', { value: t('server.notify.approved') })]
+      : []),
     ...formLines(inst, t),
   ]
 
@@ -156,6 +176,69 @@ export async function notifyOnStart(
       sendCard(
         inst,
         uid,
+        autoApproved
+          ? t('server.notify.ccApproved', { applicant, defName })
+          : t('server.notify.cc', { applicant, defName }),
+        body,
+        'cc',
+        token,
+        t,
+      ),
+    ),
+  ])
+}
+
+/**
+ * 推进后：
+ * - 通知新节点的待办审批人（节点未变则不重复通知）；
+ * - 若审批尚未通过且本步新经过抄送节点，通知新落库的抄送人
+ *   （若已全部通过，统一由 notifyResult 向所有抄送人发「已通过」提醒，避免重复）。
+ */
+export async function notifyOnAdvance(
+  instId: number,
+  prevTaskId: number | null,
+  token: string | null,
+  t: TFunc,
+  prevCcUserIds?: ReadonlySet<number>,
+): Promise<void> {
+  if (!isNotifyEnabled()) return
+  const inst = getInst(instId)
+  if (!inst) return
+  const task = getActiveTask(instId)
+  const approvers =
+    task && task.id !== prevTaskId
+      ? listPendingByTask(task.id).map((a) => a.userid)
+      : []
+  const newCcs =
+    inst.state !== STATE_APPROVED && prevCcUserIds
+      ? uniqueCcUserIds(instId).filter((uid) => !prevCcUserIds.has(uid))
+      : []
+  if (approvers.length === 0 && newCcs.length === 0) return
+
+  const def = getDef(inst.def_id)
+  const defName = def?.name ?? ''
+  const applicant = await nameOf(inst.initiator_id, token)
+  const body = [
+    t('server.notify.applicant', { name: applicant }),
+    ...formLines(inst, t),
+  ]
+  await Promise.all([
+    ...approvers.map((uid) =>
+      sendCard(
+        inst,
+        uid,
+        t('server.notify.toReview', { applicant, defName }),
+        body,
+        'reviewer',
+        token,
+        t,
+        task?.id,
+      ),
+    ),
+    ...newCcs.map((uid) =>
+      sendCard(
+        inst,
+        uid,
         t('server.notify.cc', { applicant, defName }),
         body,
         'cc',
@@ -166,45 +249,7 @@ export async function notifyOnStart(
   ])
 }
 
-/** 推进后：通知新节点的待办审批人（节点未变则不重复通知）。 */
-export async function notifyOnAdvance(
-  instId: number,
-  prevTaskId: number | null,
-  token: string | null,
-  t: TFunc,
-): Promise<void> {
-  if (!isNotifyEnabled()) return
-  const inst = getInst(instId)
-  if (!inst) return
-  const task = getActiveTask(instId)
-  if (!task || task.id === prevTaskId) return
-
-  const approvers = listPendingByTask(task.id).map((a) => a.userid)
-  if (approvers.length === 0) return
-  const def = getDef(inst.def_id)
-  const defName = def?.name ?? ''
-  const applicant = await nameOf(inst.initiator_id, token)
-  const body = [
-    t('server.notify.applicant', { name: applicant }),
-    ...formLines(inst, t),
-  ]
-  await Promise.all(
-    approvers.map((uid) =>
-      sendCard(
-        inst,
-        uid,
-        t('server.notify.toReview', { applicant, defName }),
-        body,
-        'reviewer',
-        token,
-        t,
-        task.id,
-      ),
-    ),
-  )
-}
-
-/** 通过/驳回后：通知发起人结果（含状态/处理人）。撤回由发起人本人发起，不再通知。 */
+/** 通过/驳回后：通知发起人结果（含状态/处理人）；全部通过时同步通知所有抄送人。撤回由发起人本人发起，不再通知。 */
 export async function notifyResult(
   instId: number,
   token: string | null,
@@ -229,20 +274,97 @@ export async function notifyResult(
   const statusText = passed
     ? t('server.notify.approved')
     : t('server.notify.rejected')
-  const body = [
+  const baseBody = [
     t('server.notify.status', { value: statusText }),
     handler ? t('server.notify.handler', { name: handler }) : '',
     ...formLines(inst, t),
   ].filter(Boolean)
-  await sendCard(
-    inst,
-    inst.initiator_id,
-    passed
-      ? t('server.notify.resultApproved', { defName })
-      : t('server.notify.resultRejected', { defName }),
-    body,
-    'result',
-    token,
-    t,
-  )
+
+  const tasks: Array<Promise<void>> = [
+    sendCard(
+      inst,
+      inst.initiator_id,
+      passed
+        ? t('server.notify.resultApproved', { defName })
+        : t('server.notify.resultRejected', { defName }),
+      baseBody,
+      'result',
+      token,
+      t,
+    ),
+  ]
+
+  if (passed) {
+    const ccs = uniqueCcUserIds(instId, inst.initiator_id)
+    if (ccs.length > 0) {
+      const applicant = await nameOf(inst.initiator_id, token)
+      const ccBody = [
+        t('server.notify.applicant', { name: applicant }),
+        ...baseBody,
+      ]
+      for (const uid of ccs) {
+        tasks.push(
+          sendCard(
+            inst,
+            uid,
+            t('server.notify.ccApproved', { applicant, defName }),
+            ccBody,
+            'cc',
+            token,
+            t,
+          ),
+        )
+      }
+    }
+  }
+
+  await Promise.all(tasks)
+}
+
+/** 管理员作废审批后：通知发起人及已抄送人（含作废人/作废原因）。 */
+export async function notifyVoided(
+  instId: number,
+  operatorId: number,
+  reason: string,
+  token: string | null,
+  t: TFunc,
+): Promise<void> {
+  if (!isNotifyEnabled()) return
+  const inst = getInst(instId)
+  if (!inst) return
+  const def = getDef(inst.def_id)
+  const defName = def?.name ?? ''
+  const [operator, applicant] = await Promise.all([
+    nameOf(operatorId, token),
+    nameOf(inst.initiator_id, token),
+  ])
+  const baseBody = [
+    t('server.notify.status', { value: t('server.notify.voidedStatus') }),
+    t('server.notify.handler', { name: operator }),
+    t('server.notify.voidReason', { value: reason }),
+    ...formLines(inst, t),
+  ]
+  const ccs = uniqueCcUserIds(instId, inst.initiator_id)
+  await Promise.all([
+    sendCard(
+      inst,
+      inst.initiator_id,
+      t('server.notify.resultVoided', { defName }),
+      baseBody,
+      'result',
+      token,
+      t,
+    ),
+    ...ccs.map((uid) =>
+      sendCard(
+        inst,
+        uid,
+        t('server.notify.ccVoided', { applicant, defName }),
+        [t('server.notify.applicant', { name: applicant }), ...baseBody],
+        'cc',
+        token,
+        t,
+      ),
+    ),
+  ])
 }

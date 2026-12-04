@@ -49,6 +49,7 @@ export const lists = {
   'tpl.searchPlaceholder': { zh: '搜索模板名称', en: 'Search template name' },
   'tpl.filterByStatus': { zh: '按状态筛选', en: 'Filter by status' },
   'tpl.create': { zh: '新建模板', en: 'New Template' },
+  'tpl.manageCategories': { zh: '管理分类', en: 'Categories' },
   'tpl.statusEnabled': { zh: '启用', en: 'Enabled' },
   'tpl.statusDisabled': { zh: '停用', en: 'Disabled' },
   'tpl.empty': { zh: '暂无模板', en: 'No templates' },
@@ -58,10 +59,34 @@ export const lists = {
   },
 
   'tpl.col.template': { zh: '模板', en: 'Template' },
+  'tpl.col.category': { zh: '分类', en: 'Category' },
+  'tpl.col.sort': { zh: '排序', en: 'Order' },
   'tpl.col.status': { zh: '状态', en: 'Status' },
   'tpl.col.version': { zh: '版本', en: 'Version' },
   'tpl.col.updatedAt': { zh: '更新时间', en: 'Updated At' },
   'tpl.updatedAtShort': { zh: '更新于 {time}', en: 'Updated {time}' },
+  'tpl.sortFailed': { zh: '保存排序失败', en: 'Failed to save order' },
+
+  'tpl.cat.title': { zh: '管理模板分类', en: 'Manage Template Categories' },
+  'tpl.cat.desc': {
+    zh: '可自定义分类名称、新增分类或调整显示顺序；删除分类后，其下模板将自动归入「其他」。',
+    en: 'Customize category names, add new categories, or reorder them. Templates in a deleted category will move to "Other".',
+  },
+  'tpl.cat.add': { zh: '新增分类', en: 'Add Category' },
+  'tpl.cat.placeholder': { zh: '输入分类名称', en: 'Enter category name' },
+  'tpl.cat.fallbackBadge': { zh: '默认兜底', en: 'Fallback' },
+  'tpl.cat.moveUp': { zh: '上移', en: 'Move up' },
+  'tpl.cat.moveDown': { zh: '下移', en: 'Move down' },
+  'tpl.cat.delete': { zh: '删除分类', en: 'Delete category' },
+  'tpl.cat.saveFailed': { zh: '保存分类失败', en: 'Failed to save categories' },
+  'tpl.cat.nameRequired': {
+    zh: '请填写所有分类名称',
+    en: 'Please enter names for all categories',
+  },
+  'tpl.cat.duplicate': {
+    zh: '存在重复的分类名称',
+    en: 'Duplicate category names are not allowed',
+  },
 
   'tpl.action.enable': { zh: '启用', en: 'Enable' },
   'tpl.action.disable': { zh: '停用', en: 'Disable' },

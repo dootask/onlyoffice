@@ -1,3 +1,6 @@
+import { mkdtempSync, existsSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Database from 'better-sqlite3'
 import { closeDb, getDb, setDbForTesting } from '#/lib/db'
@@ -19,17 +22,34 @@ import {
 import { listActorsByInst, listDoneForUser } from '#/lib/repo/actors'
 import { addMsg, listMsgsByInst } from '#/lib/repo/msgs'
 import { lastDecisionByInst, listEventsByInst } from '#/lib/repo/events'
-import { listAdminInstsHandler, voidInstHandler } from './admin-insts'
+import {
+  deleteInstHandler,
+  listAdminInstsHandler,
+  voidInstHandler,
+} from './admin-insts'
 import { getInstDetail } from './insts'
 import { statsHandler } from './stats'
 import { actTaskHandler } from './tasks'
 
+const sentCards: Array<{ userid: number; text: string }> = []
+
 vi.mock('#/lib/dootask-server', () => ({
   verifyUserToken: async (token: string | null) =>
     token ? { userid: Number(token), nickname: `User ${token}` } : null,
+  resolveUsers: async (ids: Array<number>) =>
+    Object.fromEntries(
+      ids.map((id) => [id, { userid: id, nickname: `User ${id}` }]),
+    ),
+  buildDetailCard: (id: number, label: string, from: string) =>
+    `[card:${id}:${from}:${label}]`,
+  sendApprovalCard: async (userid: number, text: string) => {
+    sentCards.push({ userid, text })
+    return null
+  },
 }))
 
 beforeEach(() => {
+  sentCards.length = 0
   vi.stubEnv('APPROVE_ADMIN_USER_IDS', '1')
   setDbForTesting(new Database(':memory:'))
 })
@@ -209,11 +229,76 @@ describe('管理员作废', () => {
     )
   })
 
-  it.each(['approved', 'rejected', 'withdrawn', 'archived', 'voided'])(
+  it('管理员可以作废已通过的审批：保留原审批记录、排除有效统计并通知发起人与抄送人', async () => {
+    const def = createDef(
+      {
+        name: 'Review approval',
+        form_schema: '[]',
+        flow_nodes: JSON.stringify({
+          nodeId: 'start',
+          type: 'start',
+          childNode: {
+            nodeId: 'a',
+            type: 'approver',
+            settype: 'specific',
+            approveMode: 'or',
+            userIds: [20],
+            childNode: {
+              nodeId: 'cc1',
+              type: 'notifier',
+              settype: 'specific',
+              userIds: [30],
+            },
+          },
+        }),
+      },
+      1,
+    )
+    const engine = createEngine()
+    const id = engine.start(def.id, { title: 'Spec v1' }, { userId: 10 })
+    engine.act(id, 20, 'approve', { comment: 'LGTM' })
+    expect(getInst(id)!.status).toBe('approved')
+
+    const adminDetail = await (
+      await getInstDetail(req(`/insts/${id}`, 1))
+    ).json()
+    expect(adminDetail.data.can_void).toBe(true)
+    expect(adminDetail.data.can_delete).toBe(false)
+    expect(
+      (await (await getInstDetail(req(`/insts/${id}`, 10))).json()).data
+        .can_void,
+    ).toBe(false)
+
+    expect((await voidRequest(id, 1, 'Found defect in review')).status).toBe(
+      200,
+    )
+    expect(getInst(id)!.status).toBe('voided')
+    expect(getInst(id)!.state).toBe(InstState.voided)
+    expect(listTasksByInst(id)[0]).toMatchObject({
+      is_finished: 1,
+      state: 'approved',
+    })
+    expect(listActorsByInst(id).find((a) => a.userid === 20)).toMatchObject({
+      action: 'approved',
+      comment: 'LGTM',
+    })
+    expect(listEventsByInst(id).at(-1)).toMatchObject({
+      actor_id: 1,
+      action: 'void',
+      remark: 'Found defect in review',
+    })
+    expect(sentCards.map((c) => c.userid).sort()).toEqual([10, 30])
+    expect(sentCards.every((c) => c.text.includes('Found defect in review'))).toBe(
+      true,
+    )
+    expect(countForExport({})).toBe(0)
+  })
+
+  it.each(['rejected', 'withdrawn', 'archived', 'voided'])(
     '不能作废已结束审批 %s',
     async (status) => {
       const id = start()
-      updateInst(id, { status, state: status === 'voided' ? 5 : 2 })
+      updateInst(id, { status, state: status === 'voided' ? 5 : 3 })
       expect((await voidRequest(id)).status).toBe(400)
       expect(getInst(id)!.status).toBe(status)
       expect(listEventsByInst(id)).toHaveLength(1)
@@ -285,4 +370,82 @@ describe('管理员作废', () => {
       id,
     ])
   })
+})
+
+describe('管理员删除审批', () => {
+  const delReq = (id: number, user?: number) =>
+    new Request(`http://x/apps/approve/api/admin/insts/${id}`, {
+      method: 'DELETE',
+      headers: user ? { authorization: `Bearer ${user}` } : {},
+    })
+
+  it('拒绝未登录、普通用户以及审批中/已通过/已归档的单据', async () => {
+    const id = start()
+    expect((await deleteInstHandler(delReq(id))).status).toBe(401)
+    expect((await deleteInstHandler(delReq(id, 10))).status).toBe(403)
+    expect((await deleteInstHandler(delReq(99999, 1))).status).toBe(404)
+
+    for (const status of ['running', 'approved', 'archived']) {
+      updateInst(id, { status })
+      expect((await deleteInstHandler(delReq(id, 1))).status).toBe(400)
+      expect(getInst(id)).toBeDefined()
+    }
+  })
+
+  it.each(['voided', 'withdrawn', 'rejected'])(
+    '允许删除 %s 审批并级联清理关联数据与独占本地附件',
+    async (status) => {
+      const tmp = mkdtempSync(resolve(tmpdir(), 'approve-del-'))
+      vi.stubEnv('APPROVE_UPLOAD_DIR', tmp)
+      try {
+        const ownUuid = '11111111-1111-4111-8111-111111111111'
+        const sharedUuid = '22222222-2222-4222-8222-222222222222'
+        const ownFile = resolve(tmp, ownUuid)
+        const sharedFile = resolve(tmp, sharedUuid)
+        writeFileSync(ownFile, 'own')
+        writeFileSync(sharedFile, 'shared')
+
+        const id = start()
+        const otherId = start()
+        updateInst(id, {
+          status,
+          form_data: JSON.stringify({
+            f: [{ url: `/apps/approve/api/uploads/${ownUuid}` }],
+          }),
+        })
+        updateInst(otherId, {
+          form_data: JSON.stringify({
+            f: [{ url: `/apps/approve/api/uploads/${sharedUuid}` }],
+          }),
+        })
+        getDb()
+          .prepare(
+            'INSERT INTO proc_attachment (inst_id, uploaded_by, name, url) VALUES (?, ?, ?, ?)',
+          )
+          .run(id, 10, 'a.txt', `/apps/approve/api/uploads/${ownUuid}`)
+        getDb()
+          .prepare(
+            'INSERT INTO proc_attachment (inst_id, uploaded_by, name, url) VALUES (?, ?, ?, ?)',
+          )
+          .run(id, 10, 's.txt', `/apps/approve/api/uploads/${sharedUuid}`)
+        addMsg({ inst_id: id, userid: 20, kind: 'reviewer', msg_id: 99 })
+
+        const detail = await (
+          await getInstDetail(req(`/insts/${id}`, 1))
+        ).json()
+        expect(detail.data.can_delete).toBe(true)
+
+        expect((await deleteInstHandler(delReq(id, 1))).status).toBe(200)
+        expect(getInst(id)).toBeUndefined()
+        expect(listTasksByInst(id)).toHaveLength(0)
+        expect(listActorsByInst(id)).toHaveLength(0)
+        expect(listEventsByInst(id)).toHaveLength(0)
+        expect(listMsgsByInst(id)).toHaveLength(0)
+        expect(existsSync(ownFile)).toBe(false)
+        expect(existsSync(sharedFile)).toBe(true)
+      } finally {
+        rmSync(tmp, { recursive: true, force: true })
+      }
+    },
+  )
 })

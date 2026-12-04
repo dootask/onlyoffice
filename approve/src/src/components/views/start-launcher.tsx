@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ListFilter, Search } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
-import { CATEGORY_GROUPS, groupOf } from '#/lib/categories'
+import { categoryDisplayName, groupOf } from '#/lib/categories'
+import { useCategories } from '#/lib/use-categories'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import {
@@ -23,6 +24,7 @@ const ALL = '__all__'
 export function StartLauncher() {
   const t = useT()
   const navigate = useNavigate()
+  const { categories } = useCategories()
   const [defs, setDefs] = useState<Array<DefSummary>>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -42,17 +44,27 @@ export function StartLauncher() {
       .catch(() => setIsAdmin(false))
   }, [])
 
-  // 仅展示有模板的分组（保持顺序）。
+  // 仅展示有模板的分组（按动态分类顺序）。
   const groupsWithDefs = useMemo(() => {
     const kw = keyword.trim().toLowerCase()
     const matched = kw
       ? defs.filter((d) => d.name.toLowerCase().includes(kw))
       : defs
-    return CATEGORY_GROUPS.map((g) => ({
-      ...g,
-      items: matched.filter((d) => groupOf(d.category) === g.code),
-    })).filter((g) => g.items.length > 0)
-  }, [defs, keyword])
+    const knownCodes = new Set(categories.map((c) => c.code))
+    return categories
+      .map((c) => ({
+        code: c.code,
+        label: categoryDisplayName(c, t),
+        items: matched.filter((d) => groupOf(d.category, knownCodes) === c.code),
+      }))
+      .filter((g) => g.items.length > 0)
+  }, [defs, keyword, categories, t])
+
+  useEffect(() => {
+    if (tab !== ALL && !groupsWithDefs.some((g) => g.code === tab)) {
+      setTab(ALL)
+    }
+  }, [tab, groupsWithDefs])
 
   const visibleGroups =
     tab === ALL ? groupsWithDefs : groupsWithDefs.filter((g) => g.code === tab)
@@ -78,7 +90,7 @@ export function StartLauncher() {
                 active={tab === g.code}
                 onClick={() => setTab(g.code)}
               >
-                {t(g.labelKey)}
+                {g.label}
               </TabPill>
             ))}
           </div>
@@ -118,7 +130,7 @@ export function StartLauncher() {
                 </DropdownMenuRadioItem>
                 {groupsWithDefs.map((g) => (
                   <DropdownMenuRadioItem key={g.code} value={g.code}>
-                    {t(g.labelKey)}
+                    {g.label}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
@@ -152,7 +164,7 @@ export function StartLauncher() {
           {visibleGroups.map((g) => (
             <section key={g.code}>
               <h2 className="mb-3 text-sm font-medium text-text-3">
-                {t(g.labelKey)}
+                {g.label}
               </h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {g.items.map((d) => (

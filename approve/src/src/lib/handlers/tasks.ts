@@ -12,7 +12,7 @@ import { createEngine, EngineError } from '#/lib/engine'
 import { getInst } from '#/lib/repo/insts'
 import { getDef } from '#/lib/repo/defs'
 import { getActiveTask, getTask } from '#/lib/repo/tasks'
-import { listPendingByTask } from '#/lib/repo/actors'
+import { listActorsByInst, listPendingByTask } from '#/lib/repo/actors'
 import type { ActOptions, EngineAction } from '#/lib/engine'
 import type { FileValue } from '#/lib/form/types'
 import { sanitizeAttachments } from '#/lib/uploads'
@@ -91,8 +91,13 @@ export async function actTaskHandler(request: Request): Promise<Response> {
     returnTo: body.returnTo,
   }
 
-  // 推进前活动任务，用于判断动作是否使节点前进（变化才通知下一审批人）。
+  // 推进前活动任务与既有抄送人，用于判断动作是否使节点前进或新经抄送节点。
   const prevTask = getActiveTask(inst.id)
+  const prevCcIds = new Set(
+    listActorsByInst(inst.id)
+      .filter((a) => a.role === 'cc')
+      .map((a) => a.userid),
+  )
   try {
     engine.act(inst.id, auth.userId, action, opts)
     // 退回后由发起人续提交（带新表单则用新表单重新展开）。
@@ -106,7 +111,7 @@ export async function actTaskHandler(request: Request): Promise<Response> {
   }
 
   // 通知（不阻断响应，失败仅记日志）。
-  await notifyOnAdvance(inst.id, prevTask?.id ?? null, token, t)
+  await notifyOnAdvance(inst.id, prevTask?.id ?? null, token, t, prevCcIds)
   await notifyResult(inst.id, token, t)
   return ok({ ok: true })
 }
@@ -133,6 +138,11 @@ export async function resubmitHandler(
   const deps = await buildEngineDeps(token, roleIdsOfDef(def?.flow_nodes), auth.userId)
   const engine = createEngine(deps)
   const prevTask = getActiveTask(instId)
+  const prevCcIds = new Set(
+    listActorsByInst(instId)
+      .filter((a) => a.role === 'cc')
+      .map((a) => a.userid),
+  )
   try {
     engine.resubmit(instId, body?.formData)
   } catch (e) {
@@ -140,6 +150,7 @@ export async function resubmitHandler(
       e instanceof EngineError ? t(e.key, e.params) : t('server.err.resubmitFailed'),
     )
   }
-  await notifyOnAdvance(instId, prevTask?.id ?? null, token, t)
+  await notifyOnAdvance(instId, prevTask?.id ?? null, token, t, prevCcIds)
+  await notifyResult(instId, token, t)
   return ok({ ok: true })
 }

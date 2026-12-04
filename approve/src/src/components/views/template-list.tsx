@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ListFilter, Plus, Search } from 'lucide-react'
+import { FolderKanban, ListFilter, Plus, Search } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
+import { resolveCategoryLabel } from '#/lib/categories'
+import { useCategories } from '#/lib/use-categories'
 import { confirmAction, useDooTask } from '#/lib/dootask'
 import { cn } from '#/lib/utils'
 import { pillClass } from '#/components/ui/controls'
@@ -41,6 +43,7 @@ import {
   ListCard,
 } from '#/components/ui/list-card'
 import { AdminTabs } from '#/components/admin-tabs'
+import { CategoryManagerDialog } from '#/components/views/category-manager-dialog'
 
 interface DefRow {
   id: number
@@ -59,22 +62,27 @@ const STATUS_ALL = '__all__'
  * 宽屏表格固定列宽：骨架和真表格一样宽，数据回来列不变；模板列占剩下的。
  * 表格最小宽度 = 固定列 544 + 模板列至少 160；窄屏（< 768）换成卡片
  */
-const TABLE_CLASS = 'table-fixed min-w-[704px]'
+const TABLE_CLASS = 'table-fixed min-w-[820px]'
 const COL_CLASS = {
-  status: 'w-24',
-  version: 'w-20',
-  updatedAt: 'w-40',
-  actions: 'w-52 text-right',
+  category: 'w-28',
+  sort: 'w-20',
+  status: 'w-20',
+  version: 'w-16',
+  updatedAt: 'w-36',
+  actions: 'w-48 text-right',
 }
 
 export function TemplateList() {
   const t = useT()
   const navigate = useNavigate()
   const { status: dtStatus } = useDooTask()
+  const { categories } = useCategories()
   const [rows, setRows] = useState<Array<DefRow>>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [catOpen, setCatOpen] = useState(false)
+  const [sortDrafts, setSortDrafts] = useState<Record<number, string>>({})
 
   const [keyword, setKeyword] = useState('')
   const [debKeyword, setDebKeyword] = useState('')
@@ -100,6 +108,7 @@ export function TemplateList() {
       .then((res) => {
         setRows(res.items)
         setTotal(res.total)
+        setSortDrafts({})
       })
       .catch((e) =>
         setError(e instanceof ApiError ? e.message : t('tpl.loadFailed')),
@@ -114,6 +123,24 @@ export function TemplateList() {
 
   const edit = (id: number) =>
     navigate({ to: '/admin/defs/$id', params: { id: String(id) } })
+
+  const saveSort = async (d: DefRow) => {
+    if (!(d.id in sortDrafts)) return
+    const raw = sortDrafts[d.id]
+    const next = Number.parseInt(raw, 10)
+    setSortDrafts((prev) => {
+      const copy = { ...prev }
+      delete copy[d.id]
+      return copy
+    })
+    if (!Number.isFinite(next) || next === d.sort_order) return
+    try {
+      await api(`/defs/${d.id}`, { method: 'PUT', json: { sort_order: next } })
+      load()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('tpl.sortFailed'))
+    }
+  }
 
   const toggle = async (d: DefRow) => {
     const next = d.status === 'enabled' ? 'disabled' : 'enabled'
@@ -197,7 +224,16 @@ export function TemplateList() {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* 移动端新建（仅图标） */}
+          {/* 移动端分类管理 & 新建（仅图标） */}
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t('tpl.manageCategories')}
+            className="shrink-0 sm:hidden"
+            onClick={() => setCatOpen(true)}
+          >
+            <FolderKanban className="size-4" />
+          </Button>
           <Button
             size="icon"
             aria-label={t('tpl.create')}
@@ -228,16 +264,26 @@ export function TemplateList() {
             </button>
           ))}
         </div>
-        {/* 桌面端新建 */}
-        <Button
-          className="ml-auto max-sm:hidden"
-          onClick={() =>
-            navigate({ to: '/admin/defs/$id', params: { id: 'new' } })
-          }
-        >
-          <Plus className="size-4" /> {t('tpl.create')}
-        </Button>
+        {/* 桌面端管理分类 & 新建 */}
+        <div className="ml-auto flex items-center gap-2 max-sm:hidden">
+          <Button variant="outline" onClick={() => setCatOpen(true)}>
+            <FolderKanban className="size-4" /> {t('tpl.manageCategories')}
+          </Button>
+          <Button
+            onClick={() =>
+              navigate({ to: '/admin/defs/$id', params: { id: 'new' } })
+            }
+          >
+            <Plus className="size-4" /> {t('tpl.create')}
+          </Button>
+        </div>
       </div>
+
+      <CategoryManagerDialog
+        open={catOpen}
+        onOpenChange={setCatOpen}
+        onSaved={load}
+      />
 
       {error ? <ErrorBar message={error} /> : null}
 
@@ -248,6 +294,16 @@ export function TemplateList() {
               className={TABLE_CLASS}
               columns={[
                 { label: t('tpl.col.template'), bone: 'w-32' },
+                {
+                  label: t('tpl.col.category'),
+                  className: COL_CLASS.category,
+                  bone: 'h-3 w-16',
+                },
+                {
+                  label: t('tpl.col.sort'),
+                  className: COL_CLASS.sort,
+                  bone: 'h-6 w-12',
+                },
                 {
                   label: t('tpl.col.status'),
                   className: COL_CLASS.status,
@@ -278,6 +334,12 @@ export function TemplateList() {
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('tpl.col.template')}</TableHead>
+                  <TableHead className={COL_CLASS.category}>
+                    {t('tpl.col.category')}
+                  </TableHead>
+                  <TableHead className={COL_CLASS.sort}>
+                    {t('tpl.col.sort')}
+                  </TableHead>
                   <TableHead className={COL_CLASS.status}>
                     {t('tpl.col.status')}
                   </TableHead>
@@ -300,6 +362,30 @@ export function TemplateList() {
                         </span>
                         <span className="truncate">{d.name}</span>
                       </span>
+                    </TableCell>
+                    <TableCell className="truncate text-xs text-muted-foreground">
+                      {resolveCategoryLabel(d.category, categories, t)}
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        step={1}
+                        aria-label={`${d.name} ${t('tpl.col.sort')}`}
+                        value={sortDrafts[d.id] ?? String(d.sort_order)}
+                        onChange={(e) =>
+                          setSortDrafts((prev) => ({
+                            ...prev,
+                            [d.id]: e.target.value,
+                          }))
+                        }
+                        onBlur={() => saveSort(d)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            ;(e.target as HTMLInputElement).blur()
+                          }
+                        }}
+                        className="h-7 w-16 px-2 text-center text-xs"
+                      />
                     </TableCell>
                     <TableCell>
                       <TplStatus status={d.status} />
@@ -370,7 +456,8 @@ export function TemplateList() {
                 </CardTitleRow>
                 <CardMetaRow className="pl-8">
                   <span className="truncate">
-                    v{d.version} ·{' '}
+                    {resolveCategoryLabel(d.category, categories, t)} ·{' '}
+                    {t('tpl.col.sort')} {d.sort_order} · v{d.version} ·{' '}
                     {t('tpl.updatedAtShort', {
                       time: formatTime(d.updated_at),
                     })}

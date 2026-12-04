@@ -144,10 +144,12 @@ class Engine implements ApprovalEngine {
     getDb().transaction(() => {
       const row = getInst(instId)
       if (!row) throw new EngineError('engine.instNotFound')
-      if (
-        row.status !== 'running' ||
-        (row.state !== InstState.pending && row.state !== InstState.running)
-      ) {
+      const canVoidRunning =
+        row.status === 'running' &&
+        (row.state === InstState.pending || row.state === InstState.running)
+      const canVoidApproved =
+        row.status === 'approved' && row.state === InstState.approved
+      if (!canVoidRunning && !canVoidApproved) {
         throw new EngineError('engine.voidUnfinishedOnly')
       }
       const remark = reason.trim()

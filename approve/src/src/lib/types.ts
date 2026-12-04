@@ -173,6 +173,14 @@ export interface DefSummary {
   sort_order: number
 }
 
+/** 模板分类大栏（GET /api/categories）。 */
+export interface CategoryItem {
+  code: string
+  /** 自定义名称；null 表示内置分类尚未改名，展示时按默认词条翻译。 */
+  name: string | null
+  sort_order: number
+}
+
 /** 流程进度节点（node_sequence 的前端视图，NodeInfo 子集）。 */
 export interface FlowStepNode {
   nodeId: string
@@ -190,6 +198,7 @@ export interface FlowStepNode {
 /** 审批单详情（GET /api/insts/:id）。 */
 export interface InstDetail {
   can_void: boolean
+  can_delete: boolean
   inst: InstSummary & { def_version: number; dept_id: number | null }
   form_schema: FormSchema
   form_data: Record<string, unknown>
