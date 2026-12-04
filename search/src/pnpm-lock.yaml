@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@dootask/tools':
-        specifier: ^3.2.0
-        version: 3.2.0
+        specifier: ^3.3.0
+        version: 3.3.0
       '@tailwindcss/vite':
         specifier: ^4.1.18
         version: 4.3.2(vite@8.0.16(@types/node@22.20.1)(jiti@2.7.0))
@@ -152,8 +152,8 @@ packages:
     resolution: {integrity: sha512-4zBIxpPzowiZpusoFkyGVwakdRJUyuH5PxQ/PrqghfdFWWasvnCdPfQXHrenDai+gyLARulZjZowCOj6fjT4pA==}
     engines: {node: '>=6.9.0'}
 
-  '@dootask/tools@3.2.0':
-    resolution: {integrity: sha512-xxzudyUsHx/uho86h+SFEzewdcQ5mo3ym7138GFxoY7gHZoiXW9/DxnuCkLuxZbpisSC9ObnPfEM1mt0y85NRQ==}
+  '@dootask/tools@3.3.0':
+    resolution: {integrity: sha512-O7B+I8ecm+TBVxjAxql8vla+vTsY+094xhKYnrNqa6UZbS3K+pKnB3cLMugio6RBatkipgkAwD6+nV/L/FHsYQ==}
 
   '@emnapi/core@1.10.0':
     resolution: {integrity: sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw==}
@@ -2340,7 +2340,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@dootask/tools@3.2.0': {}
+  '@dootask/tools@3.3.0': {}
 
   '@emnapi/core@1.10.0':
     dependencies:
