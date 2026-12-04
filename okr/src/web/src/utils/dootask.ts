@@ -14,8 +14,10 @@ import {
     setCapsulePosition,
     isSupported,
     onNativeBack,
+    toast as dooToast,
+    dialog as dooDialog,
 } from "@dootask/tools"
-import type { Language, Rect, SafeArea, Theme, UserInfo } from "@dootask/tools"
+import type { DialogOptions, Language, Rect, SafeArea, Theme, UserInfo } from "@dootask/tools"
 
 /**
  * @dootask/tools（2.x）适配层
@@ -187,4 +189,36 @@ export function useHostedFlag() {
         inDooTask.value = await hosted()
     })
     return inDooTask
+}
+
+/** 宿主轻提示；不在 DooTask 里或调用失败时返回 false，由调用方降级 */
+export async function hostToast(kind: "success" | "error" | "warning" | "info", text: string): Promise<boolean> {
+    if (!(await hosted())) return false
+    try {
+        await dooToast[kind](text)
+        return true
+    } catch {
+        return false
+    }
+}
+
+/** 宿主提示框；不在 DooTask 里或调用失败时返回 false，由调用方降级 */
+export async function hostDialog(kind: "alert" | "info" | "success" | "warning" | "error", options: DialogOptions): Promise<boolean> {
+    if (!(await hosted())) return false
+    try {
+        await dooDialog[kind](options)
+        return true
+    } catch {
+        return false
+    }
+}
+
+/** 宿主确认框；不在 DooTask 里或调用失败时返回 null，由调用方降级 */
+export async function hostConfirm(options: DialogOptions): Promise<boolean | null> {
+    if (!(await hosted())) return null
+    try {
+        return await dooDialog.confirm(options)
+    } catch {
+        return null
+    }
 }

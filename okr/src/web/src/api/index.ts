@@ -1,7 +1,7 @@
 import axios, {AxiosInstance, AxiosRequestConfig} from 'axios'
 import utils from "../utils/utils";
 import {GlobalStore} from "../store";
-import {appToken} from "../utils/dootask";
+import {appToken, hostDialog} from "../utils/dootask";
 import {ResultData} from "./interface/base";
 import {CODE} from "./constant";
 import { I18nGlobal } from "@/lang"
@@ -115,10 +115,20 @@ export function ResultDialog({code, msg, data}, dialogOptions = {}) {
     if (utils.isJson(dialogOptions)) {
         options = Object.assign(options, dialogOptions)
     }
-    const clobalStore = GlobalStore()
-    if (code === CODE.StatusOK) {
-        return clobalStore.dialogProvider().success(options)
-    } else {
-        return clobalStore.dialogProvider().error(options)
-    }
+    const kind = code === CODE.StatusOK ? 'success' : 'error'
+    void hostDialog(kind, {
+        title: String(options.title || ''),
+        content: String(options.content || ''),
+        okText: options.positiveText ? String(options.positiveText) : undefined,
+    }).then((handled) => {
+        if (handled) {
+            return
+        }
+        const clobalStore = GlobalStore()
+        if (code === CODE.StatusOK) {
+            clobalStore.dialogProvider().success(options)
+        } else {
+            clobalStore.dialogProvider().error(options)
+        }
+    })
 }

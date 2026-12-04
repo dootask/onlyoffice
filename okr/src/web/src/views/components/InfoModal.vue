@@ -1,5 +1,5 @@
 <template >
-    <n-modal v-model:show="showModal">
+    <n-modal v-model:show="showModal" @update:show="(v) => { if (!v) { emit('update:show', false); emit('close') } }">
         <n-card class="w-[420px] max-w-[90%]" :bordered="false" size="huge" role="dialog" aria-modal="true">
             <template #header-extra>
 
@@ -26,12 +26,17 @@
 </template>
 <script setup lang="ts">
 import { HelpCircle } from '@vicons/ionicons5'
+import { hostConfirm } from '@/utils/dootask'
 
 const showModal = ref(false)
 
-const emit = defineEmits(['close','submit'])
+const emit = defineEmits(['close','submit','update:show'])
 
 const props = defineProps({
+    show: {
+        type: Boolean,
+        default: false,
+    },
     title: {
         type: String,
         default: '',
@@ -40,6 +45,29 @@ const props = defineProps({
         type: String,
         default: '',
     }
+})
+
+watch(() => props.show, async (val) => {
+    if (!val) {
+        showModal.value = false
+        return
+    }
+    const res = await hostConfirm({
+        title: props.title || $t('温馨提示'),
+        content: props.content,
+        okText: $t('确定'),
+        cancelText: $t('取消'),
+    })
+    if (res !== null) {
+        emit('update:show', false)
+        if (res) {
+            emit('submit')
+        } else {
+            emit('close')
+        }
+        return
+    }
+    showModal.value = true
 })
 
 

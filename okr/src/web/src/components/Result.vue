@@ -32,6 +32,7 @@ import utils from '../utils/utils'
 import result from "../utils/result";
 import i18n from "../lang";
 import {CODE} from "../api/constant";
+import { hostDialog } from "@/utils/dootask";
 const dialog = useDialog()
 
 let resultCode: any = result.code()
@@ -48,8 +49,16 @@ const desc = ref(resultMsg.length > 10 ? resultMsg : '')
 const goHome = () => {
     window.location.href = "/"
 }
-const onClick = () => {
+const onClick = async () => {
     if (resultData === '') {
+        return
+    }
+    const handled = await hostDialog('warning', {
+        title: i18n.global.t('commons.dialog.info'),
+        content: String(resultData),
+        okText: i18n.global.t('commons.dialog.okText'),
+    })
+    if (handled) {
         return
     }
     dialog.warning({

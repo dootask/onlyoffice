@@ -1,10 +1,11 @@
 import { ConfigProviderProps, createDiscreteApi, darkTheme } from "naive-ui"
 import { GlobalStore } from "@/store"
+import { hostToast } from "@/utils/dootask"
 import { themeOverrides } from "./naive.config"
 
 const MessageType = ref('')
 
-// 懒创建 discrete message
+// 懒创建 discrete message（仅脱离 DooTask 独立打开时使用）
 let messageApi: ReturnType<typeof createDiscreteApi>["message"] | null = null
 
 function getMessage() {
@@ -21,31 +22,45 @@ function getMessage() {
     return messageApi
 }
 
+function showHostOrFallback(kind: "success" | "error" | "warning" | "info", content: unknown, fallback: () => void) {
+    const text = String(content ?? "")
+    void hostToast(kind, text).then((handled) => {
+        if (!handled) {
+            fallback()
+        }
+    })
+}
+
 export function useMessage() {
     function destroyAll() {
-      getMessage()?.destroyAll();
+      messageApi?.destroyAll();
     }
 
     function create(content, option?) {
       MessageType.value = 'create'
-      const message = getMessage()
-      message?.destroyAll();
-      message?.create(content, option);
+      showHostOrFallback('info', content, () => {
+        const message = getMessage()
+        message?.destroyAll();
+        message?.create(content, option);
+      })
     }
 
     function error(content, option?) {
-        MessageType.value = 'error'
+      MessageType.value = 'error'
+      showHostOrFallback('error', content, () => {
         const message = getMessage()
         message?.destroyAll();
         message?.error(content, option);
-
+      })
     }
 
     function info(content, option?) {
       MessageType.value = 'info'
-      const message = getMessage()
-      message?.destroyAll();
-      message?.info(content, option);
+      showHostOrFallback('info', content, () => {
+        const message = getMessage()
+        message?.destroyAll();
+        message?.info(content, option);
+      })
     }
 
     function loading(content, option?) {
@@ -57,16 +72,20 @@ export function useMessage() {
 
     function success(content, option?) {
       MessageType.value = 'success'
-      const message = getMessage()
-      message?.destroyAll();
-      message?.success(content, option);
+      showHostOrFallback('success', content, () => {
+        const message = getMessage()
+        message?.destroyAll();
+        message?.success(content, option);
+      })
     }
 
     function warning(content, option?) {
       MessageType.value = 'warning'
-      const message = getMessage()
-      message?.destroyAll();
-      message?.warning(content, option);
+      showHostOrFallback('warning', content, () => {
+        const message = getMessage()
+        message?.destroyAll();
+        message?.warning(content, option);
+      })
     }
 
     return {

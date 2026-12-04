@@ -21,12 +21,17 @@
 </template>
 <script setup lang="ts">
 import { CloseCircleSharp ,AlertCircleSharp } from '@vicons/ionicons5'
+import { hostDialog } from '@/utils/dootask'
 
 const showModal = ref(false)
 
 const emit = defineEmits(['close','reset'])
 
 const props = defineProps({
+    show: {
+        type: Boolean,
+        default: false,
+    },
     content: {
         type: String,
         default: '',
@@ -45,12 +50,31 @@ const props = defineProps({
     },
 })
 const handleClose = ()=>{
+    showModal.value = false
     if(props.tipsClose == 1){
         emit('close',1)
     }else{
         emit('close',0)
     }
 }
+
+watch(() => props.show, async (val) => {
+    if (!val) {
+        showModal.value = false
+        return
+    }
+    const handled = await hostDialog(props.icon == 1 ? 'error' : 'warning', {
+        title: $t('温馨提示'),
+        content: props.content,
+        okText: $t('确定'),
+    })
+    if (handled) {
+        handleClose()
+        emit('reset')
+        return
+    }
+    showModal.value = true
+})
 
 </script>
 <style lang="less" scoped>
