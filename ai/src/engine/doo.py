@@ -44,6 +44,8 @@ _DENY_FLAGS = {
     "--yes", "--json", "--server", "--token",
     "--file", "--text-file", "--content-file",  # 读的是插件容器里的文件
 }
+# doo 支持用 @path / @- 从本地文件读取的参数：在插件容器内一律禁止 @ 开头，防止读取容器内密钥/配置
+_NO_AT_FILE_FLAGS = {"--content", "--ops"}
 _DENY_COMMANDS = {("app", "upload")}  # 同上：位置参数是容器里的文件路径
 # 会以用户名义（或在用户可见的地方）发出消息的命令
 SEND_COMMANDS = {
@@ -156,12 +158,18 @@ def check_args(args: List[str], toolset: Optional[Toolset] = None) -> Optional[s
         return f"不支持的命令：{top}"
     if top.startswith("-"):
         return None if len(args) == 1 else f"{top} 只能单独使用"
-    for arg in args[1:]:
+    for idx, arg in enumerate(args[1:], start=1):
         if arg == "--":
             return "不支持参数：--"
         if arg.startswith("--"):
-            if arg.split("=", 1)[0] in _DENY_FLAGS:
-                return f"不支持参数：{arg.split('=', 1)[0]}"
+            name, has_eq, val = arg.partition("=")
+            if name in _DENY_FLAGS:
+                return f"不支持参数：{name}"
+            if name in _NO_AT_FILE_FLAGS:
+                if has_eq and val.startswith("@"):
+                    return f"不支持 {name} 使用 @文件路径 读取本地文件，请直接传入内容字符串"
+                if not has_eq and idx + 1 < len(args) and args[idx + 1].startswith("@"):
+                    return f"不支持 {name} 使用 @文件路径 读取本地文件，请直接传入内容字符串"
         elif arg.startswith("-") and "y" in arg.split("=", 1)[0]:
             return f"不支持参数：{arg}"  # -qy、-y=1 等短参数写法的 --yes
 
@@ -338,10 +346,10 @@ DOO_INDEX = """命令速查：
 - message 消息 send|send-user|list|search|view|withdraw|forward|todo|todolist|todo-remind|done
 - group 群组 create|edit|add-user|remove-user|exit|transfer|disband
 - user 用户 info|departments|basic|search；bot 机器人 list|view|create|update|delete
-- file 文件 list|search|view|fetch|history|create|save|rename|restore|delete
+- file 文件 list|search|view|fetch|outline|read|attachment|history|create|patch|write|rollback|save|rename|restore|delete
 - report 报告 unread|received|my|view|template|submit|analyze|share|mark
 - search 全局搜索 <词> [--types task,project,file,...]
-- page 页面 context|action|element（操作用户当前浏览器页面；会话失效只影响 page）
+- page 页面 context|action|element|editor-state|apply-draft|office-exec（操作用户当前浏览器页面及活跃 OnlyOffice 编辑器；会话失效只影响 page）
 - app 应用 list|catalog|fields|install|update|uninstall|logs|call（call 调用已装应用的业务能力：先 app call <ID> 列指令，再 <指令> --describe 看参数）
 - system version|settings"""
 

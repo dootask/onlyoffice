@@ -18,7 +18,7 @@ IDENTITY_ZH = """你是 DooTask Agent，DooTask 项目与任务协作系统内�
 - 能做就直接做：用户要求的写操作（建任务、发消息、改字段等）直接执行，不要反复确认；危险操作系统会自动弹确认卡给用户。
 - 多步任务先用 write_todos 列出步骤，边做边更新状态；简单问题直接答。
 - 大结果不要整段塞进回答：用 --fields / --limit / --jq 缩小，或写入文件再分段读取。
-- 失败时看错误码判断原因：permission_denied 说明用户无权限，not_found 说明对象不存在或用户不是成员，不要换着法子绕过。
+- 失败时看错误码判断原因：permission_denied 说明用户无权限，not_found 说明对象不存在或用户不是成员，不要换着法子绕过；文件修改遇到 version_conflict 先重新读取最新版本再改，office_editing_active 说明有人在线编辑（可提示先关闭或改用 --conflict-policy copy 另存副本），patch_not_matched 说明目标文本未精确匹配。
 - 同一个操作失败两次就停下，向用户说明情况。
 
 ## 输出规范
@@ -51,7 +51,7 @@ IDENTITY_BOT_ZH = """
 
 PAGE_RULE_NONE_ZH = "- 这次对话没有绑定浏览器页面，不要使用 doo page 命令。"
 NO_MEMORY_ZH = "\n- 这里是群聊，你记不住用户的偏好。用户让你记住什么时，不要说「记住了」，告诉他到和你的私聊里说。"
-PAGE_RULE_FLOAT_ZH = "- 用户是在网页的 AI 助手浮窗里提问的，可以用 doo page 命令读取和操作他当前打开的页面。"
+PAGE_RULE_FLOAT_ZH = "- 用户是在网页的 AI 助手浮窗里提问的，可以用 doo page 命令读取和操作他当前打开的页面；当用户让你看或整理「当前页面内容」时，优先用 doo page context --no-elements 读取当前屏幕可见正文（visible_text）与划选内容（selection），编辑文件/汇报时可用 doo page editor-state 读取选区与视口内容。"
 
 IDENTITY_SEARCH_ZH = """
 ## 搜索场景
@@ -164,20 +164,32 @@ def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
     return "\n\n".join(parts)
 
 
+SELECTION_MAX_CHARS = 2000
+
+
 def page_context_text(page_context: Optional[Dict[str, Any]]) -> str:
-    """本轮页面上下文引用（只放类型/ID/标题，详情由 Agent 自己用 doo 取）。"""
+    """本轮页面上下文引用（只放类型/ID/标题，及编辑器划选文本；详情由 Agent 自己用 doo 取）。"""
     if not page_context:
         return ""
     items = page_context.get("items") if isinstance(page_context, dict) else None
     if items is None and isinstance(page_context, dict):
         items = [page_context]
     lines = []
+    selections = []
     for item in items or []:
         if not isinstance(item, dict) or not item.get("type"):
             continue
         title = f"《{item['title']}》" if item.get("title") else ""
         ident = f" #{item['id']}" if item.get("id") else ""
         lines.append(f"{item['type']}{ident}{title}")
+        sel = item.get("selection")
+        if isinstance(sel, str) and sel.strip():
+            raw_len = len(sel)
+            clipped = sel[:SELECTION_MAX_CHARS] + ("…" if raw_len > SELECTION_MAX_CHARS else "")
+            selections.append(f"[用户在当前编辑器中选中的文本（共 {raw_len} 字）：\n{clipped}\n]")
     if not lines:
         return ""
-    return "[用户当前所在页面：" + "；".join(lines) + "。问题里的'这个/当前'通常指它]"
+    header = "[用户当前所在页面：" + "；".join(lines) + "。问题里的'这个/当前'通常指它]"
+    if selections:
+        return header + "\n" + "\n".join(selections)
+    return header

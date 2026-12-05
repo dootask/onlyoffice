@@ -2,6 +2,8 @@
 
 卡片目录：
 - batch_preview 批量预览：将要创建的多个任务，用户可逐条勾选、改名后「全部创建」，由客户端调用建任务接口
+- file_diff_preview 文件差异预览：写前审阅 diff，用户点「应用修改」调用 file/ai/patch 落盘或写入编辑器草稿
+- file_updated 文件已更新：写后回报，用户可点「打开文件」或「撤销修改」一键回滚至 prev_version_id
 - routine_proposal 定时事项提议（propose_routine，只有 AI 助手有）：用户点「创建」后由客户端调主程序建自定义主动消息
 
 任务列表不再走卡片：模型在正文里按约定格式写任务链接列表，客户端边生成边渲染（见 prompts.py 输出规范）；
@@ -13,7 +15,7 @@
 
 import logging
 import re
-from typing import Annotated, Any, Dict, List, Literal, Optional, Type
+from typing import Annotated, Any, Dict, FrozenSet, List, Literal, Optional, Type
 
 from langchain_core.tools import BaseTool, InjectedToolCallId
 from pydantic import BaseModel, ConfigDict, Field
@@ -21,6 +23,11 @@ from pydantic import BaseModel, ConfigDict, Field
 logger = logging.getLogger("ai")
 
 MAX_ITEMS = 50
+MAX_FILE_OPS = 50
+MAX_DIFF_CHARS = 12000
+MAX_DRAFT_CHARS = 200000
+
+ALL_SHOW_CARDS: FrozenSet[str] = frozenset({"batch_preview", "file_diff_preview", "file_updated"})
 
 
 class PreviewTask(BaseModel):
@@ -31,36 +38,101 @@ class PreviewTask(BaseModel):
     end_at: Optional[str] = Field(default=None, description="截止时间 YYYY-MM-DD HH:mm（可选）")
 
 
+class FileDiffPayload(BaseModel):
+    added_lines: Optional[int] = Field(default=None, description="新增行数")
+    removed_lines: Optional[int] = Field(default=None, description="删除行数")
+    unified: Optional[str] = Field(default=None, description="unified diff 文本（来自 doo file patch/write --dry-run）")
+    truncated: Optional[bool] = Field(default=None, description="diff 是否已截断")
+
+
 class ShowCardInput(BaseModel):
-    card: Literal["batch_preview"] = Field(description="卡片类型")
+    card: Literal["batch_preview", "file_diff_preview", "file_updated"] = Field(description="卡片类型")
     title: Optional[str] = Field(default=None, description="卡片标题（可选）")
+    # batch_preview
     project_id: Optional[int] = Field(default=None, description="batch_preview：目标项目 ID")
     project_name: Optional[str] = Field(default=None, description="batch_preview：目标项目名称")
     column: Optional[str] = Field(default=None, description="batch_preview：目标列表名称或 ID（可选，留空为第一个列表）")
     items: Optional[List[PreviewTask]] = Field(default=None, description="batch_preview：将创建的任务")
+    # file_diff_preview / file_updated
+    file_id: Optional[int] = Field(default=None, description="file_diff_preview / file_updated：文件 ID")
+    name: Optional[str] = Field(default=None, description="file_diff_preview / file_updated：文件名称")
+    summary: Optional[str] = Field(default=None, description="file_diff_preview / file_updated：修改摘要")
+    base_version_id: Optional[int] = Field(default=None, description="file_diff_preview：基准版本号（来自 outline/read，空白文件为 0）")
+    operations: Optional[List[Dict[str, Any]]] = Field(default=None, description="file_diff_preview（target=save）：待应用的 patch 操作数组")
+    target: Optional[Literal["save", "draft"]] = Field(default=None, description="file_diff_preview：应用目标，save（默认，调 patch 落盘）或 draft（写入当前编辑器草稿）")
+    draft_content: Optional[str] = Field(default=None, description="file_diff_preview（target=draft）：待写入编辑器的草稿内容")
+    draft_mode: Optional[Literal["replace", "append", "replace_selection"]] = Field(default=None, description="file_diff_preview（target=draft）：草稿写入模式")
+    diff: Optional[FileDiffPayload] = Field(default=None, description="file_diff_preview：差异信息（来自 --dry-run 返回的 diff）")
+    version_id: Optional[int] = Field(default=None, description="file_updated：写入后的新版本号")
+    prev_version_id: Optional[int] = Field(default=None, description="file_updated：写入前的版本号（用于一键撤销；新建文件可为 0）")
+    added_lines: Optional[int] = Field(default=None, description="file_updated：新增行数（可选）")
+    removed_lines: Optional[int] = Field(default=None, description="file_updated：删除行数（可选）")
     tool_call_id: Annotated[str, InjectedToolCallId] = ""
 
 
-_DESCRIPTION = """在回复中展示一张需要用户处理的卡片（用户直接点按钮操作，不经过你）。
+_CARD_DOCS = {
+    "batch_preview": (
+        "- batch_preview：用户要求「批量建任务 / 拆解成任务」但还没说直接创建时，先用它给出预览"
+        "（project_id 必填，items 为将创建的任务），用户勾选后点「全部创建」自行创建；不要再用 doo 重复创建。"
+        "用户明确要求直接创建时则直接用 doo 创建，再在正文用任务链接列表列出结果。"
+    ),
+    "file_diff_preview": (
+        "- file_diff_preview：对文件做大范围改动、存在未保存草稿冲突或需要先给用户确认修改内容时使用；"
+        "先用 doo file patch --dry-run 拿到 diff，再把 file_id、name、base_version_id、operations、diff、summary 填入卡片"
+        "（或 target=draft + draft_content 写入本地草稿），用户点「应用修改」即可执行。"
+    ),
+    "file_updated": (
+        "- file_updated：通过 doo file patch / write / create 成功修改或创建文件后展示，填入 file_id、name、version_id、"
+        "prev_version_id、summary（以及可选 added_lines / removed_lines），用户可直接点「打开文件」或「撤销修改」。"
+    ),
+}
 
-- batch_preview：用户要求「批量建任务 / 拆解成任务」但还没说直接创建时，先用它给出预览（project_id 必填，items 为将创建的任务），用户勾选后点「全部创建」自行创建；不要再用 doo 重复创建。用户明确要求直接创建时则直接用 doo 创建，再在正文用任务链接列表列出结果。
 
-展示任务不要用卡片，按输出规范在正文写任务链接列表。卡片展示后正文只需一两句总结，不要重复卡片内容。"""
+def describe_show_card(allowed_cards: Optional[FrozenSet[str]] = None) -> str:
+    keys = [k for k in ("batch_preview", "file_diff_preview", "file_updated")
+            if allowed_cards is None or k in allowed_cards]
+    body = "\n".join(_CARD_DOCS[k] for k in keys)
+    return (
+        "在回复中展示一张需要用户处理的卡片（用户直接点按钮操作，不经过你）。\n\n"
+        f"{body}\n\n"
+        "展示任务不要用卡片，按输出规范在正文写任务链接列表。卡片展示后正文只需一两句总结，不要重复卡片内容。"
+    )
+
+
+_DESCRIPTION = describe_show_card()
 
 
 def _fallback(card: str, title: str, data: Dict[str, Any]) -> str:
     lines = [f"**{title}**"] if title else []
-    project = data.get("project_name") or f"#{data.get('project_id')}"
-    lines.append(f"将在项目「{project}」创建以下任务：")
-    for item in data.get("items") or []:
-        end = f"（截止 {item['end_at']}）" if item.get("end_at") else ""
-        lines.append(f"- {item['name']}{end}")
+    if card == "batch_preview":
+        project = data.get("project_name") or f"#{data.get('project_id')}"
+        lines.append(f"将在项目「{project}」创建以下任务：")
+        for item in data.get("items") or []:
+            end = f"（截止 {item['end_at']}）" if item.get("end_at") else ""
+            lines.append(f"- {item['name']}{end}")
+        return "\n".join(lines)
+    if card == "file_diff_preview":
+        name = data.get("name") or f"文件 #{data.get('file_id')}"
+        diff = data.get("diff") or {}
+        stats = ""
+        if diff.get("added_lines") is not None or diff.get("removed_lines") is not None:
+            stats = f"（+{int(diff.get('added_lines') or 0)} / -{int(diff.get('removed_lines') or 0)}）"
+        summary = f"：{data['summary']}" if data.get("summary") else ""
+        lines.append(f"待应用的文件修改 — {name}{stats}{summary}")
+        return "\n".join(lines)
+    if card == "file_updated":
+        name = data.get("name") or f"文件 #{data.get('file_id')}"
+        summary = f"：{data['summary']}" if data.get("summary") else ""
+        lines.append(f"已更新文件「{name}」（版本 #{data.get('version_id')}）{summary}")
+        return "\n".join(lines)
     return "\n".join(lines)
 
 
-def build_card(params: Dict[str, Any], card_id: str) -> Dict[str, Any]:
+def build_card(params: Dict[str, Any], card_id: str, *, allowed_cards: Optional[FrozenSet[str]] = None) -> Dict[str, Any]:
     """校验并组装卡片 part 的值；不合格抛 ValueError（错误信息返回给模型）。"""
     card = params.get("card")
+    if allowed_cards is not None and card not in allowed_cards:
+        raise ValueError(f"当前技能不支持卡片类型：{card}")
     title = (params.get("title") or "").strip()[:100]
     if card == "batch_preview":
         project_id = int(params.get("project_id") or 0)
@@ -89,6 +161,73 @@ def build_card(params: Dict[str, Any], card_id: str) -> Dict[str, Any]:
             "column": str(params.get("column") or "")[:100],
             "items": items[:MAX_ITEMS],
         }
+    elif card == "file_diff_preview":
+        file_id = int(params.get("file_id") or 0)
+        if file_id <= 0:
+            raise ValueError("file_diff_preview 需要正整数 file_id")
+        target = str(params.get("target") or "save").strip()
+        if target not in ("save", "draft"):
+            raise ValueError("file_diff_preview 的 target 只能是 save 或 draft")
+        data = {
+            "file_id": file_id,
+            "name": str(params.get("name") or "").strip()[:200],
+            "summary": str(params.get("summary") or "").strip()[:200],
+            "target": target,
+        }
+        if target == "save":
+            raw_ops = params.get("operations")
+            if not isinstance(raw_ops, list) or not raw_ops or not all(isinstance(op, dict) for op in raw_ops):
+                raise ValueError("file_diff_preview（target=save）需要非空的 operations 对象数组")
+            base_ver = params.get("base_version_id")
+            if base_ver is None or int(base_ver) < 0:
+                raise ValueError("file_diff_preview（target=save）需要非负整数 base_version_id")
+            data["base_version_id"] = int(base_ver)
+            data["operations"] = raw_ops[:MAX_FILE_OPS]
+        else:
+            draft_content = params.get("draft_content")
+            if not isinstance(draft_content, str):
+                raise ValueError("file_diff_preview（target=draft）需要字符串 draft_content")
+            draft_mode = str(params.get("draft_mode") or "replace").strip()
+            if draft_mode not in ("replace", "append", "replace_selection"):
+                raise ValueError("draft_mode 只能是 replace、append 或 replace_selection")
+            data["draft_content"] = draft_content[:MAX_DRAFT_CHARS]
+            data["draft_mode"] = draft_mode
+        raw_diff = params.get("diff")
+        if isinstance(raw_diff, dict):
+            diff_out: Dict[str, Any] = {}
+            if raw_diff.get("added_lines") is not None:
+                diff_out["added_lines"] = max(0, int(raw_diff["added_lines"]))
+            if raw_diff.get("removed_lines") is not None:
+                diff_out["removed_lines"] = max(0, int(raw_diff["removed_lines"]))
+            if raw_diff.get("unified") is not None:
+                unified = str(raw_diff["unified"])
+                diff_out["unified"] = unified[:MAX_DIFF_CHARS]
+                diff_out["truncated"] = bool(raw_diff.get("truncated")) or len(unified) > MAX_DIFF_CHARS
+            elif raw_diff.get("truncated") is not None:
+                diff_out["truncated"] = bool(raw_diff["truncated"])
+            if diff_out:
+                data["diff"] = diff_out
+    elif card == "file_updated":
+        file_id = int(params.get("file_id") or 0)
+        if file_id <= 0:
+            raise ValueError("file_updated 需要正整数 file_id")
+        version_id = int(params.get("version_id") or 0)
+        if version_id < 0:
+            raise ValueError("file_updated 的 version_id 不能为负数")
+        prev_version_id = int(params.get("prev_version_id") or 0)
+        if prev_version_id < 0:
+            prev_version_id = 0
+        data = {
+            "file_id": file_id,
+            "name": str(params.get("name") or "").strip()[:200],
+            "version_id": version_id,
+            "prev_version_id": prev_version_id,
+            "summary": str(params.get("summary") or "").strip()[:200],
+        }
+        if params.get("added_lines") is not None:
+            data["added_lines"] = max(0, int(params["added_lines"]))
+        if params.get("removed_lines") is not None:
+            data["removed_lines"] = max(0, int(params["removed_lines"]))
     else:
         raise ValueError(f"不支持的卡片类型：{card}")
     return {"id": card_id, "card": card, "title": title, "data": data, "fallback": _fallback(card, title, data)}
@@ -98,6 +237,7 @@ class ShowCardTool(BaseTool):
     name: str = "show_card"
     description: str = _DESCRIPTION
     args_schema: Type[BaseModel] = ShowCardInput
+    allowed_cards: Optional[FrozenSet[str]] = Field(default=None, exclude=True)
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -109,7 +249,7 @@ class ShowCardTool(BaseTool):
         params = {k: ([i.model_dump() if hasattr(i, "model_dump") else i for i in v] if isinstance(v, list) else v)
                   for k, v in params.items()}
         try:
-            value = build_card(params, tool_call_id or "card")
+            value = build_card(params, tool_call_id or "card", allowed_cards=self.allowed_cards)
         except (ValueError, TypeError) as e:
             return f"卡片参数错误：{e}"
         try:

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, FileResponse
 # 本地模块导入
 from helper.config import (
     UI_DIST_PATH,
+    OFFICE_AI_BRIDGE_PATH,
     DOOTASK_AI_GATEWAY_URL,
     DOOTASK_AI_INSTANCE_ID,
     APP_KEY,
@@ -106,6 +107,29 @@ async def ui_assets(path: str = 'index.html'):
         return FileResponse(target)
 
     return FileResponse(UI_DIST_PATH / 'index.html')
+
+
+@app.get('/assets/office-ai-bridge/{path:path}')
+async def office_ai_bridge_assets(path: str):
+    """提供 OnlyOffice 后台桥接插件静态资源（含浅/深色多倍率右键 AI 图标）。"""
+    base = OFFICE_AI_BRIDGE_PATH.resolve()
+    if not base.exists() or not base.is_dir():
+        return JSONResponse(content={"error": "Office AI bridge assets not available"}, status_code=404)
+
+    safe_rel = path.lstrip("/")
+    if not safe_rel:
+        return JSONResponse(content={"error": "Not found"}, status_code=404)
+
+    try:
+        target = (base / safe_rel).resolve()
+        target.relative_to(base)
+    except ValueError:
+        return JSONResponse(content={"error": "Forbidden"}, status_code=403)
+
+    if not target.exists() or not target.is_file():
+        return JSONResponse(content={"error": "Not found"}, status_code=404)
+
+    return FileResponse(target)
 
 @app.get('/models/list', dependencies=[Depends(require_admin)])
 async def models_list(type: str = '', base_url: str = '', key: str = '', agency: str = ''):

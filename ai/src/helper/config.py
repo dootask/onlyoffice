@@ -11,6 +11,9 @@ SERVER_PORT = int(os.environ.get('PORT', 5001))
 # UI 静态资源路径
 UI_DIST_PATH = BASE_DIR / "static" / "ui"
 
+# OnlyOffice 后台桥接插件静态资源路径（config.json / index.html / bridge.js / 多倍率图标）
+OFFICE_AI_BRIDGE_PATH = BASE_DIR / "static" / "office-ai-bridge"
+
 # 流式响应超时时间
 STREAM_TIMEOUT = 300
 

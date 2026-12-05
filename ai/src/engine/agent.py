@@ -15,7 +15,7 @@ from helper.config import DEFAULT_MODELS, MAIN_SERVER_URL
 from helper.image import load_image
 from helper.utils import get_model_instance
 
-from .cards import ASSISTANT_PRESET, ProposeRoutineTool, ShowCardTool
+from .cards import ASSISTANT_PRESET, ProposeRoutineTool, ShowCardTool, describe_show_card
 from . import memory
 from .doo import DooTool, describe_tool
 from .prompts import build_system_prompt, page_context_text
@@ -73,7 +73,11 @@ async def _tools(payload: Dict[str, Any], rag_enabled: bool) -> List[Any]:
         server=MAIN_SERVER_URL,
     )]
     if not background and (toolset is None or toolset.cards):
-        tools.append(ShowCardTool())  # 只读模式也给：卡片上的操作要用户自己点
+        allowed_cards = toolset.cards if toolset is not None else None
+        tools.append(ShowCardTool(
+            description=describe_show_card(allowed_cards),
+            allowed_cards=allowed_cards,
+        ))  # 只读模式也给：卡片上的操作要用户自己点
     if kind == "task":
         tools.append(SubmitTaskTool())
     if kind == "bot" and (payload.get("employee") or {}).get("preset") == ASSISTANT_PRESET:

@@ -102,16 +102,24 @@ SKILLS: List[Skill] = [
         key="file",
         name="文件与知识库",
         name_en="Files & knowledge",
-        description="查文件、读文件内容",
-        description_en="Finds files and reads their content",
-        when="用户要找文件、读文件内容、查知识库里的资料。",
-        instructions="先搜索再读内容，回答时写明依据的是哪个文件。知识库应用通过 app call 查询。",
+        description="查、读、深度编辑与创建文件（文档/导图/流程图/Office）及查知识库",
+        description_en="Finds, reads, edits and creates files (docs, mind maps, diagrams, Office) and searches knowledge",
+        when="用户要找文件、读文件内容或附件、新建或修改文件（富文本/Markdown/代码/导图/流程图/Office）、撤销修改，或查知识库里的资料。",
+        instructions=(
+            "1) 先探测再读：先用 doo file outline <id> 拿 version_id、capabilities 和结构，小文件整读，大文件用 doo file read 按 --lines/--section/--sheet/--range/--node/--slide-from 分片读；任务/消息附件用 doo file attachment <task_file|message_file> <id>。"
+            "2) 核查活跃编辑器与当前可视内容：目标文件（或汇报/任务）是用户当前打开页面且可用 doo page 时，先调 doo page editor-state 检查未保存改动（dirty）、划选文本（selection）、当前视口内容（visible_excerpt）以及是否处于活跃 OnlyOffice 会话（office_bridge_ready=true）；用户让你「整理/总结当前页面看得见的内容」时，用 doo page context --no-elements 读取屏幕可见正文（visible_text）与选区（selection）；有富文本/代码选区改写或未保存草稿时优先用 doo page apply-draft（富文本选区改写加 --mode replace_selection --review 进红绿 Diff 审阅）。"
+            "3) OnlyOffice 在线原地协同操作：当 doo page editor-state 返回 office_bridge_ready=true 且文件为 word/excel/ppt 时，无需关闭编辑器，直接用 doo page office-exec <cmd> --params <JSON> 在画布内实时执行并支持 Ctrl+Z 撤销（不确定参数先看 doo page office-exec --help）：Word 用 style_selection/add_comment/replace_selection(review=true)/word_insert_table/word_paragraph_style/word_insert_page(分页/空白页/脚注)/word_insert_image/word_insert_form(可填写合同与表单模板)；Excel 用 excel_format_table/excel_set_cells/excel_add_chart/excel_conditional_format（色阶/数据条/图标集/阈值/Top10/高于均值/重复值/异常值）/excel_filter_sort（自动筛选与单列多列排序）/excel_pivot_table（新工作表原生透视表）；PPT 用 ppt_generate_deck（整套多页主题生成：内置 modern/corporate/minimal/dark/warm/violet/crimson 7 套预设，也支持传 palette 按行业或品牌色自由定制 #RRGGBB 色板，含封面/目录/KPI卡/双栏/要点/总结）/ppt_add_slide/ppt_update_slide/ppt_add_table/ppt_add_chart/ppt_insert_image/ppt_manage_slide（复制/删除/背景色渐变）；若以上专用命令无法满足长尾排版或分析需求，使用 office_macro 传入 OnlyOffice Api JS 在隔离沙箱内执行（报错则根据错误信息修正重试）。若 office_bridge_ready 为 false 或文件未在浏览器打开，再走服务端 doo file patch。"
+            "4) 服务端局部 Patch：落盘修改优先用 doo file patch <id> --base <ver> --ops <JSON>（不确定 op 字段时先看 doo file patch --help：文本用 replace/replace_lines/insert_after_heading/append，导图用 mind_add_child/mind_update_node/mind_delete_node/mind_move_node，流程图用 drawio_add_node/drawio_add_edge/drawio_update_cell/drawio_delete_cell，Excel 用 excel_set_cells/excel_append_rows/excel_add_sheet/excel_clear_range，Word 用 word_replace/word_append_paragraph 保真原排版，PPT 用 ppt_replace 按页保真改文案）；编辑 Draw.io 流程图时注意合理留白（横向节点间距≥220、纵向≥120），异常/回退分支优先错位放在主流程上下方，同一对节点间若存在往返双向连线，避免文字和走线重叠（可传 drawio_add_edge 的 style 错开 exitX/exitY/entryX/entryY 或使用 curved=1）；大范围改动或需先确认时加 --dry-run 预演 diff 并用 show_card(file_diff_preview) 展示给用户；整篇覆盖才用 doo file write。"
+            "5) 遇到 version_conflict 重读最新 version_id 再试；遇到 office_editing_active 时若当前浏览器就是活跃 OnlyOffice 会话（office_bridge_ready=true）优先改用 doo page office-exec 原地处理，否则提示先关闭或加 --conflict-policy copy 另存副本；遇到 patch_not_matched 核对原文后重试。"
+            "6) 成功落盘后用 show_card(file_updated) 回报结果（可打开/一键撤销）；OnlyOffice 原地修改后直接简明汇报完成项并提醒可按 Ctrl+Z 撤销。知识库应用通过 app call 查询。"
+        ),
         commands={
             "file": ALL,
             "task": _only("files"),
             "app": _only("list", "call"),
         },
         search_types=_only("file"),
+        cards=_only("file_diff_preview", "file_updated"),
     ),
     Skill(
         key="follow_up",
