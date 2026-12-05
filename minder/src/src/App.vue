@@ -1,6 +1,15 @@
 <template>
     <div id="app">
-        <Minder ref="mind" v-if="content !== null" v-model="content" :read-only="readonly" @saveData="onChange"/>
+        <Minder
+            ref="mind"
+            v-if="content !== null"
+            v-model="content"
+            :read-only="readonly"
+            @saveData="onChange"
+            @selectionChange="onSelectionChange"
+            @selectionClear="onSelectionClear"
+            @contextMenu="onContextMenu"
+        />
     </div>
 </template>
 
@@ -80,6 +89,32 @@ export default {
                 app: 'minder',
                 action: 'content',
                 content: this.content
+            })
+        },
+
+        onSelectionChange(payload) {
+            this.postMessage({
+                app: 'minder',
+                action: 'selection',
+                selection: payload ? payload.selection : null,
+                rect: payload ? payload.rect : null,
+            })
+        },
+
+        onSelectionClear() {
+            this.postMessage({
+                app: 'minder',
+                action: 'selectionClear',
+            })
+        },
+
+        onContextMenu(payload) {
+            this.postMessage({
+                app: 'minder',
+                action: 'contextMenu',
+                x: payload ? payload.x : 0,
+                y: payload ? payload.y : 0,
+                selection: payload ? payload.selection : null,
             })
         },
 
