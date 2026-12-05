@@ -52,7 +52,7 @@ vite `base:'/apps/approve/'` + router `basepath:'/apps/approve'`。Nitro 静态�
 - **未做（已知，按范围决定）**：内置模板/字段标签等 SQLite 数据（`seed/builtin.ts`）、迁移/db 日志、`dootask-server.ts` 上传异常与 `用户#id` 兜底、引擎写入 `proc_event` 的系统 remark（`退回后重新提交`/`转交给X`/`自动通过…`，详情时间线按写入时语言显示）、`uploads.ts` 的 `未命名文件`/`附件` 兜底文件名。
 
 ## 鉴权（`lib/auth.ts`）
-只认 `Authorization: Bearer <应用令牌>`：页面由 `lib/api.ts` 每次请求向 SDK `getAppToken()` 取；`doo app call` 由应用商店签发后转发。**服务端用它调主程序反查真实 userid**，管理员 = 反查 userid 在 `APPROVE_ADMIN_USER_IDS` 内。令牌不能放进地址：导出、备份下载由接口鉴权后登记成 60 秒有效的 `/api/downloads/:id`（`lib/download-link.ts`），前端交给 SDK `download()`。服务端用应用令牌调的主程序接口必须写进版本目录 `config.yml` 的 `permissions`，新增调用时同步补。数据目录由 `APPROVE_DATA_DIR` 决定（容器挂 `approve-data:/app/data`）。
+只认 `Authorization: Bearer <应用令牌>`：页面由 `lib/api.ts` 每次请求向 SDK `getAppToken()` 取；`doo app call` 由应用商店签发后转发。**服务端用它调主程序反查真实 userid**，管理员 = 配置 `APPROVE_ADMIN_USER_IDS` 时按名单判定，留空时自动回退为 DooTask 系统管理员（`identity` 含 `admin`）。令牌不能放进地址：导出、备份下载由接口鉴权后登记成 60 秒有效的 `/api/downloads/:id`（`lib/download-link.ts`），前端交给 SDK `download()`。服务端用应用令牌调的主程序接口必须写进版本目录 `config.yml` 的 `permissions`，新增调用时同步补。数据目录由 `APPROVE_DATA_DIR` 决定（容器挂 `approve-data:/app/data`）。
 
 ## 其它坑（同 crm）
 - `@dootask/tools`（2.x）分前端侧（`lib/dootask.ts`，依赖 window，**动态 import 避免 SSR 崩**）与服务端侧（`lib/dootask-server.ts` 的 `DooTaskClient` 以应用令牌调 `http://nginx`），别混用。

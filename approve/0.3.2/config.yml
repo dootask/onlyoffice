@@ -1,0 +1,49 @@
+# 0.3.0 起：应用窗口新配置（key / chrome / permissions）+ @dootask/tools 2.x，后端只认应用令牌
+fields:
+  - name: APPROVE_ADMIN_USER_IDS
+    label:
+      en: Administrator
+      zh: 管理员
+    placeholder:
+      en: Select users with admin privileges
+      zh: 选择具有管理员权限的用户
+    description:
+      en: Leave empty to let DooTask administrators act as admins. Restart the app after changing.
+      zh: 留空时由 DooTask 系统管理员担任管理员；修改后需重启应用生效
+    type: user_select
+  - name: APPROVE_MAX_UPLOAD_MB
+    label:
+      en: Maximum attachment size (MB)
+      zh: 单个附件大小上限（MB）
+    description:
+      en: "Integer from 1 to 200. Empty or invalid values use 10MB. Does not change backup size limits."
+      zh: "请输入 1–200 的整数，留空或无效值使用 10MB。不改变备份容量限制。"
+    type: number
+    default: 10
+
+permissions:
+  - users/info/departments # 发起人部门（部门主管节点）
+  - users/lists # 按身份解析角色成员
+  - contacts/departments # 表单「部门」字段选部门、显示和导出部门名
+  - dialog/msg/sendbot # 「审批」机器人发待办和结果通知
+
+menu_items:
+  - key: home
+    location: application
+    label:
+      en: Approval
+      zh: 审批中心
+    url: "apps/approve/?theme={system_theme}&lang={system_lang}"
+    chrome: immersive
+  - key: details
+    label:
+      en: Approval Details
+      zh: 审批详情
+    url: "apps/approve/details?theme={system_theme}&lang={system_lang}"
+    chrome: immersive
+
+require_version:
+  version: ">= 1.11.0"
+  reason:
+    en: "Requires the new app window and app token support"
+    zh: "需要主程序的新版应用窗口和应用令牌"

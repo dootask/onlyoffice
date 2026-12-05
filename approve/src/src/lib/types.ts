@@ -7,7 +7,7 @@ export interface AuthUser {
   userId: number
   nickname: string
   email?: string
-  /** 是否为插件配置的管理员（APPROVE_ADMIN_USER_IDS）。 */
+  /** 是否为管理员（配置 APPROVE_ADMIN_USER_IDS 时按名单判定，留空时回退 DooTask 系统管理员）。 */
   isAdmin: boolean
 }
 

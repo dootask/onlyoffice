@@ -56,6 +56,7 @@ type DTClient = {
   >
   getUserInfo: (noCache?: boolean) => Promise<{
     userid: number
+    identity?: Array<string>
     nickname?: string
     email?: string
     department?: Array<number>
@@ -91,7 +92,12 @@ export async function makeClient(token: string): Promise<DTClient | null> {
  */
 export async function verifyUserToken(
   token: string,
-): Promise<{ userid: number; nickname: string; email?: string } | null> {
+): Promise<{
+  userid: number
+  nickname: string
+  email?: string
+  identity?: Array<string>
+} | null> {
   try {
     const client = await makeClient(token)
     if (!client) return null
@@ -102,6 +108,7 @@ export async function verifyUserToken(
       userid,
       nickname: u.nickname || `用户#${userid}`,
       email: u.email,
+      identity: Array.isArray(u.identity) ? u.identity : [],
     }
   } catch {
     return null

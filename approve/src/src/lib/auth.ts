@@ -23,7 +23,15 @@ export function getRequestToken(request: Request): string | null {
 const TOKEN_TTL_MS = 60_000
 const tokenCache = new Map<
   string,
-  { user: { userid: number; nickname: string; email?: string }; at: number }
+  {
+    user: {
+      userid: number
+      nickname: string
+      email?: string
+      identity?: Array<string>
+    }
+    at: number
+  }
 >()
 
 /**
@@ -56,8 +64,11 @@ export async function requireUser(
   }
 
   const admins = adminIds()
-  // 未配置管理员时按「无人是管理员」处理；配置后仅名单内为管理员。
-  const isAdmin = admins.includes(basic.userid)
+  // 配置了管理员名单时仅名单内为管理员；留空时自动回退为 DooTask 系统管理员。
+  const isAdmin =
+    admins.length > 0
+      ? admins.includes(basic.userid)
+      : Array.isArray(basic.identity) && basic.identity.includes('admin')
   return {
     userId: basic.userid,
     nickname: basic.nickname,

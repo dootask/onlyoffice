@@ -13,8 +13,11 @@ export const fieldBaseClass = [
   'pointer-coarse:rounded-lg pointer-coarse:text-base',
 ].join(' ')
 
+/** 单行控件的高度：高 32，触屏高 40 */
+export const fieldHeightClass = 'h-8 pointer-coarse:h-10'
+
 /** 单行控件的高度和左右内边距：高 32，触屏高 40 */
-export const fieldSizeClass = 'h-8 px-2.5 pointer-coarse:h-10 pointer-coarse:px-3'
+export const fieldSizeClass = `${fieldHeightClass} px-2.5 pointer-coarse:px-3`
 
 /** 分段切换的轨道：填充色块，高 36；窄屏铺满时调用方加 w-full */
 export const segmentListClass = 'flex h-9 w-max max-w-full gap-0.5 overflow-x-auto rounded-xl bg-fill p-[3px]'
