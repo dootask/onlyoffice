@@ -21,7 +21,7 @@ negative:
   - 在线编辑能力不是主程序内置，未装 OnlyOffice 插件时打开 Word/Excel/PPT 只能调 fileview 预览（详见 [[fileview.concept]]），不能编辑
   - 单文档大小过大（数十 MB 起）打开很慢，建议拆分
   - 不支持把 docx 直接转成 DooTask 自带的 `document` 文件类型
-last_verified: v1.7.90
+last_verified: v1.11.0
 ---
 
 # 在线文档（OnlyOffice）是什么
@@ -45,4 +45,5 @@ DooTask 通过 OnlyOffice 插件提供 Word/Excel/PowerPoint 文件的**在线�
 - 插件元信息：[[office.plugin.concept]]
 - 创建在线文档：[[office.create.howto]]
 - 多人协作能力：[[office.collaboration.concept]]
+- AI 原地协同与右键菜单：[[office.ai-collab.howto]]
 - 入口在哪：[[office.entry.menu-map]]

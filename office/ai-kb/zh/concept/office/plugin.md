@@ -18,13 +18,13 @@ negative:
   - 主程序不内置 docx/xlsx/pptx 在线编辑，未装插件时双击 Word/Excel/PPT 只能调 fileview 预览
   - 插件体积约 1.3GB，下载较慢，需要稳定网络与充足磁盘
   - 不能离线安装到不联网的环境（需访问应用市场镜像源）
-last_verified: v1.7.90
+last_verified: v1.11.0
 ---
 
 # OnlyOffice 插件元信息
 
 ## 定义
-在线 Word/Excel/PPT 编辑由 `office` 插件提供（应用市场 app id 为 `office`，包名 OnlyOffice，当前主版本 9.4.0）。插件包含 OnlyOffice Document Server 完整容器；主程序通过 iframe 嵌入 Document Server 的编辑器页面，借助 OnlyOffice 内置 WebSocket 实现多人实时协作。
+在线 Word/Excel/PPT 编辑由 `office` 插件提供（应用市场 app id 为 `office`，包名 OnlyOffice，当前主版本 10.0.0）。插件包含 OnlyOffice Document Server 完整容器；主程序通过 iframe 嵌入 Document Server 的编辑器页面，借助 OnlyOffice 内置 WebSocket 实现多人实时协作，并自动挂载 DooTask 后台 AI 桥接插件实现选区感知与原地 AI 协同。
 
 ## 关键属性
 - **作者**：社区维护（Community），上游 https://www.onlyoffice.com/
@@ -51,4 +51,5 @@ last_verified: v1.7.90
 ## 相关
 - 是什么：[[office.concept]]
 - 多人协作机制：[[office.collaboration.concept]]
+- AI 原地协同与右键菜单：[[office.ai-collab.howto]]
 - 入口在哪：[[office.entry.menu-map]]

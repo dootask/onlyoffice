@@ -1,0 +1,16 @@
+services:
+  office:
+    image: "onlyoffice/documentserver:10.0.0.1"
+    restart: unless-stopped
+    volumes:
+      - ./etc/documentserver/default.json:/etc/onlyoffice/documentserver/default.json
+      - ./resources/require.js:/var/www/onlyoffice/documentserver/web-apps/vendor/requirejs/require.js
+      - ./resources/common/main/resources/img/header:/var/www/onlyoffice/documentserver/web-apps/apps/common/main/resources/img/header
+      - ./resources/documenteditor/main/resources/css/app.css:/var/www/onlyoffice/documentserver/web-apps/apps/documenteditor/main/resources/css/app.css
+      - ./resources/documenteditor/mobile/css/526.d5eb38f916265d0382e6.css:/var/www/onlyoffice/documentserver/web-apps/apps/documenteditor/mobile/css/526.d5eb38f916265d0382e6.css
+      - ./resources/presentationeditor/main/resources/css/app.css:/var/www/onlyoffice/documentserver/web-apps/apps/presentationeditor/main/resources/css/app.css
+      - ./resources/presentationeditor/mobile/css/923.089593df64e18423a2e4.css:/var/www/onlyoffice/documentserver/web-apps/apps/presentationeditor/mobile/css/923.089593df64e18423a2e4.css
+      - ./resources/spreadsheeteditor/main/resources/css/app.css:/var/www/onlyoffice/documentserver/web-apps/apps/spreadsheeteditor/main/resources/css/app.css
+      - ./resources/spreadsheeteditor/mobile/css/611.bde3d441c9e002774f73.css:/var/www/onlyoffice/documentserver/web-apps/apps/spreadsheeteditor/mobile/css/611.bde3d441c9e002774f73.css
+    environment:
+      JWT_SECRET: ${APP_KEY}
