@@ -21,9 +21,13 @@
       {
         "old": ".geBlock {\n\t\t\t",
         "new": ".geBlock {\n\t\t\tdisplay: none;\n\t\t\t"
+      },
+      {
+        "old": "\t\t#geInfo {",
+        "new": "\t\t.geBlock, #geInfo { display: none !important; }\n\t\t#geInfo {"
       }
     ],
-    "done": ".geBlock {\n\t\t\tdisplay: none;"
+    "done": ".geBlock"
   },
   {
     "file": "index.html",
@@ -116,6 +120,10 @@
       {
         "old": "function(t,u,v,w){!this.editorUi.isOffline()&&",
         "new": "function(t,u,v,w){"
+      },
+      {
+        "old": "function(x,y,C,B){!this.editorUi.isOffline()&&",
+        "new": "function(x,y,C,B){"
       }
     ]
   },

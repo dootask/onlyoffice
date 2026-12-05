@@ -18,13 +18,13 @@ negative:
   - 主程序不内置流程图编辑器，未装插件时新建文件菜单不会显示「图表」
   - 插件体积大约 700MB，下载较慢，需要稳定网络
   - 缺少同包的 export-server 时，PNG/PDF 导出会失败
-last_verified: v1.7.90
+last_verified: v1.11.0
 ---
 
 # drawio 插件元信息
 
 ## 定义
-流程图能力由 `drawio` 插件提供（应用市场 app id 为 `drawio`，当前主版本 30.0.4，基于开源 jgraph/drawio）。插件包内除了 drawio 前端，还包含一个 export-server（镜像 `dootask/export-server`）负责把图形导出为 PNG/PDF。主程序仅以 iframe 加载 `drawio/webapp/index.html`，编辑器交互与文件保存全部跑在前端 + 主程序文件 API。
+流程图能力由 `drawio` 插件提供（应用市场 app id 为 `drawio`，当前主版本 32.8.0，基于开源 jgraph/drawio）。插件包内除了 drawio 前端，还包含一个 export-server（镜像 `dootask/export-server`）负责把图形导出为 PNG/PDF。主程序仅以 iframe 加载 `drawio/webapp/index.html`，编辑器交互与文件保存全部跑在前端 + 主程序文件 API。
 
 ## 关键属性
 - **作者**：社区维护（Community），上游 https://www.drawio.com/

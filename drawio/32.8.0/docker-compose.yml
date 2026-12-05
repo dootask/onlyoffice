@@ -1,0 +1,19 @@
+services:
+  drawio-webapp:
+    image: "jgraph/drawio:32.8.0"
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - ./webapp/index.html:/usr/local/tomcat/webapps/draw/index.html
+      - ./webapp/stencils:/usr/local/tomcat/webapps/draw/stencils
+      - ./webapp/js/app.min.js:/usr/local/tomcat/webapps/draw/js/app.min.js
+      - ./webapp/js/dootask-ai-bridge.js:/usr/local/tomcat/webapps/draw/js/dootask-ai-bridge.js
+      - ./webapp/js/croppie/croppie.min.css:/usr/local/tomcat/webapps/draw/js/croppie/croppie.min.css
+      - ./webapp/js/diagramly/ElectronApp.js:/usr/local/tomcat/webapps/draw/js/diagramly/ElectronApp.js
+
+  drawio-export:
+    image: "dootask/export-server:latest"
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - ./export/fonts:/usr/share/fonts/drawio
