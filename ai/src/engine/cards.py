@@ -36,6 +36,10 @@ class PreviewTask(BaseModel):
     owner: Optional[List[int]] = Field(default=None, description="负责人用户 ID 列表（可选，须来自 doo 查询）")
     start_at: Optional[str] = Field(default=None, description="开始时间 YYYY-MM-DD HH:mm（可选）")
     end_at: Optional[str] = Field(default=None, description="截止时间 YYYY-MM-DD HH:mm（可选）")
+    custom_fields: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="自定义字段映射（可选，键为字段名或字段 ID，单选/多选值支持选项名称或 ID；建议先用 doo field list --project <id> 核对必填字段与可选项）",
+    )
 
 
 class FileDiffPayload(BaseModel):
@@ -73,7 +77,8 @@ class ShowCardInput(BaseModel):
 _CARD_DOCS = {
     "batch_preview": (
         "- batch_preview：用户要求「批量建任务 / 拆解成任务」但还没说直接创建时，先用它给出预览"
-        "（project_id 必填，items 为将创建的任务），用户勾选后点「全部创建」自行创建；不要再用 doo 重复创建。"
+        "（project_id 必填，items 为将创建的任务；建议先用 doo field list --project <id> 检查必填自定义字段并预填到 items[].custom_fields），"
+        "用户勾选后点「全部创建」自行创建；不要再用 doo 重复创建。"
         "用户明确要求直接创建时则直接用 doo 创建，再在正文用任务链接列表列出结果。"
     ),
     "file_diff_preview": (
@@ -109,7 +114,12 @@ def _fallback(card: str, title: str, data: Dict[str, Any]) -> str:
         lines.append(f"将在项目「{project}」创建以下任务：")
         for item in data.get("items") or []:
             end = f"（截止 {item['end_at']}）" if item.get("end_at") else ""
-            lines.append(f"- {item['name']}{end}")
+            cf = item.get("custom_fields")
+            cf_str = ""
+            if isinstance(cf, dict) and cf:
+                pairs = [f"{k}: {', '.join(map(str, v)) if isinstance(v, list) else v}" for k, v in list(cf.items())[:6]]
+                cf_str = f" [{' · '.join(pairs)}]"
+            lines.append(f"- {item['name']}{end}{cf_str}")
         return "\n".join(lines)
     if card == "file_diff_preview":
         name = data.get("name") or f"文件 #{data.get('file_id')}"
@@ -152,6 +162,16 @@ def build_card(params: Dict[str, Any], card_id: str, *, allowed_cards: Optional[
             for key in ("start_at", "end_at"):
                 if item.get(key):
                     row[key] = str(item[key])[:20]
+            raw_cf = item.get("custom_fields")
+            if isinstance(raw_cf, dict) and raw_cf:
+                cleaned_cf: Dict[str, Any] = {}
+                for k, v in list(raw_cf.items())[:50]:
+                    key_str = str(k).strip()[:64]
+                    if not key_str or v is None or v == "" or v == []:
+                        continue
+                    cleaned_cf[key_str] = v
+                if cleaned_cf:
+                    row["custom_fields"] = cleaned_cf
             items.append(row)
         if not items:
             raise ValueError("batch_preview 需要至少一个任务")

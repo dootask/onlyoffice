@@ -35,7 +35,7 @@ STDERR_LIMIT = 4 * 1024
 
 ALLOWED_TOP = {
     "task", "project", "column", "dialog", "message", "group",
-    "user", "bot", "file", "report", "search", "page", "app", "system", "flow", "tag",
+    "user", "bot", "file", "report", "search", "page", "app", "system", "flow", "tag", "field",
     "--help", "-h", "--version",
 }
 _STRIP_FLAGS = {"--yes", "-y", "--json", "--yes=true", "--json=true"}
@@ -339,9 +339,9 @@ _CONFIRM_LINE = "危险操作（删除、解散、撤回等）直接调用即可
 
 # 命令速查：约 300 字的索引，细节靠 --help
 DOO_INDEX = """命令速查：
-- task 任务 list|view|create|subtask|update|move|done|undone|files|dialog|notify|archive|delete
+- task 任务 list|view|create|subtask|update|move|done|undone|files|dialog|notify|archive|delete（list/create/update/move 支持 --custom-fields）
 - project 项目 list|view|create|update|exit|delete；column 看板列 list|create|update|delete
-- flow 工作流 list；tag 任务标签 list|create|update|delete
+- flow 工作流 list；tag 任务标签 list|create|update|delete；field 自定义字段 list|usage|create|update|toggle|delete|move-preview
 - dialog 对话 list|search|view|users|inbox|mytodo|unread|read
 - message 消息 send|send-user|list|search|view|withdraw|forward|todo|todolist|todo-remind|done
 - group 群组 create|edit|add-user|remove-user|exit|transfer|disband

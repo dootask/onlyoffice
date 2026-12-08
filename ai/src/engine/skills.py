@@ -58,8 +58,13 @@ SKILLS: List[Skill] = [
         name_en="Tasks",
         description="查、建、改任务；批量建任务先给预览",
         description_en="Find, create and edit tasks, with a preview before batch creation",
-        when="用户要查询、创建、拆解或修改任务、项目和看板列。",
-        instructions="批量创建或拆解任务时先用 show_card 给出预览，用户明确说直接创建时才直接创建。",
+        when="用户要查询、创建、拆解或修改任务、项目、看板列和任务自定义字段。",
+        instructions=(
+            "读写或筛选某项目自定义字段前，先用 doo field list --project <id> 查清真实字段名、选项与必填项（不要凭印象猜字段名；若接口返回 404 说明当前版本未启用自定义字段，忽略即可）。"
+            "修改已有单选/多选字段新增选项时用 doo field update --add-options 保留原选项 ID；删除字段前先用 doo field usage 查看影响任务数再调用 doo field delete。"
+            "跨项目移动任务前或遇到 missing_required_fields 时，先用 doo field move-preview 检查会丢弃的字段和目标项目必填项，再决定是否补填 --custom-fields 移动。"
+            "批量创建或拆解任务时先用 show_card 给出预览（有自定义字段时先查 field list 并为必填/可推断字段预填 custom_fields），用户明确说直接创建时才直接创建。"
+        ),
         commands={
             "task": _only("list", "view", "create", "subtask", "update", "move", "done", "undone",
                           "files", "dialog", "archive", "delete"),
@@ -67,6 +72,7 @@ SKILLS: List[Skill] = [
             "column": ALL,
             "flow": _only("list"),
             "tag": _only("list", "delete"),
+            "field": ALL,
         },
         search_types=_only("task", "project"),
         cards=_only("batch_preview"),
@@ -96,7 +102,7 @@ SKILLS: List[Skill] = [
         description_en="Drafts daily and weekly reports",
         when="用户要写、查或分析日报、周报。",
         instructions="先用汇报模板和真实任务数据起草，把草稿给用户看；用户确认内容和接收人之后再提交。",
-        commands={"report": ALL, "task": _only("list", "view")},
+        commands={"report": ALL, "task": _only("list", "view"), "field": _only("list")},
     ),
     Skill(
         key="file",
@@ -129,7 +135,7 @@ SKILLS: List[Skill] = [
         description_en="Watches tasks you assigned and flags those without progress",
         when="用户问他派出去的任务进展如何、哪些快到期或没人动、要不要催。",
         instructions="只列快到期、已逾期或很久没更新的任务，每项说明依据，并问用户要不要提醒或调整。",
-        commands={"task": _only("list", "view"), "dialog": _only("mytodo")},
+        commands={"task": _only("list", "view"), "dialog": _only("mytodo"), "field": _only("list")},
         search_types=_only("task"),
     ),
     Skill(
@@ -144,6 +150,7 @@ SKILLS: List[Skill] = [
             "project": _only("list", "view"),
             "column": _only("list"),
             "task": _only("list", "view"),
+            "field": _only("list"),
         },
         search_types=_only("task", "project"),
     ),

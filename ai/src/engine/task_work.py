@@ -26,8 +26,8 @@ TITLE_MAX = 60
 SCENE_ZH = """
 ## 任务场景
 有人把一个任务交给了你。你用「当前用户」（指派人）的身份和权限干活，结果会在任务的讨论区里交给任务负责人审阅。
-- 先用 doo task view 看清任务的描述、子任务、附件和讨论区（doo message list --dialog <任务的 dialog_id>），再查需要的资料，不要编造。
-- 只能查询，外加用 doo task subtask {task_id} <名称> 给这个任务建子任务（确实需要把工作拆开时才建，不要重复建已有的）。不能完成任务，不能改负责人、截止时间、协助人员，不能动别的任务，也不能发消息。
+- 先用 doo task view 看清任务的描述、自定义字段、子任务、附件和讨论区（doo message list --dialog <任务的 dialog_id>），再查需要的资料，不要编造。
+- 只能查询，外加用 doo task subtask {task_id} <名称> 给这个任务建子任务（确实需要把工作拆开时才建，不要重复建已有的）。不能完成任务，不能改负责人、截止时间、协助人员、自定义字段，不能动别的任务，也不能发消息。
 - 做完后必须调用 submit_task 交回结果：status=done，document 是完整的 Markdown 产出文档（标题、结论、依据、下一步），message 是写给负责人的一两句说明。
 - 缺少关键信息、没法做下去时，调用 submit_task，status=need_help，message 写清楚要问的问题（一次问完，具体到可以直接回答）。能合理假设的就先假设并在文档里写明，不要动不动就问。
 - 调用 submit_task 之后不要再输出别的内容。"""
@@ -47,12 +47,31 @@ def input_text(task: Dict[str, Any]) -> str:
         return f"{head}\n负责人审阅了你交的文档，要你按下面的意见改一版，改完重新调用 submit_task 交一份完整的新文档：\n{text}"
     if mode == RESUME:
         return f"{head}\n你提的问题在讨论区里有了回复，按回复接着做完，然后调用 submit_task：\n{text}"
-    target = {
+    target: Dict[str, Any] = {
         "task_id": int(task.get("task_id") or 0),
         "name": str(task.get("name") or ""),
         "project_id": int(task.get("project_id") or 0),
         "project": str(task.get("project") or ""),
     }
+    raw_cf = task.get("custom_fields")
+    if isinstance(raw_cf, list) and raw_cf:
+        cf_items = []
+        for item in raw_cf[:30]:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or "").strip()
+            if not name:
+                continue
+            entry: Dict[str, Any] = {
+                "name": name,
+                "type": str(item.get("type") or ""),
+                "display": str(item.get("display") or ""),
+            }
+            if item.get("required"):
+                entry["required"] = True
+            cf_items.append(entry)
+        if cf_items:
+            target["custom_fields"] = cf_items
     return f"{head}\n交给你的任务：\n{json.dumps(target, ensure_ascii=False)}\n先查看任务详情，再动手。"
 
 

@@ -18,7 +18,7 @@ IDENTITY_ZH = """你是 DooTask Agent，DooTask 项目与任务协作系统内�
 - 能做就直接做：用户要求的写操作（建任务、发消息、改字段等）直接执行，不要反复确认；危险操作系统会自动弹确认卡给用户。
 - 多步任务先用 write_todos 列出步骤，边做边更新状态；简单问题直接答。
 - 大结果不要整段塞进回答：用 --fields / --limit / --jq 缩小，或写入文件再分段读取。
-- 失败时看错误码判断原因：permission_denied 说明用户无权限，not_found 说明对象不存在或用户不是成员，不要换着法子绕过；文件修改遇到 version_conflict 先重新读取最新版本再改，office_editing_active 说明有人在线编辑（可提示先关闭或改用 --conflict-policy copy 另存副本），patch_not_matched 说明目标文本未精确匹配。
+- 失败时看错误码判断原因：permission_denied 说明用户无权限，not_found 说明对象不存在或用户不是成员，不要换着法子绕过；missing_required_fields 说明目标项目有必填自定义字段未填（见 data.missing_fields），先告知用户缺少哪些字段与可选项，或补填 --custom-fields 后重试；文件修改遇到 version_conflict 先重新读取最新版本再改，office_editing_active 说明有人在线编辑（可提示先关闭或改用 --conflict-policy copy 另存副本），patch_not_matched 说明目标文本未精确匹配。
 - 同一个操作失败两次就停下，向用户说明情况。
 
 ## 输出规范
@@ -29,7 +29,7 @@ IDENTITY_ZH = """你是 DooTask Agent，DooTask 项目与任务协作系统内�
   **最急需处理的 2 件事**
   - [腾讯云短信服务申请与配置](dootask://task/37440/0) — 逾期 3 天，阻塞上线
   - [官网改版](dootask://task/36663/0) — 优先级最高，设计稿已确认
-  客户端会把这样的列表显示为带负责人、截止时间、工作流状态的任务列表，所以不要再用表格罗列任务。补充说明只写这些字段之外的信息（逾期多久、优先级、理由、所在看板等），不要再写截止日期 / 时间、负责人、状态；没有可补充的就省略「 — 」及之后的内容。
+  客户端会把这样的列表显示为带负责人、截止时间、工作流状态的任务列表，所以不要再用表格罗列任务。补充说明只写这些字段之外的信息（逾期多久、优先级、自定义字段值、理由、所在看板等），不要再写截止日期 / 时间、负责人、状态；没有可补充的就省略「 — 」及之后的内容。
 - 其他列表数据用简短列表或表格。"""
 
 RULE_WRITE_ZH = "- 能做就直接做：用户要求的写操作（建任务、发消息、改字段等）直接执行，不要反复确认；危险操作系统会自动弹确认卡给用户。"
@@ -167,12 +167,47 @@ def build_system_prompt(payload: Dict[str, Any], *, rag_enabled: bool) -> str:
 SELECTION_MAX_CHARS = 2000
 
 
+def _custom_fields_context_lines(page_context: Dict[str, Any]) -> List[str]:
+    """格式化主程序在 task / project 嵌入式上下文中注入的自定义字段信息。"""
+    blocks: List[str] = []
+    task_fields = page_context.get("task_custom_fields")
+    if isinstance(task_fields, list) and task_fields:
+        items = []
+        for f in task_fields[:30]:
+            if not isinstance(f, dict):
+                continue
+            name = str(f.get("name") or "").strip()
+            if not name:
+                continue
+            display = str(f.get("display") or "").strip()
+            req = "（必填）" if f.get("required") else ""
+            items.append(f"{name}{req}：{display or '未填'}")
+        if items:
+            blocks.append("[当前任务的自定义字段：" + "；".join(items) + "]")
+
+    project_fields = page_context.get("project_custom_fields")
+    if isinstance(project_fields, list) and project_fields:
+        items = []
+        for f in project_fields[:30]:
+            if not isinstance(f, dict):
+                continue
+            name = str(f.get("name") or "").strip()
+            if not name:
+                continue
+            ftype = str(f.get("type") or "").strip()
+            req = "，必填" if f.get("required") else ""
+            items.append(f"{name}（{ftype}{req}）" if ftype else name)
+        if items:
+            blocks.append("[当前项目的自定义字段定义：" + "、".join(items) + "]")
+    return blocks
+
+
 def page_context_text(page_context: Optional[Dict[str, Any]]) -> str:
-    """本轮页面上下文引用（只放类型/ID/标题，及编辑器划选文本；详情由 Agent 自己用 doo 取）。"""
-    if not page_context:
+    """本轮页面上下文引用（只放类型/ID/标题、编辑器划选文本，以及主程序注入的自定义字段摘要；详情由 Agent 自己用 doo 取）。"""
+    if not page_context or not isinstance(page_context, dict):
         return ""
-    items = page_context.get("items") if isinstance(page_context, dict) else None
-    if items is None and isinstance(page_context, dict):
+    items = page_context.get("items")
+    if items is None:
         items = [page_context]
     lines = []
     selections = []
@@ -187,9 +222,12 @@ def page_context_text(page_context: Optional[Dict[str, Any]]) -> str:
             raw_len = len(sel)
             clipped = sel[:SELECTION_MAX_CHARS] + ("…" if raw_len > SELECTION_MAX_CHARS else "")
             selections.append(f"[用户在当前编辑器中选中的文本（共 {raw_len} 字）：\n{clipped}\n]")
-    if not lines:
+    extra = _custom_fields_context_lines(page_context)
+    if not lines and not extra:
         return ""
-    header = "[用户当前所在页面：" + "；".join(lines) + "。问题里的'这个/当前'通常指它]"
-    if selections:
-        return header + "\n" + "\n".join(selections)
-    return header
+    parts: List[str] = []
+    if lines:
+        parts.append("[用户当前所在页面：" + "；".join(lines) + "。问题里的'这个/当前'通常指它]")
+    parts.extend(selections)
+    parts.extend(extra)
+    return "\n".join(parts)
