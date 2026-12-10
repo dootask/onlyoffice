@@ -1,0 +1,4 @@
+services:
+  minder:
+    image: "dootask/minder:${PLUGIN_VERSION}"
+    restart: unless-stopped
