@@ -1,8 +1,13 @@
 ### 新增
-- 集成 OnlyOffice 文档服务器 10.0.0，可在 DooTask 内编辑 Word、Excel、PowerPoint 文档。
+
+- 集成 OnlyOffice 文档服务器 10.0.0，可在 DooTask 内流畅编辑 Word、Excel、PowerPoint 文档。
+- 文档右键菜单首位新增 AI 快捷入口，配合 AI 助手实现选中内容原地改写与协同编辑。
+- 内置离线帮助文档，支持在 AI 助手中直接问答查询 OnlyOffice 使用与 AI 协同方法。
 
 ### 更新
+
 - 内置 OnlyOffice 文档服务器升级至 10.0.0（10.0.0.1）。
 
 ### 优化
+
 - 调高文件体积上限，更大的文档也能稳定打开与转换。
