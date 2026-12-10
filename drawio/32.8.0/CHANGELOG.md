@@ -1,5 +1,8 @@
-## 32.8.0
+### Added
+
+- Added AI selection and context menu bridge: selecting shapes or connectors brings up the floating AI bar and adds a top-positioned AI submenu to the right-click menu.
+- Bundled offline help documentation so users can ask the AI Assistant about diagram editing and AI workflows.
 
 ### Updated
-- Upgrade draw.io to `32.8.0` (`jgraph/drawio:32.8.0`)
-- Add DooTask AI bridge (`js/dootask-ai-bridge.js`) for live shape/edge selection reporting, selection floating AI bar positioning, and top-positioned `AI` right-click submenu
+
+- Upgraded the underlying Draw.io engine to 32.8.0.
